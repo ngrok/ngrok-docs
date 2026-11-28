@@ -59,7 +59,21 @@ This port will receive traffic if an expression causes only a subset of traffic 
 
 ### HTTP headers
 
-When forwarding HTTP requests to another endpoint, the `Host` header will be set to the hostname of the forwarding endpoint. For example, if `https://example.ngrok.app` is forwarding HTTP requests to `https://example.internal`, the `Host` header received by the upstream will be `example.ngrok.app`.
+When forwarding HTTP requests to another endpoint, the `Host` header defaults to the hostname of the forwarding endpoint. For example, if `https://example.ngrok.app` is forwarding HTTP requests to `https://example.internal`, the `Host` header received by the upstream will be `example.ngrok.app`.
+
+To send a different `Host` header, set it with the [`add-headers`](/gateway/traffic-policy/actions/add-headers) action before the `forward-internal` action. The `forward-internal` action keeps the value you set, so the upstream receives that `Host` header, and `X-Forwarded-Host` still carries the original hostname. This is useful when the upstream service only accepts a specific `Host`, such as `localhost:8080`:
+
+```yaml
+on_http_request:
+  - actions:
+      - type: add-headers
+        config:
+          headers:
+            host: "localhost:8080"
+      - type: forward-internal
+        config:
+          url: https://example.internal
+```
 
 The action will also set the `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto` headers when making the upstream request. See [Upstream Headers](/gateway/endpoints/http#upstream-headers) for more information.
 
