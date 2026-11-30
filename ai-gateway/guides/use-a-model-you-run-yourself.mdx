@@ -7,6 +7,9 @@ Use a custom provider when you want the AI Gateway to call a model running on yo
 
 Custom providers can point to self-hosted tools like Ollama, vLLM, LM Studio, or any OpenAI- or Anthropic-compatible API.
 
+A local model works on the same access key as cloud providers such as OpenAI, Anthropic, and Google.
+One request can try your model first and [fall back to a cloud model](#use-a-local-model-with-cloud-providers).
+
 ## What you'll need
 
 Your model server must:
@@ -83,6 +86,25 @@ Use `provider:model` in the request.
   "messages": [{"role": "user", "content": "Hello"}]
 }
 ```
+
+## Use a local model with cloud providers
+
+Your app keeps one base URL and one access key for local models and cloud providers.
+The `model` value decides where each request goes: `my-ollama:llama3.2` goes to your hardware, and `openai:gpt-4o-mini` goes to OpenAI.
+
+To try your local model first and use a cloud model as a backup, list the cloud model in `models`:
+
+```json
+{
+  "model": "my-ollama:llama3.2",
+  "models": ["openai:gpt-4o-mini"],
+  "messages": [{"role": "user", "content": "Hello"}]
+}
+```
+
+The gateway tries the cloud model when the request to the local model fails with a server error, a rate limit, a timeout, or a connection error.
+If the access key has a configuration, it must allow both providers.
+See [Configure fallback models](/ai-gateway/guides/configure-fallback-models#fall-back-from-a-private-model-to-a-hosted-model) and [what triggers failover](/ai-gateway/guides/error-handling#what-triggers-failover).
 
 ## URL requirements
 
