@@ -28,45 +28,47 @@ Use it when a client should see only that server's tools, without the `<label>__
 
 You need an MCP server with a public HTTPS URL.
 
-### 1. Register a server
+<Steps titleSize="h3">
+  <Step title="Register a server">
+    1. Open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
+    2. Set a **Label**, such as `docs`.
+       A label is 1 to 64 lowercase letters, digits, `-`, or `_`, starts with a letter or digit, and can't contain `__`.
+       `ngrok-gateway` is reserved.
+    3. Set the **Upstream URL**.
+    4. Choose an upstream auth **Mode**.
+       See [Upstream authentication](#upstream-authentication).
+    5. Save the server and turn it on.
+       The server's status shows `ready` once its catalog syncs.
+  </Step>
 
-1. Open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
-2. Set a **Label**, such as `docs`.
-   A label is 1 to 64 lowercase letters, digits, `-`, or `_`, starts with a letter or digit, and can't contain `__`.
-   `ngrok-gateway` is reserved.
-3. Set the **Upstream URL**.
-4. Choose an upstream auth **Mode**.
-   See [Upstream authentication](#upstream-authentication).
-5. Save the server and turn it on.
-   The server's status shows `ready` once its catalog syncs.
+  <Step title="Choose the tools a key can call">
+    1. Open [**Keys**](https://app.ngrok.ai/keys) → **Configurations** and create an [access key configuration](/ai-gateway/guides/access-key-configurations).
+    2. Under **MCP tools**, allow `docs/search`.
+    3. Create an access key that uses the configuration.
+  </Step>
 
-### 2. Choose the tools a key can call
+  <Step title="Connect your agent">
+    Export the key, then add the gateway to your client.
+    For Claude Code:
 
-1. Open [**Keys**](https://app.ngrok.ai/keys) → **Configurations** and create an [access key configuration](/ai-gateway/guides/access-key-configurations).
-2. Under **MCP tools**, allow `docs/search`.
-3. Create an access key that uses the configuration.
+    ```bash
+    export MCP_GATEWAY_API_KEY="<your access key>"
+    claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
+      --header "Authorization: Bearer $MCP_GATEWAY_API_KEY"
+    ```
 
-### 3. Connect your agent
+    The **MCP Gateway** page in the dashboard has the same step for Codex, Cursor, VS Code, Windsurf, Amp, and more clients.
 
-Export the key, then add the gateway to your client.
-For Claude Code:
+    Run `/mcp` in Claude Code.
+    The tool list shows `docs__search` and `ngrok-gateway__list_servers`, and no other tools from `docs`.
+  </Step>
 
-```bash
-export MCP_GATEWAY_API_KEY="<your access key>"
-claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
-  --header "Authorization: Bearer $MCP_GATEWAY_API_KEY"
-```
-
-The **MCP Gateway** page in the dashboard has the same step for Codex, Cursor, VS Code, Windsurf, Amp, and more clients.
-
-Run `/mcp` in Claude Code.
-The tool list shows `docs__search` and `ngrok-gateway__list_servers`, and no other tools from `docs`.
-
-### 4. Confirm the call
-
-Ask your agent to search the docs.
-Open **Activity**, select **MCP calls**, and find the request.
-It shows the key, the server, the tool, and the outcome.
+  <Step title="Confirm the call">
+    Ask your agent to search the docs.
+    Open **Activity**, select **MCP calls**, and find the request.
+    It shows the key, the server, the tool, and the outcome.
+  </Step>
+</Steps>
 
 ## Control tool access
 
@@ -80,8 +82,10 @@ An access key configuration has two optional MCP lists:
 - A key with no access configuration, or a configuration with no MCP lists, reaches every server and tool on the account.
 - An empty list denies everything in that list.
 - When both lists are set, a call must pass both.
-- MCP lists are separate from the provider and model lists. A key restricted to one model is not restricted for MCP.
-- A server can also have its own **allowed tools** list. A tool outside it is hidden from every key.
+- MCP lists are separate from the provider and model lists.
+  A key restricted to one model is not restricted for MCP.
+- A server can also have its own **allowed tools** list.
+  A tool outside it is hidden from every key.
 
 The gateway removes tools a key can't call from `tools/list`.
 A call to one returns JSON-RPC error `-32003` with the message `tool not allowed for this key`, and the gateway never contacts the upstream.
