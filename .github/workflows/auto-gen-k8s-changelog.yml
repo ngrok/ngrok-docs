@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Generate bot token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v2
+        uses: actions/create-github-app-token@v3.4.0
         id: generate-token
         with:
           app-id: ${{ secrets.NGROK_DOCS_BOT_APP_ID }}
@@ -22,17 +22,32 @@ jobs:
           owner: ${{ github.repository_owner }}
 
       - name: Checkout main branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           token: ${{ steps.generate-token.outputs.token }}
           ref: main
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@v7.1.0
         with:
           node-version: '24'
           check-latest: true
 
+      - name: Resolve latest operator release
+        id: release
+        run: |
+          # Latest stable (non-rc) operator image tag, so release candidates
+          # and unreleased changes on main don't show up in the docs.
+          TAG=$(git ls-remote --tags --refs https://github.com/ngrok/ngrok-operator 'refs/tags/ngrok-operator-*' \
+            | awk -F'refs/tags/' '{print $2}' \
+            | grep -E '^ngrok-operator-[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -n1)
+          if [ -z "$TAG" ]; then echo "No release tag found"; exit 1; fi
+          echo "Using $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
       - name: Fetch and Update Changelog
+        env:
+          OPERATOR_REF: ${{ steps.release.outputs.tag }}
         run: node custom/scripts/fetch-k8s-changelog.js
 
       - name: Check for changes
