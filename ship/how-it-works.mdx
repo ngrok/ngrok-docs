@@ -1,0 +1,180 @@
+---
+title: How Ship Works
+sidebarTitle: How It Works
+icon: gears
+description: Follow one push from your repository through ngrok Ship to see what gets built, where it runs, and how a new release replaces the old one.
+---
+
+This page explains what ngrok Ship creates when you deploy an app, and what happens each time you push.
+It follows one push from your repository to your app's URL, then covers what Ship does when a rollout fails.
+If you haven't deployed an app yet, start with the [quickstart](/ship/quickstart).
+
+## What runs where
+
+| What | Where it runs |
+| --- | --- |
+| The build | Your own GitHub Actions, in a workflow that calls [ngrok/ship-action](https://github.com/ngrok/ship-action). |
+| The container image | A container registry. By default, it's a private registry that ngrok manages for your account. |
+| Your app's replicas | Machines in your own cloud account, grouped into a compute pool. |
+| Traffic | ngrok receives each request at your app's URL and forwards it to your replicas. |
+
+Ship coordinates the rest.
+It records each release, assigns each replica to a runner, and tells ngrok which replicas get traffic.
+
+The default registry needs no configuration.
+When you create an app in the ngrok dashboard, you can choose GitHub Container Registry or Docker Hub instead.
+Your cloud provider bills you for the machines in a compute pool.
+
+## The parts of an app
+
+| Part | What it is |
+| --- | --- |
+| App | The thing you deploy: a connected GitHub repository and the settings Ship uses to build it. Each app has its own environments. |
+| Environment | A running copy of your app with its own URL, variables, replica count, and compute pools. An environment tracks one branch and deploys each push to it. |
+| Compute pool | A group of machines in your cloud account. Each environment is assigned to the compute pools that its replicas run on. |
+| Runner | The part of a compute pool that connects it to Ship and runs replicas. Ship assigns each replica to a runner, so a pool with no runner online can't run anything. |
+| Release | One entry in an environment's history: one attempt to put one commit, or one settings change, into the environment. Each release has a number, a cause, and a status. |
+| Deployment | The snapshot that runs: one image plus the environment's settings at that moment. Ship never edits a deployment. A new image or a changed setting makes a new one. |
+| Rollout | The switch from the deployment that serves traffic to a new one. An environment has one rollout in progress at a time. |
+| Replica | One running copy of your app's container. A replica belongs to one deployment and runs on one runner. |
+| Endpoint | A URL that ngrok serves for an environment, mapped to the port your app listens on. An endpoint's access is **Public** or **Private**. |
+
+Release, deployment, and rollout are three different things:
+
+- A **release** is the record.
+  For a push, it exists from the moment the build starts, and it stays in the history whether it succeeds or fails.
+- A **deployment** is what runs.
+  It exists only after a build produces an image.
+- A **rollout** is the change from one deployment to the next.
+  It ends when the new deployment serves traffic, or when it fails.
+
+A release that reaches the deploy stage has exactly one rollout, and that rollout creates exactly one deployment.
+A release whose build fails has neither.
+
+In the ngrok dashboard, your app's **Deployments** tab lists its releases.
+
+## What happens when you push
+
+These steps follow one push to the branch your environment tracks.
+
+<Steps titleSize="h3">
+  <Step title="GitHub Actions starts the workflow">
+    The push starts the workflow that Ship added to your repository.
+    Its one job runs in your GitHub Actions, checks out your code, and calls `ngrok/ship-action`.
+  </Step>
+
+  <Step title="The action asks Ship for the build settings">
+    The action identifies itself to Ship with a token that GitHub issues to the workflow run.
+    Ship answers only when the workflow runs in the repository your app is connected to.
+    The answer names the registry, the credentials for it, and your app's build settings.
+
+    This request also creates the release.
+    The release appears with the status **Building…** while the build is still running.
+  </Step>
+
+  <Step title="The action builds and pushes the image">
+    The action builds your container image, tags it with the commit's SHA, and pushes it to the registry.
+  </Step>
+
+  <Step title="The action reports the image to Ship">
+    Ship deploys only the images that the action reports.
+    A workflow run that stops before this step deploys nothing.
+  </Step>
+
+  <Step title="Ship starts a rollout">
+    Ship creates a deployment from the new image and the environment's current settings.
+    It creates the deployment's replicas and assigns them to runners in the environment's compute pools.
+    The release's status changes to **Deploying…**.
+
+    If the environment already has a rollout in progress, the release waits with the status **Queued**.
+  </Step>
+
+  <Step title="Ship waits for the new replicas">
+    The previous deployment keeps serving traffic while the new replicas start.
+    The new deployment is ready when every one of its replicas is running and ready.
+    If your app has health checks, they must pass too.
+  </Step>
+
+  <Step title="Ship switches traffic and stops the old replicas">
+    Ship points your app's endpoint at the new deployment first.
+    Then it stops the previous deployment's replicas.
+    The release's status changes to **Deployed**.
+  </Step>
+</Steps>
+
+Ship also posts a check named `ngrok ship / YOUR_APP_NAME / YOUR_ENVIRONMENT_NAME` on the commit in GitHub.
+The check finishes when the rollout ends.
+
+With the quickstart's sample app on one small Droplet, a first release is live about a minute and a half after the merge.
+An update is live 81 seconds after the push.
+In that update, with one replica, no request failed during the switch.
+
+The workflow also runs on pull requests, so GitHub checks that your app still builds before you merge.
+A pull request's build doesn't change what's live.
+Ship can deploy each pull request to its own preview environment, but you can turn on pull request previews only when you create an app.
+
+## When a rollout fails
+
+If the new deployment never becomes ready, the rollout stops 15 minutes after it starts, with the reason "promotion deadline exceeded."
+Ship then does three things:
+
+1. It marks the release **Deploy failed**.
+1. It saves the end of the new replicas' logs, when there are any, so you can still read them.
+1. It stops the new deployment's replicas.
+
+Ship doesn't touch the previous deployment.
+Traffic moves only after a new deployment is ready, so the previous deployment serves your app the whole time, and it keeps serving after the failure.
+When a first release fails, there's no previous deployment, and your app's URL keeps returning Ship's status page with an HTTP 503 status.
+
+Ship doesn't start the same rollout again by itself.
+Your next push starts a new release.
+
+A rollout reaches the deadline when no replica becomes ready.
+The usual causes are an app that doesn't listen on the port in `PORT`, an app that exits when it starts, a compute pool with no runner online, or a compute pool with too little free CPU or memory for the replica.
+See [If the first release fails](/ship/quickstart#if-the-first-release-fails) to find the cause.
+
+A failed build is different.
+The release ends with the status **Build failed**, no rollout starts, and the deployment that's serving traffic stays as it is.
+
+## Releases you see in the dashboard
+
+On a normal push, a release moves through these statuses in order:
+
+| Status | What it means |
+| --- | --- |
+| **Building…** | The workflow run is building the image in your GitHub Actions. |
+| **Deploying…** | A rollout is in progress. The previous deployment still serves traffic. |
+| **Deployed** | The rollout succeeded. |
+
+A release that fails ends with one of these statuses instead:
+
+| Status | What it means |
+| --- | --- |
+| **Build failed** | The workflow run failed or was cancelled before it reported an image. |
+| **Deploy failed** | The rollout failed. |
+
+## Your repository and Ship
+
+When you create an app, Ship opens one pull request in your repository.
+It adds one file, `.github/workflows/ngrok-ship-YOUR_APP_NAME.yml`, which holds your app's ID.
+
+The file doesn't hold your build settings.
+The action fetches them from Ship on each run, so a change to your app's build settings takes effect on the next run.
+If the file goes missing or no longer matches what Ship generates, Ship opens another pull request.
+
+What you do with the repository affects the app:
+
+- **Rename the repository**: the app keeps deploying.
+  Ship shows the new name after the next push.
+- **Transfer the repository to another owner**: the app loses its access to the repository.
+  You can't change an app's repository connection after you create it, so delete the app and create it again from the transferred repository.
+- **Delete the app**: the workflow file and its branch, `ngrok/workflow-ngrok-ship-YOUR_APP_NAME`, stay in your repository.
+  The workflow then fails on every run, because its app is gone.
+  See [Clean up](/ship/quickstart#clean-up) for what to remove.
+
+## Next steps
+
+- [Compute pools](/ship/compute-pools): Create a compute pool and choose where your apps run.
+- [Ship tools for the ngrok MCP server](/mcp-server/ship): See what your AI agent can do with your apps.
+- [Databases](/ship/databases): Connect your app to a database.
+- [Quickstart](/ship/quickstart): Deploy the sample app again from start to finish.

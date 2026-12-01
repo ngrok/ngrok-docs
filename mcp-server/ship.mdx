@@ -1,0 +1,226 @@
+---
+title: Ship Tools for the ngrok MCP Server
+sidebarTitle: Ship Tools
+description: Ask your AI agent to check, debug, and change your ngrok Ship apps through the ngrok MCP server, from release history to replica counts.
+---
+
+The [ngrok MCP server](/mcp-server) includes tools for ngrok Ship apps, environments, releases, and compute pools.
+Your AI agent can use them to see what's live, find out why a release failed, and change how an app runs without leaving your editor.
+
+If you haven't deployed an app with Ship yet, start with the [Ship quickstart](/ship/quickstart).
+
+## Before you start
+
+<Steps>
+  <Step title="Get Ship early access">
+    Ship is in early access, and ngrok turns it on for each account.
+    An account without early access has no Ship tools.
+    To ask for access, join the waitlist at [ngrok.com/ship](https://ngrok.com/ship).
+  </Step>
+  <Step title="Connect the ngrok MCP server">
+    Add `https://mcp.ngrok.com/mcp` to your AI agent and sign in.
+    See the [quickstart](/mcp-server#quickstart) for your client.
+    If you connect with an [access token](/iam/access-tokens/), give it the [scopes](#tools-and-scopes) for the tools you want to use.
+  </Step>
+  <Step title="Deploy an app">
+    Most prompts on this page work on an app that's already running.
+    To create your first compute pool and app, follow the [Ship quickstart](/ship/quickstart).
+  </Step>
+</Steps>
+
+To confirm the tools are available, ask your AI agent "List my ngrok Ship apps."
+If it says it has no Ship tools, your account doesn't have early access yet.
+
+### Work on a team
+
+Each team member connects the ngrok MCP server with their own ngrok sign-in.
+
+- **Role**: to create or change apps, environments, and compute pools, a team member needs the Read/Write [Developer role](/iam/rbac#developer) or the Administrator role.
+  The Read/Write Developer role includes `ship:apps:write`, which those tools need, and `integrations:write`, which connecting GitHub or a cloud provider needs.
+  With the Read-only Developer role, the AI agent can read apps, releases, and logs, but it can't create or change them.
+- **GitHub**: each team member connects their own GitHub account.
+  A GitHub connection belongs to the person who made it, so the AI agent works only with the repositories that person's connection can see.
+  A linked cloud provider account is different: the whole ngrok account shares it, so only one person needs to link it.
+
+## What you can ask
+
+Your AI agent picks the tools, so the exact steps can differ.
+Name the app in every prompt.
+Naming it in full works better than asking the AI agent to list your apps and pick one.
+
+<div className="mcp-examples">
+<AccordionGroup>
+  <Accordion title="See your apps and what's live">
+    ```txt wrap
+    List my ngrok Ship apps.
+    ```
+
+    ```txt wrap
+    Show me the latest release of my Ship app YOUR_APP_NAME. Is it live?
+    ```
+
+    The AI agent calls `ship_list_apps`, which returns each app with its environments and its last release.
+    For one app, it reads the app with `get_resource` or its releases with `ship_get_release_feed`.
+    You get the release's status, its commit, and the state of its build and rollout.
+    The release is live when the rollout has succeeded.
+  </Accordion>
+  <Accordion title="See the release history">
+    ```txt wrap
+    Show me the release history for my Ship app YOUR_APP_NAME.
+    ```
+
+    The AI agent calls `ship_get_release_feed` for the app.
+    You get each release, newest first, with its status, what caused it, its commit, and the state of its build and rollout.
+  </Accordion>
+  <Accordion title="Find out why a release failed">
+    ```txt wrap
+    Why did the latest release of my Ship app YOUR_APP_NAME fail? Show me the replica's logs too.
+    ```
+
+    The AI agent finds the failed release with `ship_get_release_feed`, then calls `ship_diagnose_release` and `ship_get_replica_logs`.
+    For a failed build, you get the failed step and the end of its log.
+    For a failed rollout, you get what stopped each replica, such as a replica that no machine had room for, a failing check, or a container that exited.
+    `ship_get_replica_logs` returns up to 200 lines at a time, so ask the AI agent to keep reading when you need more.
+  </Accordion>
+  <Accordion title="Change an environment variable">
+    ```txt wrap
+    Set the environment variable LOG_LEVEL to debug on my Ship app YOUR_APP_NAME. Keep every other variable as it is.
+    ```
+
+    Swap in your own variable and value.
+    The AI agent reads the environment, then calls `ship_update_environment` with the new set of variables.
+    The tool replaces every variable you can edit, which is why the prompt says to keep the others.
+    The change can deploy right away.
+
+    The AI agent reads and writes variable values as plain text, so a value you set this way passes through your conversation with it.
+  </Accordion>
+  <Accordion title="Change the replica count, CPU, or memory">
+    ```txt wrap
+    Run 2 replicas of my Ship app YOUR_APP_NAME.
+    ```
+
+    ```txt wrap
+    Give each replica of my Ship app YOUR_APP_NAME 500 millicores of CPU and 512 MiB of memory.
+    ```
+
+    The AI agent calls `ship_update_environment` with the new replica count, or with the CPU and memory for each replica.
+    Setting CPU or memory to zero clears it, and then a replica has no reservation and no memory limit.
+
+    Your compute pool needs room for what you ask for.
+    If no machine in the pool has enough CPU or memory for a replica, the rollout stops after 15 minutes with "promotion deadline exceeded."
+  </Accordion>
+  <Accordion title="Add an environment">
+    ```txt wrap
+    Add an environment named staging to my Ship app YOUR_APP_NAME that deploys the staging branch. Run one replica on the same compute pool as the main environment, and serve it at https://YOUR_APP_NAME-staging.ngrok.app on port 8080.
+    ```
+
+    Swap in your own environment name, branch, URL, and port.
+    The AI agent calls `ship_create_environment`.
+    Ship turns on continuous delivery for the new environment, so it can deploy right away.
+
+    Keep the part that names a compute pool, because an environment needs a pool to run on.
+    If the environment's branch is new to the app, Ship opens a pull request that adds the branch to the app's workflow file.
+    Merge it so that pushes to the branch build.
+  </Accordion>
+  <Accordion title="Pause and resume continuous delivery">
+    ```txt wrap
+    Pause continuous delivery for the main environment of my Ship app YOUR_APP_NAME.
+    ```
+
+    ```txt wrap
+    Resume continuous delivery for the main environment of my Ship app YOUR_APP_NAME.
+    ```
+
+    The AI agent calls `ship_update_environment` to pause or resume the environment's continuous delivery.
+    While it's paused, a push to the environment's branch doesn't start a rollout.
+    When you resume it, Ship checks the branch again, so the latest commit can deploy right away.
+  </Accordion>
+  <Accordion title="Check a compute pool and change its node count">
+    ```txt wrap
+    Is my Ship compute pool available?
+    ```
+
+    ```txt wrap
+    Change my Ship compute pool YOUR_POOL_NAME from 1 node to 2.
+    ```
+
+    For the first prompt, the AI agent calls `ship_list_compute_pools`, then reads the pool with `get_resource`.
+    It reports whether the pool is available and how many runners are online.
+
+    For the second, it calls `ship_update_compute_pool`.
+    A compute pool's name is the description you gave it when you created it.
+    The tool tells the AI agent to get your approval of the new count first, because your cloud provider bills you for each machine it adds.
+    The provider applies the change after the tool returns, so ask again to see when the new node is ready.
+    The tool changes only the node count.
+  </Accordion>
+  <Accordion title="Put authentication in front of a public URL">
+    ```txt wrap
+    Put my Ship app YOUR_APP_NAME behind a Google login that only lets in people with an @YOUR_EMAIL_DOMAIN email address. Add it as a custom Traffic Policy on the app's endpoint, and keep the endpoint's URL, port, and other settings as they are.
+    ```
+
+    The AI agent writes a Traffic Policy and saves it on the endpoint with `ship_update_environment`.
+    The tool replaces the environment's whole list of endpoints, which is why the prompt says to keep the rest as it is.
+    See [Traffic Policy](/gateway/traffic-policy/) for the rule syntax, and the [`oauth` action](/gateway/traffic-policy/actions/oauth) for the sign-in providers you can use.
+    Afterward, open your app's URL in a private browser window to check that it asks you to sign in.
+  </Accordion>
+</AccordionGroup>
+</div>
+
+## Tools and scopes
+
+When you sign in with OAuth, the AI agent can use every tool your role allows.
+When you connect with an [access token](/iam/access-tokens/), each tool needs the scopes listed here.
+The **Type** column uses the markers that [How to read the tables](/mcp-server/tools#how-to-read-the-tables) explains.
+
+| Tool | Type | Required scopes |
+| --- | --- | --- |
+| `ship_list_apps`<br />Lists apps with their environments and last release. | Read-only | `ship:apps:read` |
+| `ship_list_environments`<br />Lists environments with their state, app, replica count, and compute pools. | Read-only | `ship:apps:read` |
+| `ship_get_release_feed`<br />Shows release history, newest first, with each release's status, cause, commit, rollout, and build. | Read-only | `ship:apps:read` |
+| `ship_diagnose_release`<br />Shows why a release didn't deploy, or why its rollout is stuck. | Read-only | `ship:apps:read` |
+| `ship_get_replica_logs`<br />Reads one replica's container logs, up to 200 lines at a time. | Read-only | `ship:apps:read` |
+| `ship_list_compute_pools`<br />Lists compute pools with their placement, lifecycle, and availability. | Read-only | `ship:apps:read` |
+| `ship_get_compute_pool_options`<br />Lists the choices for a new compute pool, such as regions, instance types, and Kubernetes versions. | Read-only | `ship:apps:read` |
+| `ship_list_registry_credentials`<br />Lists registry pull credentials, never their secrets. | Read-only | `ship:apps:read` |
+| `ship_list_repository_build_targets`<br />Finds the Dockerfiles and project directories in a GitHub repository. | Read-only | `ship:apps:read` |
+| `ship_list_github_repositories`<br />Lists the GitHub repositories your GitHub connection can see, with their default branches. | Read-only | `integrations:read` |
+| `ship_list_integrations`<br />Lists integrations with their provider and status, never their credentials. | Read-only | `integrations:read` |
+| `ship_list_compute_providers`<br />Lists the compute providers you can link, and the kinds of compute pool each one serves. | Read-only | `integrations:read` |
+| `ship_connect_github`<br />Checks that your GitHub account is connected, or sends you a dashboard link to connect it. | Changes | `integrations:read` |
+| `ship_configure_github_access`<br />Checks that the ngrok GitHub App can see a repository, or sends you a link to give it access. | Changes | `integrations:read` |
+| `ship_link_compute_provider`<br />Checks that a compute provider is linked, or sends you a dashboard link to link it. | Changes | `integrations:read` |
+| `ship_create_app`<br />Creates an app with its first environments. | Changes | `ship:apps:write` |
+| `ship_update_app`<br />Updates an app's settings, or enables or disables the app and its environments. | Destructive | `ship:apps:write` |
+| `ship_create_environment`<br />Creates an environment and turns on continuous delivery for it. | Changes | `ship:apps:write` |
+| `ship_update_environment`<br />Updates an environment's configuration, tracked branch, enabled state, or continuous delivery. | Destructive | `ship:apps:write` |
+| `ship_create_compute_pool`<br />Creates a compute pool in a linked cloud account. This tool fails today, as [Limits](#limits) explains. | Changes | `ship:apps:write` |
+| `ship_update_compute_pool`<br />Changes the node count of each node pool in a running compute pool. | Destructive | `ship:apps:write` |
+
+To read one app, environment, rollout, deployment, replica, compute pool, or integration in full, the AI agent uses [`get_resource`](/mcp-server/tools#get-and-delete-any-resource) with its ID.
+
+## Limits
+
+- **Deleting**: no tool deletes an app, an environment, or a compute pool, and `delete_resource` doesn't accept their IDs.
+  Delete them in the ngrok dashboard.
+- **Creating a compute pool**: your AI agent can't create a compute pool through the MCP server yet.
+  The request fails with an error that says your credentials are missing the `service-users:write` scope.
+  Create the pool in the ngrok dashboard, as [Compute pools](/ship/compute-pools) describes.
+- **Amazon ECS**: `ship_create_compute_pool` has no option for an Amazon ECS compute pool.
+  Create one in the ngrok dashboard.
+- **Rollback and redeploy**: no tool rolls an environment back to an earlier release or redeploys the live one.
+  Do both in the ngrok dashboard.
+- **GitHub repositories**: `ship_list_github_repositories` cuts off a long list, so a repository can be missing from it.
+  Name the repository in full, such as `YOUR_GITHUB_USER/YOUR_REPO`, and the AI agent can find it by name with `ship_configure_github_access`.
+- **An app's repository**: an app stays connected to the repository you created it from.
+  `ship_update_app` has no setting for the repository.
+- **Endpoint settings**: on an endpoint, the tools set only response compression and a custom Traffic Policy.
+  An existing endpoint keeps its other settings, and the AI agent can't change them.
+- **Service Users**: connecting GitHub, linking a compute provider, listing GitHub repositories, and creating an app from a repository work only for a person who's signed in to ngrok, not for a [Service User](/iam/service-users).
+
+## Related resources
+
+- [Ship quickstart](/ship/quickstart): Deploy your first app, with your AI agent or in the ngrok dashboard.
+- [How Ship works](/ship/how-it-works): How a push becomes a build, a release, and a rollout.
+- [Compute pools](/ship/compute-pools): Create, resize, and delete the machines your apps run on.
+- [Tools and scopes](/mcp-server/tools): Every other tool the ngrok MCP server has, and the scopes each one needs.
+- [Example prompts](/mcp-server/prompts): Prompts for the rest of your ngrok account, grouped by job.
