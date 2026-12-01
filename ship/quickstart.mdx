@@ -1,0 +1,279 @@
+---
+title: Ship Quickstart
+sidebarTitle: Quickstart
+icon: rocket
+description: Deploy an app from a GitHub repository to a DigitalOcean Droplet you own with ngrok Ship, then push a change and watch it go live.
+---
+
+This quickstart shows you how to put an app from a GitHub repository online with ngrok Ship.
+Ship builds your app in your own GitHub Actions, runs it on compute in your own cloud account, and serves it at an ngrok URL.
+
+You create a compute pool on DigitalOcean, create an app from your repository, and merge one pull request.
+Then you push a change and watch the next release go live.
+Your AI agent does most of the work through the [ngrok MCP server](/mcp-server).
+
+{/* When the Dashboard tabs land (CON-2046), say here that each step has an MCP tab and a Dashboard tab. */}
+
+<Info>
+Ship is in early access, and ngrok turns it on for each account.
+To ask for access, join the waitlist at [ngrok.com/ship](https://ngrok.com/ship).
+</Info>
+
+## What you'll need
+
+- An ngrok account with Ship early access.
+- An AI agent that can connect to a remote MCP server, such as Claude Code, Codex, or Cursor.
+- A GitHub account where you can create a repository, install a GitHub App on it, and merge a pull request.
+- A DigitalOcean account.
+  Ship creates one Droplet in it, and DigitalOcean bills you for that Droplet until you [delete the compute pool](#clean-up).
+
+Your AI agent drives each step, but you approve a few things in a browser along the way: signing in to ngrok, connecting GitHub, giving the ngrok GitHub App access to your repository, connecting DigitalOcean, and merging a pull request.
+
+## Deploy your first app
+
+<Steps titleSize="h3">
+  <Step title="Choose a repository">
+    To deploy the sample app, open [ngrok-adhoc/ship-quickstart](https://github.com/ngrok-adhoc/ship-quickstart) on GitHub.
+    Select **Use this template**, then **Create a new repository**, and create it under your own account.
+
+    The sample is one Node.js file with no dependencies, plus a `Dockerfile`.
+    Its page shows the release, commit, and replica that Ship is running, so you can see each deploy arrive.
+
+    To deploy your own repository instead, check that it has:
+
+    - A `Dockerfile` on the branch you want to deploy.
+    - A web server that listens on the port in the `PORT` environment variable.
+    - No data that it keeps on local disk.
+      Ship has no volumes, so files a replica writes are gone when Ship replaces it.
+    - GitHub Actions turned on, because that's where Ship builds your app.
+  </Step>
+
+  <Step title="Connect your AI agent to ngrok">
+    <Tabs>
+      <Tab title="MCP">
+        Add `https://mcp.ngrok.com/mcp` to your AI agent and sign in.
+        See the [MCP server quickstart](/mcp-server#quickstart) for your client.
+
+        Then ask your AI agent:
+
+        ```txt wrap
+        List my ngrok Ship apps.
+        ```
+
+        On a new account, the AI agent replies that you have none.
+        If it says it has no Ship tools, your account doesn't have early access yet.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Connect GitHub">
+    <Tabs>
+      <Tab title="MCP">
+        Ask your AI agent, with your repository's full name:
+
+        ```txt wrap
+        Connect my GitHub account to ngrok, and check that ngrok can see the repository YOUR_GITHUB_USER/YOUR_REPO.
+        ```
+
+        The AI agent gives you a link to the ngrok dashboard.
+        Open it, sign in to GitHub, and approve the connection.
+
+        If the ngrok GitHub App can't see your repository yet, the AI agent gives you a second link, to the app's install page on GitHub.
+        Give the app access to your repository, then tell your AI agent that you're done.
+
+        Always name the repository in full.
+        The AI agent can find a repository by name even when your account has more repositories than it can list.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Create a compute pool">
+    A compute pool is the group of machines your app runs on.
+    This step creates one Droplet in your DigitalOcean account, which DigitalOcean bills you for.
+
+    <Tabs>
+      <Tab title="MCP">
+        <Warning>
+        Your AI agent can't create a compute pool through the MCP server yet.
+        The request fails with an error that says your credentials are missing the `service-users:write` scope.
+        Create the pool in the **Dashboard** tab, then come back to this tab.
+        </Warning>
+
+        After you create the pool, ask your AI agent:
+
+        ```txt wrap
+        Is my Ship compute pool available?
+        ```
+
+        The pool is ready when the AI agent reports that it's available and has one runner online.
+      </Tab>
+      <Tab title="Dashboard">
+        1. In the ngrok dashboard, open [New Compute Pool](https://dashboard.ngrok.com/ship/pools/new) and select **DigitalOcean Droplets**.
+        1. If your DigitalOcean account isn't connected yet, select **Connect DigitalOcean**, sign in to DigitalOcean, and approve the connection.
+        1. Under **Droplet Configuration**, keep the defaults: an **Instance Type** of `s-2vcpu-2gb`, a **Region** of `nyc1`, and an **Instance Count** of 1.
+           That size has room for the sample app.
+        1. Select **Create Compute Pool**.
+
+        The pool's page shows each provisioning step: creating the virtual machine, waiting for it to become ready, and waiting for its runner to connect.
+        The pool is ready when its status is **Available**, which takes about three minutes.
+      </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Create the app">
+    <Tabs>
+      <Tab title="MCP">
+        Ask your AI agent, with your own app name and repository:
+
+        ```txt wrap
+        Create a Ship app named YOUR_APP_NAME from my GitHub repository YOUR_GITHUB_USER/YOUR_REPO.
+        Build it from the Dockerfile on the main branch.
+        Run one replica on my DigitalOcean Droplet compute pool, with 250 millicores of CPU and 256 MiB of memory.
+        Serve it at https://YOUR_APP_NAME.ngrok.app on port 8080.
+        ```
+
+        Change these parts to fit your app:
+
+        - **App name**: it becomes part of your URL, and every ngrok account shares the `ngrok.app` names.
+          Choose one that's unlikely to be taken, such as the app name followed by your username.
+        - **Port**: the port your app listens on, which Ship passes to it in `PORT`.
+          The sample app uses `8080`.
+        - **CPU and memory**: what Ship reserves for each replica.
+          If you leave them out, a replica gets no reservation and no memory limit.
+
+        Keep the sentence that names your compute pool.
+        An app that isn't assigned to a pool with a runner online has nowhere to run, so its first release never starts.
+
+        The AI agent creates the app and gives you a link to a pull request in your repository.
+      </Tab>
+    </Tabs>
+
+    Until the first deploy finishes, your app's URL shows a page titled **Waiting for build**.
+
+    <Info>
+    You can turn on pull request previews only when you create an app.
+    This quickstart leaves them off.
+    </Info>
+  </Step>
+
+  <Step title="Merge the workflow pull request">
+    Ship opens a pull request in your repository titled "Add ngrok ship CI pipeline for YOUR_APP_NAME."
+    It adds one file, `.github/workflows/ngrok-ship-YOUR_APP_NAME.yml`.
+
+    The workflow builds your app's container image in your GitHub Actions with [ngrok/ship-action](https://github.com/ngrok/ship-action) and reports the image to Ship.
+    It runs on every push to `main` and on every pull request.
+
+    The workflow runs on this pull request too, so you can check that your app builds before anything deploys.
+    Wait for the `build` check to pass, then merge the pull request.
+  </Step>
+
+  <Step title="Watch the first release">
+    Merging the pull request starts your first release: GitHub Actions builds the image, and then Ship rolls it out to your compute pool.
+
+    <Tabs>
+      <Tab title="MCP">
+        Ask your AI agent:
+
+        ```txt wrap
+        Show me the latest release of my Ship app YOUR_APP_NAME. Is it live?
+        ```
+
+        The AI agent replies with the release's status, its commit, and the state of its build and rollout.
+        The release is live when the rollout has succeeded.
+      </Tab>
+    </Tabs>
+
+    The sample app is live about a minute and a half after the merge.
+    Open `https://YOUR_APP_NAME.ngrok.app` to see it.
+    The sample's page says "It shipped." and shows release #1 with your merge commit.
+
+    <Warning>
+    Your app's URL is public.
+    Anyone who has the URL can reach your app, because Ship doesn't put authentication in front of it unless you add it.
+    </Warning>
+  </Step>
+
+  <Step title="Push a change">
+    Every push to `main` starts a new release.
+
+    Change something you can see, then commit and push it to `main`.
+    In the sample app, change the `headline` line in `server.js`.
+
+    Reload your app's URL after a minute or two.
+    The sample's page shows your new headline, release #2, and the new commit.
+    Ship keeps serving the old release until the new one is ready, so your app stays up during the change.
+
+    <Tabs>
+      <Tab title="MCP">
+        To see both releases, ask your AI agent:
+
+        ```txt wrap
+        Show me the release history for my Ship app YOUR_APP_NAME.
+        ```
+      </Tab>
+    </Tabs>
+  </Step>
+</Steps>
+
+## If the first release fails
+
+Ask your AI agent what happened:
+
+```txt wrap
+Why did the latest release of my Ship app YOUR_APP_NAME fail? Show me the replica's logs too.
+```
+
+The usual causes are:
+
+- **The build failed**: the AI agent shows the failed step and the end of its log.
+  Fix the error and push again.
+- **The app has no compute pool with a runner online**: check that your pool is available, and that you named it when you created the app.
+- **No replica became ready**: the rollout stops after 15 minutes with "promotion deadline exceeded."
+  Check that your app listens on the port in `PORT` and doesn't exit when it starts.
+- **The compute pool has no room**: this also ends at the 15-minute deadline, and the AI agent reports that no node has enough CPU or memory.
+  Ask for less CPU and memory, or use a larger Droplet.
+
+## Clean up
+
+When you're done, remove what the quickstart created.
+Your Droplet bills until you delete the compute pool.
+
+<Steps titleSize="h3">
+  <Step title="Delete the app">
+    In the ngrok dashboard, open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and go to its **Settings** tab.
+    Under **Danger Zone**, select **Delete this app** and type the app's name to confirm.
+  </Step>
+
+  <Step title="Delete the compute pool">
+    <Warning>
+    Deleting a compute pool stops every app that runs on it, and the dashboard doesn't warn you about them.
+    Check that no other app uses the pool first.
+    </Warning>
+
+    Open your pool from [Compute Pools](https://dashboard.ngrok.com/ship/pools).
+    Under **Danger Zone**, select **Delete this compute pool** and type the pool's description to confirm.
+    Ship deletes the Droplet from your DigitalOcean account.
+  </Step>
+
+  <Step title="Remove the workflow from your repository">
+    Deleting the app leaves its workflow in your repository, where it fails on every push because its app is gone.
+    In GitHub, delete the file `.github/workflows/ngrok-ship-YOUR_APP_NAME.yml` and the branch `ngrok/workflow-ngrok-ship-YOUR_APP_NAME`.
+  </Step>
+
+  <Step title="Release the domain">
+    Deleting the app also leaves `YOUR_APP_NAME.ngrok.app` reserved on your account.
+    To release it, delete it on the [Domains](https://dashboard.ngrok.com/domains) page, or ask your AI agent:
+
+    ```txt wrap
+    Release my reserved domain YOUR_APP_NAME.ngrok.app.
+    ```
+  </Step>
+</Steps>
+
+## Next steps
+
+{/* Add the other Ship pages here when they land: /ship/how-it-works (CON-2048), /ship/compute-pools (CON-2049), /mcp-server/ship (CON-2050), /ship/databases (CON-2051). */}
+
+- [ngrok MCP server](/mcp-server): See what else your AI agent can do in your ngrok account.
+- [Example prompts](/mcp-server/prompts): Copy prompts for inspecting traffic and writing Traffic Policy rules.
+- [Traffic Policy](/gateway/traffic-policy/): Learn the rules ngrok can apply to traffic before it reaches your app.
