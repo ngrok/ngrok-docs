@@ -7,6 +7,9 @@ Use a custom provider when you want the AI Gateway to call a model running on yo
 
 Custom providers can point to self-hosted tools like Ollama, vLLM, LM Studio, or any OpenAI- or Anthropic-compatible API.
 
+You can use the same access key for your local model and for cloud providers like OpenAI, Anthropic, and Google.
+If your local model fails, the gateway can [fall back to a cloud model](#use-a-local-model-with-cloud-providers) in the same request.
+
 ## What you'll need
 
 Your model server must:
@@ -64,7 +67,9 @@ See the [Providers API reference](/ai-gateway/api-reference/providers/create) fo
 
 ## Allow the provider on an access key
 
-An access key without a configuration can call a custom provider as soon as you create it. If you haven't added a provider key, the gateway sends the request without credentials. An access key with a configuration can call the provider only when the configuration's access scope allows it.
+An access key without a configuration can call a custom provider as soon as you create it.
+If you haven't added a provider key, the gateway sends the request without credentials.
+An access key with a configuration can call the provider only when the configuration's access scope allows it.
 
 To route authenticated traffic to the provider, or to control which access keys can call it:
 
@@ -84,6 +89,25 @@ Use `provider:model` in the request.
 }
 ```
 
+## Use a local model with cloud providers
+
+Your app keeps one base URL and one access key for local models and cloud providers.
+The `model` value decides where each request goes: `my-ollama:llama3.2` goes to your hardware, and `openai:gpt-4o-mini` goes to OpenAI.
+
+To try your local model first and use a cloud model as a backup, list the cloud model in `models`:
+
+```json
+{
+  "model": "my-ollama:llama3.2",
+  "models": ["openai:gpt-4o-mini"],
+  "messages": [{"role": "user", "content": "Hello"}]
+}
+```
+
+The gateway tries the cloud model when the request to the local model fails with a server error, a rate limit, a timeout, or a connection error.
+If the access key has a configuration, it must allow both providers.
+See [Configure fallback models](/ai-gateway/guides/configure-fallback-models#fall-back-from-a-private-model-to-a-hosted-model) and [what triggers failover](/ai-gateway/guides/error-handling#what-triggers-failover).
+
 ## URL requirements
 
 | URL type | Scheme | Example |
@@ -91,7 +115,8 @@ Use `provider:model` in the request.
 | External | `https://` only | `https://api.example.com/v1` |
 | ngrok internal | `http://` or `https://` | `https://my-ollama.internal` |
 
-HTTP is only allowed for ngrok `.internal` endpoints. External URLs must use HTTPS.
+HTTP is only allowed for ngrok `.internal` endpoints.
+External URLs must use HTTPS.
 
 ## Next steps
 
