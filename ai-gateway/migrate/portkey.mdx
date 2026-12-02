@@ -278,10 +278,31 @@ Client code usually changes in three places: the base URL, the API key, and the 
        | `oauth_auto` | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
        | `oauth_client_credentials` | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
 
-    3. Portkey enables servers per workspace and tools per server.
+    3. If the server sets `user_identity_forwarding` in Portkey, set the server's `identity` field with the [API](/ai-gateway/mcp-gateway#manage-servers-with-the-api).
+       MCP Gateway sends the same `X-User-Claims` and `X-User-JWT` headers:
+
+       ```json
+       "identity": {
+         "method": "jwt_header",
+         "claims": ["sub", "email", "team"]
+       }
+       ```
+
+       | Portkey `user_identity_forwarding` | MCP Gateway `identity` |
+       |---|---|
+       | `method` | `method`: `claims_header`, `jwt_header`, or `bearer`. `bearer` needs the `oauth_passthrough` mode |
+       | `header_name` | `header` |
+       | `include_claims` | `claims`. `sub`, `key_id`, `account_id`, and `key_name` come from the caller's access key, and other names come from the key's metadata. Defaults to `sub` and `email` |
+       | `jwt_expiry_seconds` | None. Each JWT expires after five minutes, Portkey's default |
+
+       Portkey claims such as `workspace_id` and `organisation_id` have no access key equivalent.
+       To keep sending them, add them to each access key's metadata.
+       As with Portkey, send `claims_header` only to an upstream that accepts traffic from the gateway alone, because the claims aren't signed.
+
+    4. Portkey enables servers per workspace and tools per server.
        In ngrok.ai, set **MCP servers** and **MCP tools** in each team's access key configuration, such as `github/*` or `github/search_issues`.
        To hide a tool from every key, set the server's **allowed tools** list instead.
-    4. Point your agents at MCP Gateway with their access key:
+    5. Point your agents at MCP Gateway with their access key:
 
        <CodeGroup>
        ```bash Before
@@ -299,7 +320,37 @@ Client code usually changes in three places: the base URL, the API key, and the 
     To keep a server's tool names unchanged, like a Portkey per-server URL, connect to the server's own URL instead, shown on the server in the dashboard.
 
     MCP Gateway reaches upstream servers over Streamable HTTP only, and every client authenticates with an access key.
-    Portkey servers with an `sse` upstream, user identity forwarding, or clients that sign in with Portkey's OAuth flow need changes; see [Limits](/ai-gateway/mcp-gateway#limits).
+    Portkey servers with an `sse` upstream, or clients that sign in with Portkey's OAuth flow, need changes; see [Limits](/ai-gateway/mcp-gateway#limits).
+
+    ### Verify identity JWTs from MCP Gateway
+
+    An upstream that verifies `X-User-JWT` needs a new key set, issuer, and algorithm.
+    MCP Gateway signs each JWT with ES256, sets the issuer to `https://mcp.ngrok.ai`, and sets the audience to the server's upstream URL:
+
+    <CodeGroup>
+    ```typescript Before
+    const JWKS = jose.createRemoteJWKSet(
+      new URL("https://mcp.portkey.ai/.well-known/jwks.json"),
+    );
+
+    const { payload } = await jose.jwtVerify(token, JWKS, {
+      issuer: "portkey-mcp-gateway",
+      algorithms: ["RS256"],
+    });
+    ```
+
+    ```typescript After
+    const JWKS = jose.createRemoteJWKSet(
+      new URL("https://mcp.ngrok.ai/.well-known/jwks.json"),
+    );
+
+    const { payload } = await jose.jwtVerify(token, JWKS, {
+      issuer: "https://mcp.ngrok.ai",
+      audience: "https://mcp.example.com/mcp", // the server's upstream URL
+      algorithms: ["ES256"],
+    });
+    ```
+    </CodeGroup>
   </Step>
 
   <Step title="Change your client code">
@@ -566,7 +617,7 @@ Remove them, or replace them as follows:
 | Bedrock models outside the catalog, and `global.` inference profiles | Use a model from the [Amazon Bedrock catalog](/ai-gateway/reference/model-catalog#amazon-bedrock), with a regional ID such as `us.` or `eu.`. |
 | Bedrock failover to another region on server errors and timeouts | Rate limits still move to the next region's key. For outages, list a model on another provider after the Bedrock model in a virtual model. |
 | Vertex AI provider | Call Gemini models through the built-in [Google provider](/ai-gateway/providers/google), and keep Model Garden routes on Portkey for now. |
-| MCP servers that use OAuth client credentials, SSE upstreams, or user identity forwarding | Keep those servers on Portkey for now, and move the rest to [MCP Gateway](/ai-gateway/mcp-gateway). |
+| MCP servers that use OAuth client credentials or SSE upstreams | Keep those servers on Portkey for now, and move the rest to [MCP Gateway](/ai-gateway/mcp-gateway). |
 | MCP registry API and per-user MCP access | Control MCP access per team with access key configurations, and give each user their own access key if needed. |
 | Simple and semantic caching | Cache in your app. |
 | Per-key budgets and rate limits | Use account-wide [token limits](/ai-gateway/guides/account-settings#token-limits) and track spend per key with the [Usage API](/ai-gateway/observability), grouped by `accessKey`. |
