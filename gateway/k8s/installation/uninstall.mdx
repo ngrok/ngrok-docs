@@ -33,7 +33,7 @@ helm upgrade ngrok-operator ngrok/ngrok-operator \
   --set ngrok.features.cleanup.drainPolicy=Delete
 ```
 
-Now when you run `helm uninstall ngrok-operator -n ngrok-operator`, the `pre-delete` hook job will:
+Now when you run `helm uninstall ngrok-operator -n ngrok-operator`, the `pre-delete` hook job triggers the operator's drain, which will:
 
 1. Delete each custom resource and wait for the operator to clean up the corresponding ngrok API resource
 2. Remove finalizers from `Ingress` objects (but does NOT delete them)
@@ -70,8 +70,8 @@ Six of the `ngrok.com` CRDs are the exception: Helm keeps them and their custom 
 
 | drainPolicy | Behavior |
 |---|---|
-| `Retain` (default) | Hook removes all finalizers. Helm then deletes the CRDs it doesn't keep, forcing deletion of their CRs. ngrok API resources are **preserved**. |
-| `Delete` | Hook deletes each CR and waits for cleanup. Helm then deletes the CRDs it doesn't keep. ngrok API resources are **deleted**. |
+| `Retain` (default) | The operator's drain removes all finalizers. Helm then deletes the CRDs it doesn't keep, forcing deletion of their CRs. ngrok API resources are **preserved**. |
+| `Delete` | The operator's drain deletes each CR and waits for cleanup. Helm then deletes the CRDs it doesn't keep. ngrok API resources are **deleted**. |
 
 ### CRDs installed separately
 
@@ -79,8 +79,8 @@ When CRDs are installed via the `ngrok-crds` chart with `installCRDs=false` on t
 
 | drainPolicy | Behavior |
 |---|---|
-| `Retain` (default) | Hook removes all finalizers. CRDs and CRs remain in the cluster (without finalizers). ngrok API resources are **preserved**. |
-| `Delete` | Hook deletes each CR and waits for cleanup. CRDs remain in the cluster. ngrok API resources are **deleted**. |
+| `Retain` (default) | The operator's drain removes all finalizers. CRDs and CRs remain in the cluster (without finalizers). ngrok API resources are **preserved**. |
+| `Delete` | The operator's drain deletes each CR and waits for cleanup. CRDs remain in the cluster. ngrok API resources are **deleted**. |
 
 With separate CRDs and `drainPolicy=Retain`, the remaining CRs are left without finalizers, which means you can:
 - Delete those resources without them getting stuck
@@ -112,7 +112,7 @@ kubectl delete crd agentendpoints.ngrok.com cloudendpoints.ngrok.com domains.ngr
 ## Separate CRD installation
 
 Instead of bundling CRDs with the operator, you can install them separately. This is **strongly recommended** for production and **required** for [multiple installations](/gateway/k8s/guides/multiple-installs).
-The commands expect your access token in `NGROK_ACCESS_TOKEN` (see [Install](/gateway/k8s/installation/helm)).
+The commands expect your access token in `NGROK_ACCESS_TOKEN` (see [Install the Operator](/getting-started/kubernetes/ingress)).
 
 ```bash
 helm repo add ngrok https://charts.ngrok.com
