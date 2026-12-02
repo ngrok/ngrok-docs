@@ -4,35 +4,33 @@ sidebarTitle: Migrate from LiteLLM
 description: Move apps from a self-hosted LiteLLM proxy or the LiteLLM Python SDK to the ngrok AI Gateway by mapping models, keys, and MCP servers.
 ---
 
-Apps call models through LiteLLM in one of two ways.
-Some send requests to the LiteLLM AI Gateway (formerly LiteLLM Proxy), which you run with its own Postgres and Redis.
-Others import the LiteLLM Python SDK directly.
-Either way, you install and patch LiteLLM yourself.
-In 2026, compromised LiteLLM releases reached PyPI twice.
-Versions `1.82.7` and `1.82.8` came out in March.
-Version `1.107.0` came out in October and also reached the `latest` Docker image tags.
+LiteLLM runs inside your own infrastructure.
+You either run the LiteLLM AI Gateway (formerly LiteLLM Proxy) with its Postgres and Redis, or your apps import the LiteLLM Python SDK.
+Either way, its supply chain is yours to watch.
+Compromised LiteLLM releases reached PyPI twice in 2026: `1.82.7` and `1.82.8` in March, then `1.107.0` in October.
+The October release also reached the `latest` Docker tags.
+It ran a credential stealer in every Python process in the environment, even ones that never imported LiteLLM.
+If you installed any of those versions, start with LiteLLM's guidance for [March](https://docs.litellm.ai/blog/security-update-march-2026) and [October](https://docs.litellm.ai/blog/security-incident-oct-21-2026) before you migrate.
 
-The [ngrok AI Gateway](/ai-gateway/overview) is a hosted gateway at `gateway.ngrok.ai`.
-It accepts OpenAI, Anthropic, and Gemini API requests.
-Your apps keep the SDKs they use today.
-ngrok hosts and upgrades it, so you don't run a proxy, a database, or a cache.
-Its price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
-Credits also pay for models from OpenAI, Anthropic, Google, and other supported providers.
-You can bring your own provider key for any built-in provider instead.
-[MCP Gateway](/ai-gateway/mcp-gateway) puts your MCP servers behind `mcp.ngrok.ai`, and [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns before your agent runs it.
+The [ngrok AI Gateway](/ai-gateway/overview) runs at `gateway.ngrok.ai`, and ngrok hosts and patches it for you.
+You stop running a proxy, Postgres, and Redis.
+Your apps keep their OpenAI or Anthropic SDK and don't need a gateway package of their own.
+One access key controls both the models and the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
+The price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
+Credits can also pay for OpenAI, Anthropic, Google, and other models, so you can start without a provider account.
+Or bring your own provider key for any built-in provider.
 
 <Note>
-The ngrok AI Gateway runs only as a hosted service.
-It also doesn't yet have a built-in Vertex AI provider, response caching, per-key budgets and rate limits, or PII redaction.
-If your apps depend on those LiteLLM features, read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
+This guide fits best if you use LiteLLM to give your apps one OpenAI-compatible API with fallbacks and per-team keys.
+It fits poorly if you need to self-host the gateway, or rely on Vertex AI, caching, per-key budgets, or PII masking.
+ngrok doesn't have those yet, so read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
-This guide moves apps from the LiteLLM AI Gateway to the ngrok AI Gateway.
+The guide moves apps from the LiteLLM AI Gateway to the ngrok AI Gateway.
 For apps that use the LiteLLM Python SDK without a proxy, see [LiteLLM Python SDK](#litellm-python-sdk).
-You recreate your LiteLLM setup in app.ngrok.ai and run both gateways side by side before you cut over.
-
-Most of the work is on the gateway side.
-Client code usually changes in three places: the base URL, the API key, and the `model` string.
+You'll recreate your LiteLLM setup in app.ngrok.ai and run both gateways side by side before you cut over.
+Most of that work happens in app.ngrok.ai.
+Your client code usually changes in three places: the base URL, the API key, and the `model` string.
 
 ## What you'll need
 

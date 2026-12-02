@@ -4,34 +4,29 @@ sidebarTitle: Migrate from Kong
 description: Move your apps from Kong AI Gateway to the ngrok AI Gateway. Recreate your Kong setup in app.ngrok.ai and change a few lines of code.
 ---
 
-Running Kong AI Gateway means running Kong data planes and keeping a declarative config in sync.
-On Konnect Plus, you also pay for each model you proxy.
-Kong now ships two AI gateways.
-The first is a set of AI plugins on Kong Gateway 3.x.
-The second is Kong AI Gateway 2.x, a separate product with its own runtime and CLI.
-Moving from the 3.x plugins to 2.x is already a config migration.
+Kong now ships two AI gateways: AI plugins on Kong Gateway 3.x and a separate product called Kong AI Gateway 2.x.
+They use different entities and different CLIs.
+If you run the 3.x plugins, staying current with Kong already means rewriting your config for 2.x.
+This guide shows you how to rewrite it for the ngrok AI Gateway instead.
 
-The [ngrok AI Gateway](/ai-gateway/overview) is a hosted gateway at `gateway.ngrok.ai`.
-It accepts OpenAI, Anthropic, and Gemini API requests.
-Your apps keep the SDKs they use today.
-ngrok hosts and upgrades it, so you don't run any data planes.
-Its price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
-Credits also pay for models from OpenAI, Anthropic, Google, and other supported providers.
-You can bring your own provider key for any built-in provider instead.
-[MCP Gateway](/ai-gateway/mcp-gateway) puts your MCP servers behind `mcp.ngrok.ai`, and [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns before your agent runs it.
+The [ngrok AI Gateway](/ai-gateway/overview) runs at `gateway.ngrok.ai`, and ngrok hosts and upgrades it for you.
+You stop running data planes and keeping them in sync with a declarative config.
+Your apps keep their OpenAI or Anthropic SDK and can drop the `apikey` header workaround that Kong's `key-auth` needs.
+One access key controls both the models and the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
+The price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
+Credits can also pay for OpenAI, Anthropic, Google, and other models, so you can start without a provider account.
+Or bring your own provider key for any built-in provider.
 
 <Note>
-The ngrok AI Gateway runs only as a hosted service.
-It also doesn't yet have a built-in Vertex AI provider, semantic caching, PII sanitizing, or per-consumer token and cost rate limits.
-If your apps depend on those Kong features, read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
+This guide fits best if Kong routes your apps' model traffic through `ai-proxy` or `ai-proxy-advanced` and you'd rather not run data planes.
+It fits poorly if you need data planes in your own network, Vertex AI, semantic caching, PII sanitizing, or per-consumer token and cost limits.
+ngrok doesn't have those yet, so read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
-This guide moves apps that call models and MCP servers through Kong to the ngrok AI Gateway.
-It covers both the 3.x plugins and Kong AI Gateway 2.x.
-You recreate your Kong setup in app.ngrok.ai and run both gateways side by side before you cut over.
-
-Most of the work is on the gateway side.
-Client code usually changes in three places: the base URL, the API key, and the `model` string.
+The guide covers both the 3.x plugins and Kong AI Gateway 2.x.
+You'll recreate your Kong setup in app.ngrok.ai and run both gateways side by side before you cut over.
+Most of that work happens in app.ngrok.ai.
+Your client code usually changes in three places: the base URL, the API key, and the `model` string.
 
 ## What you'll need
 
