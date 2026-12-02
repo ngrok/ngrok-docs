@@ -1,26 +1,34 @@
 ---
 title: Migrate from Kong AI Gateway to the ngrok AI Gateway
 sidebarTitle: Migrate from Kong
-description: Move apps from Kong AI Gateway to the ngrok AI Gateway by mapping targets, consumers, and MCP servers, then changing a few lines of code.
+description: Move your apps from Kong AI Gateway to the ngrok AI Gateway. Recreate your Kong setup in app.ngrok.ai and change a few lines of code.
 ---
 
-If your apps call models through Kong AI Gateway, you run Kong data planes, keep a declarative config in sync, and, on Konnect Plus, pay for each model you proxy.
-Kong now ships two AI gateways: AI plugins on Kong Gateway 3.x, and Kong AI Gateway 2.x, a separate product with its own runtime, entities, and CLI.
+Running Kong AI Gateway means running Kong data planes and keeping a declarative config in sync.
+On Konnect Plus, you also pay for each model you proxy.
+Kong now ships two AI gateways.
+The first is a set of AI plugins on Kong Gateway 3.x.
+The second is Kong AI Gateway 2.x, a separate product with its own runtime and CLI.
 Moving from the 3.x plugins to 2.x is already a config migration.
 
-The [ngrok AI Gateway](/ai-gateway/overview) is a hosted gateway at `gateway.ngrok.ai` that accepts OpenAI, Anthropic, and Gemini API requests, so your apps keep the SDKs they use today.
-ngrok hosts and upgrades it, so you run no data planes, and its price is public: a processing fee of $0.05 per million tokens, paid from [credits](/ai-gateway/concepts/credits).
-Pay for OpenAI, Anthropic, Google, and other supported models with those credits, or bring your own provider key for any built-in provider.
+The [ngrok AI Gateway](/ai-gateway/overview) is a hosted gateway at `gateway.ngrok.ai`.
+It accepts OpenAI, Anthropic, and Gemini API requests.
+Your apps keep the SDKs they use today.
+ngrok hosts and upgrades it, so you don't run any data planes.
+Its price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
+Credits also pay for models from OpenAI, Anthropic, Google, and other supported providers.
+You can bring your own provider key for any built-in provider instead.
 [MCP Gateway](/ai-gateway/mcp-gateway) puts your MCP servers behind `mcp.ngrok.ai`, and [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns before your agent runs it.
 
 <Note>
-The ngrok AI Gateway runs only as a hosted service, and doesn't yet have a built-in Vertex AI provider, semantic caching, PII sanitizing, or token and cost rate limits per consumer.
+The ngrok AI Gateway runs only as a hosted service.
+It also doesn't yet have a built-in Vertex AI provider, semantic caching, PII sanitizing, or per-consumer token and cost rate limits.
 If your apps depend on those Kong features, read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
 This guide moves apps that call models and MCP servers through Kong to the ngrok AI Gateway.
 It covers both the 3.x plugins and Kong AI Gateway 2.x.
-You recreate your Kong setup in app.ngrok.ai, run both gateways side by side, then cut over.
+You recreate your Kong setup in app.ngrok.ai and run both gateways side by side before you cut over.
 
 Most of the work is on the gateway side.
 Client code usually changes in three places: the base URL, the API key, and the `model` string.
@@ -35,7 +43,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
 <Steps titleSize="h2">
   <Step title="Inventory your Kong setup">
     Kong decides the model and the upstream credential on the server, per route.
-    Your code shows which routes each app calls, and your Kong config shows what each route does, so check both.
+    Check both: your code shows which routes each app calls, and your Kong config shows what each route does.
 
     ### Search your code
 
@@ -87,8 +95,8 @@ Client code usually changes in three places: the base URL, the API key, and the 
     | `ai-prompt-guard` and other guardrail plugins | AI Policies | [Firewall policies](/ai-gateway/concepts/firewall), in part |
     | `ai-mcp-proxy` | AI MCP Server | [MCP Gateway](/ai-gateway/mcp-gateway) servers |
 
-    Kong's secret references, such as `{vault://openai-vault/api-key}`, point to the real values in your vault.
-    Look them up there; ngrok.ai stores the values themselves.
+    Secret references in your Kong config, like `{vault://openai-vault/api-key}`, point to values in your vault.
+    Look up the real values there, because ngrok.ai stores the values themselves.
   </Step>
 
   <Step title="Add your provider keys">
@@ -109,7 +117,8 @@ Client code usually changes in three places: the base URL, the API key, and the 
     Name each key after its Kong provider or target so you can match them up later.
 
     You don't need a provider key for every provider.
-    For OpenAI, Anthropic, Google, xAI, and [other providers that support it](/ai-gateway/reference/model-catalog#billing-and-provider-credentials), skip the provider key and [pay with credits](/ai-gateway/guides/pay-with-credits).
+    You can [pay with credits](/ai-gateway/guides/pay-with-credits) instead of adding a provider key.
+    Credits cover OpenAI, Anthropic, Google, xAI, and [other providers that support it](/ai-gateway/reference/model-catalog#billing-and-provider-credentials).
 
     Kong's `model.provider` values map to ngrok.ai providers:
 
@@ -147,15 +156,18 @@ Client code usually changes in three places: the base URL, the API key, and the 
 
     ### Self-hosted models
 
-    If a Kong target sends traffic to a model in your network, such as Ollama or vLLM, put it behind an [ngrok internal endpoint](/gateway/endpoints/internal-endpoints) and add it as a custom provider.
+    Some Kong targets send traffic to a model in your own network, such as Ollama or vLLM.
+    Put each one behind an [ngrok internal endpoint](/gateway/endpoints/internal-endpoints) and add it as a custom provider.
     See [Use a model you run yourself](/ai-gateway/guides/use-a-model-you-run-yourself).
   </Step>
 
   <Step title="Recreate your consumers as access keys">
-    In Kong, each app authenticates as a consumer, and consumer groups and ACLs decide what it can reach.
-    In ngrok.ai, each app gets an access key, and an access key configuration controls what that key can call.
+    In Kong, each app authenticates as a consumer.
+    Consumer groups and ACLs decide what it can reach.
+    In ngrok.ai, each app gets an access key.
+    An access key configuration controls what that key can call.
 
-    1. On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Kong consumer group, or for each consumer with its own ACLs.
+    1. On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Kong consumer group or for each consumer with its own ACLs.
     2. Under **Access**, allow only the providers and models the group could reach in Kong.
     3. Under **Routing**, add a rule for each provider:
        choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
@@ -196,11 +208,14 @@ Client code usually changes in three places: the base URL, the API key, and the 
     See [Features without an equivalent yet](#features-without-an-equivalent-yet).
 
     app.ngrok.ai shows each access key token once, when you create it.
-    Store each token, which starts with `ng-`, where the app reads its Kong key today.
+    Each token starts with `ng-`.
+    Store it where the app reads its Kong key today.
   </Step>
 
   <Step title="Turn Kong targets into virtual models">
-    A Kong route with several `ai-proxy-advanced` targets, or a Kong AI Gateway 2.x AI Model, becomes a [virtual model](/ai-gateway/guides/virtual-models): a name your apps send as `model`, which stands for an ordered list of models.
+    Each Kong route with several `ai-proxy-advanced` targets becomes a [virtual model](/ai-gateway/guides/virtual-models).
+    So does each AI Model in Kong AI Gateway 2.x.
+    A virtual model is a name your apps send as `model` that stands for an ordered list of models.
 
     This Kong 3.x route tries GPT-5.1 first and Claude Sonnet 4.6 if it fails:
 
@@ -282,8 +297,9 @@ Client code usually changes in three places: the base URL, the API key, and the 
     Kong's `ai-mcp-proxy` plugin and AI MCP Server entities put MCP servers behind Kong.
     [MCP Gateway](/ai-gateway/mcp-gateway) does the same at `https://mcp.ngrok.ai`, with the same access key your agents send for models.
 
-    1. For each MCP server Kong proxies in `passthrough-listener` mode, or registers as an `upstream-server`, open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
-       Give it a **Label**, such as `github`, and its upstream URL.
+    1. Find each MCP server that Kong proxies in `passthrough-listener` mode or registers as an `upstream-server`.
+       Open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
+       Give the server a **Label** like `github` and set its upstream URL.
     2. Choose the upstream auth **Mode** that matches what Kong sends:
 
        | Kong upstream auth | MCP Gateway mode |
@@ -303,7 +319,8 @@ Client code usually changes in three places: the base URL, the API key, and the 
        ```
 
     On `https://mcp.ngrok.ai`, tools are named `<label>__<tool>`, such as `github__search_issues`.
-    To keep a server's tool names unchanged, connect to the server's own URL instead, shown on the server in the dashboard.
+    To keep a server's tool names unchanged, connect to the server's own URL instead.
+    The dashboard shows that URL on the server.
     See [Upstream authentication](/ai-gateway/mcp-gateway#upstream-authentication) and [Limits](/ai-gateway/mcp-gateway#limits).
 
     Agents authenticate to MCP Gateway with an access key, not with the OAuth tokens that `ai-mcp-oauth2` or an `openid-connect` auth strategy accepts.
@@ -313,7 +330,8 @@ Client code usually changes in three places: the base URL, the API key, and the 
 
   <Step title="Change your client code">
     Your apps keep their OpenAI or Anthropic SDK.
-    Change the base URL, the key, and the `model` string, and remove Kong headers.
+    Change the base URL, the key, and the `model` string.
+    Then remove Kong headers.
 
     ### OpenAI SDK with a key-auth header
 
@@ -394,7 +412,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
     </CodeGroup>
 
     See [Claude Code](/ai-gateway/agents/claude-code) and the [Anthropic SDK](/ai-gateway/sdks/anthropic) for the full setup.
-    Apps that call Bedrock, Gemini, or another model through the Anthropic SDK keep working: the gateway [translates](/ai-gateway/guides/use-any-model-with-any-sdk) each request into the format the model serves.
+    Apps that call other models through the Anthropic SDK keep working, because the gateway [translates](/ai-gateway/guides/use-any-model-with-any-sdk) each request into the format the model serves.
 
     ### Map model names
 
@@ -433,19 +451,21 @@ Client code usually changes in three places: the base URL, the API key, and the 
     ngrok-aig-model: gpt-5.1
     ```
 
-    `ngrok-aig-model` names the model that answered, like Kong's `X-Kong-LLM-Model`, and `ngrok-aig-attempts` counts the upstream attempts the gateway made.
+    `ngrok-aig-model` names the model that answered, like Kong's `X-Kong-LLM-Model`.
+    `ngrok-aig-attempts` counts the upstream attempts the gateway made.
     An error names what blocked the request, such as a provider the key's configuration doesn't allow; see [Error codes](/ai-gateway/reference/error-codes).
 
     Then move traffic over:
 
-    1. Point one app, or one environment of it, at ngrok.ai and leave the rest on Kong.
+    1. Point one app or one of its environments at ngrok.ai and leave the rest on Kong.
     2. Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
-    3. Compare cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page, or with the [Usage API](/ai-gateway/observability), against Kong's analytics or AI logs.
+    3. Read cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page or with the [Usage API](/ai-gateway/observability).
+       Compare them against Kong's analytics or AI logs.
        For MCP traffic, select **MCP calls** on the same page.
     4. Move the remaining apps.
     5. Remove the Kong consumers' credentials once their traffic stops, then retire the routes and data planes.
 
-    Until you remove those credentials, moving an app back to Kong means restoring its old base URL, key, and `model` values.
+    To move an app back to Kong before you remove those credentials, restore its old base URL, key, and `model` values.
 
     Log each response's `Ngrok-AIG-Request-Id` in your app.
     It's how you look up a request later; see [Why a request failed over](/ai-gateway/guides/why-a-request-failed-over).
