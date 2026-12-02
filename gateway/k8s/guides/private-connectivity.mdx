@@ -4,89 +4,96 @@ sidebarTitle: Private Connectivity
 description: Let pods in your cluster reach ngrok private endpoints (`*.ngrok.direct`) by URL with the ngrok Kubernetes Operator.
 ---
 
-{/* DRAFT: structure + bullets for review. Flesh out prose after review. */}
+Private connectivity lets pods in your cluster reach ngrok private endpoints by their real URL, such as `https://demo.ngrok.direct`.
+Pods use normal DNS and normal clients. The Operator handles the connection to ngrok.
 
 <Note>
-Private connectivity in the Kubernetes Operator is in preview and off by default.
-Available in Helm chart `0.25.0` and later.
+Private connectivity is in preview and off by default.
+It requires Helm chart `0.25.0` or later.
 </Note>
 
-## Overview
+A few terms used on this page:
 
-- Private connectivity lets pods call ngrok private endpoints by their real URL, like `https://foo.ngrok.direct`, as if the service ran in the cluster.
-- Terms:
-  - **Private endpoints:** ngrok endpoints on `*.ngrok.direct` with no public address.
-  - **Private dial:** how ngrok SDKs connect to private endpoints.
-  - **Private connectivity:** the feature. The agent, SDKs, and the Kubernetes Operator all provide it.
-- Only clients holding an access token with the `gateway:endpoints:connect` scope can reach private endpoints.
-- Use cases (TODO: pick 2-3):
-  - Reach services in a customer or partner network from cluster workloads.
-  - Reach a service running in another cluster or cloud.
-  - Reach a dev service on a laptop from a staging cluster.
+- **Private endpoints** are ngrok endpoints on `*.ngrok.direct`. They have no public address.
+- **Private dial** is how ngrok SDKs connect to private endpoints, using an access token with the `gateway:endpoints:connect` scope.
+- **Private connectivity** is the feature built on top of them. The agent, the SDKs, and the Kubernetes Operator all provide it.
+
+Common uses:
+
+- Call an API or database inside a customer or partner network from workloads in your cluster.
+- Reach a service running in another cluster or cloud without peering networks.
+- Point a staging cluster at a service running on a developer's laptop.
 
 ## How it works
 
-- **Discovery:** the Operator polls your account's endpoints every 10 seconds and mirrors each `*.ngrok.direct` endpoint into a `PrivateEndpoint` resource in the Operator namespace.
-  - `*.internal` endpoints aren't mirrored.
-  - Endpoints with the `kubernetes` binding are skipped. Those are handled by [bindings](/gateway/k8s/guides/bindings).
-- **Services:** the Operator creates one `ClusterIP` Service per hostname in the Operator namespace.
-  - `foo.ngrok.direct` → Service `foo-ngrok-direct`.
-  - One Service port per endpoint port.
-- **Forwarder:** a new `private-endpoint-forwarder` Deployment accepts connections on those Services and connects to the endpoint with private dial.
-  - Bytes pass through unchanged. The forwarder doesn't terminate TLS or inspect headers.
-- **DNS:** a CoreDNS rewrite rule you add maps `foo.ngrok.direct` to `foo-ngrok-direct.<namespace>.svc.cluster.local`. See [Configure cluster DNS](#configure-cluster-dns).
-- Nothing is created in your ngrok account. The Operator only reads the endpoint list and dials.
+When you enable the feature, the Operator:
 
+1. Polls your account every 10 seconds for `*.ngrok.direct` endpoints and mirrors each one as a `PrivateEndpoint` resource in the Operator namespace.
+2. Creates a `ClusterIP` Service for each hostname in the Operator namespace. `demo.ngrok.direct` becomes the Service `demo-ngrok-direct`, with one port for each endpoint port.
+3. Runs a `private-endpoint-forwarder` Deployment behind those Services. It accepts connections and opens a private dial connection to the matching endpoint.
+
+You add one CoreDNS rule that resolves `demo.ngrok.direct` to the `demo-ngrok-direct` Service. That's the only change outside the Operator.
+
+```mermaid
+flowchart LR
+  Pod -- "DNS: demo.ngrok.direct" --> CoreDNS
+  CoreDNS -- "ClusterIP of demo-ngrok-direct" --> Pod
+  Pod -- "TCP :443" --> Service["Service demo-ngrok-direct"]
+  Service --> Forwarder["private-endpoint-forwarder"]
+  Forwarder -- "private dial" --> ngrok["ngrok cloud"]
+  ngrok --> Endpoint["demo.ngrok.direct"]
 ```
-pod ─DNS foo.ngrok.direct─▶ CoreDNS rewrite ─▶ foo-ngrok-direct.<ns>.svc ─▶ ClusterIP
-pod ─TCP ClusterIP:443─▶ Service ─▶ forwarder ─▶ private dial foo.ngrok.direct:443 ─▶ endpoint
-```
 
-{/* TODO: replace with a diagram */}
-
-TLS behavior by scheme:
+The forwarder copies bytes in both directions. It doesn't terminate TLS or read headers, so what your client sees depends on the endpoint's scheme:
 
 | Scheme | What the client sees |
 |---|---|
 | `http` | Plain HTTP. |
-| `https` | ngrok's publicly trusted `*.ngrok.direct` certificate, so normal certificate verification works. |
-| `tls` | The upstream's own certificate, end to end. |
+| `https` | ngrok's publicly trusted `*.ngrok.direct` certificate. Standard certificate verification works. |
+| `tls` | The upstream service's own certificate, end to end. |
 | `tcp` | Raw TCP. |
+
+A few things the Operator doesn't do:
+
+- It doesn't create anything in your ngrok account. It only lists endpoints and dials them.
+- It doesn't mirror `*.internal` endpoints, or endpoints with the `kubernetes` binding. [Bindings](/gateway/k8s/guides/bindings) handle those.
+- It doesn't edit cluster DNS. You add the rule yourself.
 
 ## Private connectivity vs. bindings
 
-- Both let pods reach ngrok endpoints without public exposure. They can run at the same time and never select the same endpoint.
-- Kubernetes bindings are going away in a future release. Use private connectivity for new setups.
+Kubernetes bindings also let pods reach ngrok endpoints without public exposure, and both features can run in the same install without overlapping.
+Bindings are going away in a future release, so use private connectivity for new setups.
 
 | | Kubernetes bindings | Private connectivity |
 |---|---|---|
-| Which endpoints | Only endpoints with the `kubernetes` binding that match `bindings.endpointSelectors` | Every `*.ngrok.direct` endpoint in the account |
-| Hostname clients use | `<service>.<namespace>` from the endpoint URL | The endpoint's real URL |
-| TLS verification on `https` | Hostname doesn't match the certificate | Works with the `*.ngrok.direct` certificate |
-| DNS changes | None | One CoreDNS rewrite rule |
-| Where Services live | Any target namespace | Operator namespace only |
-| Credentials | mTLS certificate issued to the Operator | Access token with `gateway:endpoints:connect` |
-| Pod identity sent to ngrok | Yes | Not yet |
-| RBAC | Needs a ClusterRole | Namespaced Roles only |
+| Which endpoints | Endpoints with the `kubernetes` binding that match `bindings.endpointSelectors` | Every `*.ngrok.direct` endpoint in the account |
+| Name clients use | `<service>.<namespace>`, taken from the endpoint URL | The endpoint's real URL |
+| TLS verification for `https` | The hostname doesn't match the certificate | Works with the `*.ngrok.direct` certificate |
+| DNS changes | None | One CoreDNS rule |
+| Where Services live | Any namespace | The Operator namespace |
+| Credentials | Certificate issued to the Operator | Access token with `gateway:endpoints:connect` |
+| Calling pod's identity sent to ngrok | Yes | Not yet |
+| RBAC | Cluster-wide | Namespaced only |
 
 ## Prerequisites
 
-- ngrok Kubernetes Operator Helm chart `0.25.0` or later.
-- An access token with the required scopes. See [Access token scopes](#access-token-scopes).
-- Permission to change your cluster's DNS configuration (usually a cluster admin).
-- Egress from the cluster:
-  - TCP/443 to `h2.connect-endpoint.ngrok.com` (required).
-  - UDP/443 to `quic.connect-endpoint.ngrok.com` (optional, used for QUIC).
-  - See [Network egress](/gateway/k8s/installation/network-egress).
-- One or more `*.ngrok.direct` private endpoints to reach. TODO: link to the private endpoints concept page.
+- Helm chart `0.25.0` or later.
+- An access token with the scopes in the next section.
+- Permission to change your cluster's CoreDNS configuration.
+- Outbound access from the forwarder pods:
+  - TCP/443 to `h2.connect-endpoint.ngrok.com` (required)
+  - UDP/443 to `quic.connect-endpoint.ngrok.com` (optional, enables QUIC)
 
-## Access token scopes
+See [Network egress](/gateway/k8s/installation/network-egress) for the rest of the Operator's egress requirements.
 
-- The forwarder needs an access token with `gateway:endpoints:connect`.
-- The **Kubernetes Operator** quick select on the [new access token page](https://dashboard.ngrok.com/access-tokens/new) includes it, along with every other scope the Operator needs.
-- You can use one token for everything, or give the forwarder its own token with only `gateway:endpoints:connect`.
+## Create an access token
+
+Create a token on the [new access token page](https://dashboard.ngrok.com/access-tokens/new) and choose **Quick select → Kubernetes Operator**.
+The preset includes `gateway:endpoints:connect` along with every other scope the Operator needs.
 
 <img src="../assets/images/private-connectivity-access-token.png" alt="New access token page with the Kubernetes Operator quick select applied, showing 12 scopes including gateway:endpoints:connect" width="1106" height="1318" />
+
+Each component uses these scopes:
 
 | Component | Scopes |
 |---|---|
@@ -94,13 +101,14 @@ TLS behavior by scheme:
 | agent-manager | `tunnel:start` |
 | private-endpoint-forwarder | `gateway:endpoints:connect` |
 
+The api-manager needs `endpoints:read` to discover private endpoints.
+To limit what the forwarder can do, give it its own token with only `gateway:endpoints:connect`.
 See [Access tokens](/iam/access-tokens) for the full scope list.
 
 ## Install and enable
 
-- Set `ngrok.features.privateEndpoints.enabled=true`.
-- The forwarder uses `ngrok.credentials.privateEndpointForwarder.accessToken` if set, otherwise `ngrok.credentials.accessToken`.
-- When you use an existing Secret (`ngrok.credentials.secret.name`), it must contain a `PRIVATE_ENDPOINTS_ACCESS_TOKEN` key. Otherwise the forwarder never starts.
+Set `ngrok.features.privateEndpoints.enabled=true`.
+The forwarder uses `ngrok.credentials.privateEndpointForwarder.accessToken` when it's set, and `ngrok.credentials.accessToken` otherwise.
 
 <Tabs>
   <Tab title="Simple">
@@ -113,6 +121,9 @@ See [Access tokens](/iam/access-tokens) for the full scope list.
     ```
   </Tab>
   <Tab title="More secure">
+    Add a `PRIVATE_ENDPOINTS_ACCESS_TOKEN` key to the credentials `Secret`.
+    Without it, the forwarder container fails to start.
+
     ```bash
     kubectl create namespace ngrok-operator
     kubectl create secret generic ngrok-operator-credentials \
@@ -129,66 +140,65 @@ See [Access tokens](/iam/access-tokens) for the full scope list.
   </Tab>
 </Tabs>
 
-Already installed? Use `helm upgrade` with the same `--set` flags. TODO: link to [Update](/gateway/k8s/installation/update).
+For an existing install, run `helm upgrade` with the same flags. See [Update the Operator](/gateway/k8s/installation/update).
 
-Optional values:
-
-| Value | Default | Notes |
-|---|---|---|
-| `ngrok.features.privateEndpoints.privateDialProtocol` | `auto` | `auto` races QUIC and HTTP/2 and keeps the first to connect. `quic` or `h2` pins one. |
-| `ngrok.features.privateEndpoints.privateDialQuicServer` | `quic.connect-endpoint.ngrok.com:443` | |
-| `ngrok.features.privateEndpoints.privateDialH2Server` | `h2.connect-endpoint.ngrok.com:443` | |
-| `components.privateEndpointForwarder.replicaCount` | `1` | Every replica serves every endpoint. |
-| `components.privateEndpointForwarder.resources` | `{}` | Also inherits `components.common` settings. |
-
-Check that discovery works:
+Confirm the forwarder is running:
 
 ```bash
-kubectl -n ngrok-operator get privateendpoints
-kubectl -n ngrok-operator get svc -l ngrok.com/managed-by=private-endpoint-poller
+kubectl -n ngrok-operator get pods -l app.kubernetes.io/component=private-endpoint-forwarder
 ```
 
 ## Configure cluster DNS
 
-- Manual step. The Operator and Helm chart never edit cluster DNS.
-- Every CoreDNS-based platform uses the same rewrite rule. Only where you put it differs.
-- Replace `ngrok-operator` with your Operator namespace and `cluster.local` with your cluster domain if they differ.
+Add this rule to CoreDNS. It maps `<label>.ngrok.direct` to the `<label>-ngrok-direct` Service in the Operator namespace:
 
 ```text
 rewrite stop name regex ^([a-z][a-z0-9-]*)\.ngrok\.direct\.$ {1}-ngrok-direct.ngrok-operator.svc.cluster.local. answer auto
 ```
 
-- Unknown `*.ngrok.direct` names return `NXDOMAIN`.
-- If Helm, GitOps, or IaC manages your CoreDNS config, make the change there so it isn't reverted.
-- Restart CoreDNS after the change:
+Replace `ngrok-operator` if you installed into a different namespace, and `cluster.local` if your cluster uses a different domain.
+`answer auto` rewrites the response back to the original name, so clients see an answer for `demo.ngrok.direct`.
+Names that don't match an existing Service return `NXDOMAIN`.
 
-```bash
-kubectl -n kube-system rollout restart deployment/coredns
-```
-
-{/* TODO: verification pod + dig/curl steps */}
+The rule is the same on every platform that runs CoreDNS. Where you put it depends on who manages CoreDNS.
+If Helm, GitOps, or Terraform owns your CoreDNS config, make the change there so it isn't reverted.
 
 ### kind, kubeadm, and self-managed CoreDNS
 
-- Edit the `kube-system/coredns` ConfigMap.
-- Add the rule inside the existing `.:53 { }` server block. Don't add a second server block.
+Edit the `coredns` ConfigMap and add the rule inside the existing `.:53 { }` block. Don't add a second server block.
 
 ```bash
 kubectl -n kube-system edit configmap coredns
+kubectl -n kube-system rollout restart deployment/coredns
 ```
 
 ### Amazon EKS
 
-- CoreDNS is a managed add-on. Direct ConfigMap edits can be overwritten by add-on updates.
-- Add the rule to the Corefile in the add-on's `corefile` configuration value, inside the `.:53 { }` block.
-- Apply with `aws eks update-addon --configuration-values ... --resolve-conflicts PRESERVE`, or through the IaC that owns the add-on.
-- TODO: full command sequence. See [AWS: Manage CoreDNS](https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html).
+CoreDNS runs as an EKS add-on, and add-on updates can overwrite direct ConfigMap edits.
+Put the full Corefile in the add-on's `corefile` configuration value instead.
+
+```bash
+CLUSTER=my-cluster
+
+# Start from the current Corefile, then add the rule inside the .:53 { } block
+kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' > Corefile
+
+# Merge it into the add-on's existing configuration values
+aws eks describe-addon --cluster-name "$CLUSTER" --addon-name coredns \
+  | jq -r '.addon.configurationValues // "{}"' > values.json
+jq --rawfile corefile Corefile '. + {corefile: $corefile}' values.json > values.ngrok.json
+
+aws eks update-addon --cluster-name "$CLUSTER" --addon-name coredns \
+  --configuration-values file://values.ngrok.json \
+  --resolve-conflicts PRESERVE
+```
+
+If Terraform or another tool manages the add-on, set `corefile` there instead.
+See [Manage CoreDNS on EKS](https://docs.aws.amazon.com/eks/latest/userguide/managing-coredns.html).
 
 ### Azure AKS
 
-- Don't edit the managed `coredns` ConfigMap. AKS reverts it.
-- Add the rule to the `kube-system/coredns-custom` ConfigMap under an `ngrok.override` key.
-- See [Microsoft: Customize CoreDNS in AKS](https://learn.microsoft.com/en-us/azure/aks/coredns-custom).
+AKS reverts changes to the `coredns` ConfigMap. Add the rule to the `coredns-custom` ConfigMap under a key ending in `.override`, which AKS imports into the main server block:
 
 ```yaml
 apiVersion: v1
@@ -201,46 +211,135 @@ data:
     rewrite stop name regex ^([a-z][a-z0-9-]*)\.ngrok\.direct\.$ {1}-ngrok-direct.ngrok-operator.svc.cluster.local. answer auto
 ```
 
+If `coredns-custom` already exists, add the `ngrok.override` key and keep the existing keys. Then restart CoreDNS:
+
+```bash
+kubectl -n kube-system rollout restart deployment/coredns
+```
+
+See [Customize CoreDNS with AKS](https://learn.microsoft.com/en-us/azure/aks/coredns-custom).
+
 ### K3s
 
-- Don't edit the packaged `coredns` ConfigMap. K3s rewrites it.
-- Add the same `ngrok.override` key as AKS to `kube-system/coredns-custom`.
+K3s rewrites its packaged `coredns` ConfigMap. Use the same `coredns-custom` ConfigMap with an `ngrok.override` key as on AKS, then restart CoreDNS.
 
-### Not yet supported
+### Unsupported platforms
 
-- **GKE (kube-dns or Cloud DNS):** not CoreDNS, so the rewrite rule isn't possible.
-- **OpenShift:** no supported rewrite path.
-- TODO: GKE Autopilot, RKE2, NodeLocal DNSCache notes.
+- **GKE:** kube-dns and Cloud DNS don't support rewrite rules.
+- **OpenShift:** the DNS Operator doesn't expose a way to add rewrite rules.
+- **NodeLocal DNSCache:** if your cluster runs it, check that queries for `*.ngrok.direct` reach CoreDNS.
 
-## Try it
+## Test the connection
 
-{/* TODO: end-to-end example */}
+Start a private endpoint. For example, run the agent on your laptop:
 
-- Create a `*.ngrok.direct` private endpoint (agent CLI, `AgentEndpoint`, or `CloudEndpoint`).
-- Wait for the `PrivateEndpoint` to be `Ready`.
-- From a pod: `curl https://foo.ngrok.direct`.
+```bash
+ngrok http 8080 --url https://demo.ngrok.direct --binding internal
+```
+
+Within about 10 seconds, the Operator mirrors it:
+
+```bash
+kubectl -n ngrok-operator get privateendpoints
+```
+
+```text
+NAME                          URL                         SCHEME   CLUSTERIP     READY   AGE
+demo.ngrok.direct-https-443   https://demo.ngrok.direct   https    10.96.12.34   True    12s
+```
+
+Check DNS from a pod. The answer should be the `CLUSTERIP` above:
+
+```bash
+kubectl run dns-test --rm -it --restart=Never --image=busybox:1.36 -- nslookup demo.ngrok.direct
+```
+
+Then send a request:
+
+```bash
+kubectl run curl-test --rm -it --restart=Never --image=curlimages/curl -- curl -s https://demo.ngrok.direct
+```
+
+## Configuration
+
+| Value | Default | Description |
+|---|---|---|
+| `ngrok.features.privateEndpoints.enabled` | `false` | Turns on private connectivity. |
+| `ngrok.features.privateEndpoints.privateDialProtocol` | `auto` | `auto` tries QUIC and HTTP/2 at the same time and keeps whichever connects first. Set `quic` or `h2` to use one. |
+| `ngrok.features.privateEndpoints.privateDialQuicServer` | `quic.connect-endpoint.ngrok.com:443` | QUIC server for private dial. |
+| `ngrok.features.privateEndpoints.privateDialH2Server` | `h2.connect-endpoint.ngrok.com:443` | HTTP/2 server for private dial. |
+| `ngrok.credentials.privateEndpointForwarder.accessToken` | `""` | Separate token for the forwarder. Falls back to `ngrok.credentials.accessToken`. |
+| `components.privateEndpointForwarder.replicaCount` | `1` | Forwarder replicas. Every replica serves every endpoint. |
+| `components.privateEndpointForwarder.resources` | `{}` | Forwarder resource requests and limits. |
+
+The forwarder also inherits `components.common` settings such as `nodeSelector`, `tolerations`, and `affinity`.
 
 ## Limitations
 
-- Every mirrored endpoint is reachable from every pod in the cluster. There are no selectors.
-- No pod identity is sent, so Traffic Policy can't match on the calling pod.
-- Only single-label hostnames (`<label>.ngrok.direct`), label up to 50 characters.
-- Up to 1000 endpoint ports per cluster.
+- Every mirrored endpoint is reachable from every pod in the cluster. You can't limit which endpoints are mirrored or which pods can reach them.
+- The calling pod's identity isn't sent to ngrok, so Traffic Policy rules can't match on it. Support is planned for a future release.
+- Only single-label hostnames work: `<label>.ngrok.direct`, where the label starts with a letter, uses lowercase letters, digits, and `-`, and is at most 50 characters.
+- A cluster supports up to 1,000 endpoint ports.
 - IPv4 only.
-- One Operator install per cluster can serve private endpoints, because the DNS rule points at one namespace.
-- `Ready` means configured, not reachable.
-- CoreDNS negative caching can delay resolution up to 30 seconds after an endpoint comes back.
+- Only one Operator install per cluster can serve private endpoints, because the DNS rule points at a single namespace.
 
 ## Troubleshooting
 
-- TODO: `PrivateEndpoint` `Ready` reasons (`UnsupportedHostname`, `PortConflict`, `PortsExhausted`, `ServiceConflict`, `ServiceNotReady`).
-- TODO: forwarder not ready (token missing or revoked, egress blocked).
-- TODO: DNS vs. forwarding isolation steps.
+### No `PrivateEndpoint` for my endpoint
+
+- Check the hostname ends in `.ngrok.direct`. `*.internal` endpoints aren't mirrored.
+- Endpoints with the `kubernetes` binding are skipped.
+- Check the api-manager token has `endpoints:read`.
+- Check the api-manager logs:
+
+  ```bash
+  kubectl -n ngrok-operator logs deploy/ngrok-operator-manager
+  ```
+
+### `PrivateEndpoint` isn't ready
+
+`Ready: True` means the Service and forwarder port are configured. It doesn't confirm the endpoint is reachable.
+When `Ready` is `False`, the reason tells you why:
+
+| Reason | Meaning |
+|---|---|
+| `UnsupportedHostname` | The hostname can't become a Service name. See the hostname rules in [Limitations](#limitations). |
+| `PortConflict` | Another `PrivateEndpoint` already serves this hostname and port. The message names it. |
+| `PortsExhausted` | The cluster has reached its 1,000 endpoint port limit. |
+| `ServiceConflict` | A Service the Operator doesn't manage already uses the name `<label>-ngrok-direct`. |
+| `ServiceNotReady` | The Service doesn't have a ClusterIP yet. |
+
+### Forwarder pod isn't ready
+
+The forwarder is ready once it has loaded its routes and connected to ngrok.
+
+```bash
+kubectl -n ngrok-operator logs -l app.kubernetes.io/component=private-endpoint-forwarder
+```
+
+- `CreateContainerConfigError`: the credentials `Secret` is missing the `PRIVATE_ENDPOINTS_ACCESS_TOKEN` key.
+- Authentication errors: the token lacks `gateway:endpoints:connect` or was revoked. The forwarder exits when its token is revoked.
+- Connection timeouts: outbound TCP/443 to `h2.connect-endpoint.ngrok.com` is blocked.
+
+### DNS doesn't resolve
+
+- `NXDOMAIN` for every `*.ngrok.direct` name: the CoreDNS rule is missing or wasn't loaded. Check the Corefile and restart CoreDNS.
+- `NXDOMAIN` for one name: check its Service exists with `kubectl -n ngrok-operator get svc <label>-ngrok-direct`, and that the namespace in the rule matches.
+- An endpoint that just came back can return `NXDOMAIN` for up to 30 seconds because of CoreDNS negative caching.
+
+### DNS resolves but connections fail
+
+- Check the endpoint is online in the [dashboard](https://dashboard.ngrok.com/endpoints).
+- Check the client connects to the endpoint's own port. The Service only exposes the ports the endpoint uses.
 
 ## Disable or uninstall
 
-- Disabling the feature leaves `PrivateEndpoint` resources and Services behind.
-- `helm uninstall` removes the resources but leaves the Services.
-- Clean up:
-  - `kubectl delete svc -n ngrok-operator -l ngrok.com/managed-by=private-endpoint-poller`
-  - Remove the CoreDNS rewrite rule and restart CoreDNS.
+Neither disabling the feature nor uninstalling the Operator removes the per-hostname Services. Clean them up yourself:
+
+```bash
+kubectl -n ngrok-operator delete svc -l ngrok.com/managed-by=private-endpoint-poller
+```
+
+Disabling the feature also leaves the `PrivateEndpoint` resources in place. Delete them with `kubectl -n ngrok-operator delete privateendpoints --all`.
+
+Then remove the rewrite rule from CoreDNS and restart it.
