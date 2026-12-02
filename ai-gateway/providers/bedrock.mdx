@@ -1,7 +1,7 @@
 ---
 title: Use Amazon Bedrock with the AI Gateway
 sidebarTitle: Amazon Bedrock
-description: Learn how to call models on Amazon Bedrock through the ngrok AI Gateway with a Bedrock API key from your own AWS account.
+description: Learn how to call models on Amazon Bedrock through the ngrok AI Gateway with a Bedrock API key or an IAM role in your AWS account.
 ---
 
 [Amazon Bedrock](https://aws.amazon.com/bedrock/) runs models from Anthropic, Amazon, and open-weight labs in your AWS account.
@@ -53,12 +53,14 @@ Even though Amazon Bedrock is a **built-in provider**, it still requires you to 
     That policy already has the permissions the gateway needs.
     AWS recommends API keys for exploration and short-term credentials for production.
     See [Generate Amazon Bedrock API keys](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html).
+
+    To let ngrok assume an IAM role instead, skip this step and the next, and follow [Use an IAM role](#use-an-iam-role).
   </Step>
 
   <Step title="Add the key to ngrok">
     [Add a provider key](/ai-gateway/guides/attaching-provider-keys#add-a-provider-key) for Amazon Bedrock.
-    A key you add in the dashboard uses the `us-east-1` region.
-    To use another region, add the key with the [Provider Keys API](/ai-gateway/api-reference/provider-keys/create) and set `aws.region`:
+    In the dashboard, choose **API key** under **Authentication** and pick the key's region in **AWS region**.
+    With the [Provider Keys API](/ai-gateway/api-reference/provider-keys/create), set `aws.region`:
 
     ```bash
     curl -X POST https://api.ngrok.ai/provider-keys \
@@ -154,6 +156,218 @@ A deny on `bedrock:CallWithBearerToken` alone doesn't block API keys on bedrock-
 To block them there too, also deny `bedrock-mantle:CallWithBearerToken`.
 See [Revoke Amazon Bedrock API keys](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-revoke.html).
 See [Actions defined by Amazon Bedrock](https://docs.aws.amazon.com/service-authorization/latest/reference/list_bedrock.html).
+
+## Use an IAM role
+
+A Bedrock key can hold an IAM role in your AWS account instead of an API key.
+ngrok assumes the role with an external ID that only this key has, and makes short-lived Bedrock credentials from it, so ngrok stores no AWS secret.
+Use a role when your AWS organization doesn't allow long-term Bedrock API keys, or when you want to grant and revoke ngrok's access through IAM.
+
+A role key serves the Claude models and the Converse models.
+It can't call Gemma 4, so keep a Bedrock API key for Gemma 4.
+A role key has no value, so you can't rotate it.
+
+Before you start, [turn on model access](#setup) in the AWS account that holds the role.
+
+### Set up a role key in the dashboard
+
+<Steps titleSize="h4">
+  <Step title="Add the key">
+    Open [Providers](https://app.ngrok.ai/providers), choose Amazon Bedrock, and click **Add key**.
+    Under **Authentication**, choose **IAM role**.
+    Pick the key's region in **AWS region**, and click **Add**.
+
+    The **Set up the IAM role** dialog opens.
+    It shows the key's **External ID** and the **ngrok principal ARN**, and templates that already contain both.
+  </Step>
+
+  <Step title="Create the role">
+    On the **CloudFormation** tab, copy the template, save it under the filename the dialog shows, and run the deploy command the dialog shows:
+
+    ```bash
+    aws cloudformation deploy \
+      --template-file <STACK_NAME>.yaml \
+      --stack-name <STACK_NAME> \
+      --capabilities CAPABILITY_NAMED_IAM
+    ```
+
+    The dialog fills in `<STACK_NAME>`: `ngrok-ai-gateway-` followed by the key's ID, with each `_` replaced by `-`.
+    The template gives the role the same name.
+    In the AWS console, choose **Upload a template file**, and acknowledge that the stack creates IAM resources with custom names.
+    Copy the role's ARN from the stack's `RoleArn` output.
+
+    On the **Terraform** tab, copy the configuration into a `.tf` file in a new Terraform root that configures the AWS provider.
+    Run `terraform init` and `terraform apply`, then copy the ARN from `terraform output -raw role_arn`.
+  </Step>
+
+  <Step title="Save the role ARN">
+    Paste the ARN into **Role ARN** and click **Save**.
+    ngrok [checks the role](#what-ngrok-checks-when-you-save-the-role-arn) before it saves the ARN.
+    When the check fails, the dialog shows the error. See [Fix role errors](#fix-role-errors).
+  </Step>
+</Steps>
+
+Until you save the role ARN, the key list shows the key as **IAM role** with **Role not set**.
+To open the dialog again, open the key's actions menu and choose **Set up role**.
+
+### Set up a role key with the API
+
+<Steps titleSize="h4">
+  <Step title="Create the key">
+    Create a Bedrock key with `aws.region` and no `value`:
+
+    ```bash
+    curl -X POST https://api.ngrok.ai/provider-keys \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"providerId": "bedrock", "name": "Bedrock role", "aws": {"region": "us-east-1"}}'
+    ```
+
+    The response has the values the role needs, and the role definitions with them filled in:
+
+    ```json
+    {
+      "id": "<KEY_ID>",
+      "providerId": "bedrock",
+      "aws": {
+        "region": "us-east-1",
+        "roleArn": null,
+        "externalId": "ngrok:aigw:<RANDOM>",
+        "ngrokPrincipalArn": "<NGROK_PRINCIPAL_ARN>"
+      },
+      "setup": {
+        "cloudFormationTemplate": "<CLOUDFORMATION_TEMPLATE_YAML>",
+        "terraform": "<TERRAFORM_CONFIGURATION>"
+      }
+    }
+    ```
+
+    You can't send `aws.roleArn` when you create the key, because the role must trust the key's external ID first.
+    A get or list of the key returns the same `aws` and `setup` fields.
+  </Step>
+
+  <Step title="Create the role">
+    Deploy `setup.cloudFormationTemplate` with `CAPABILITY_NAMED_IAM`, or apply `setup.terraform`.
+    Use one stack or Terraform root per key.
+
+    ```bash
+    curl -s https://api.ngrok.ai/provider-keys/<KEY_ID> \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      | jq -r .setup.cloudFormationTemplate > ngrok-role.yaml
+
+    aws cloudformation deploy \
+      --template-file ngrok-role.yaml \
+      --stack-name <STACK_NAME> \
+      --capabilities CAPABILITY_NAMED_IAM
+    ```
+  </Step>
+
+  <Step title="Save the role ARN">
+    [Update the key](/ai-gateway/api-reference/provider-keys/update) with `aws.roleArn`.
+    The `aws` object needs `region` too, so send the key's region:
+
+    ```bash
+    curl -X PATCH https://api.ngrok.ai/provider-keys/<KEY_ID> \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"aws": {"region": "us-east-1", "roleArn": "arn:aws:iam::<ACCOUNT_ID>:role/<ROLE_NAME>"}}'
+    ```
+
+    ngrok checks the role before it saves the ARN.
+    The response's `aws.accessCheck` says which model the check called:
+
+    | Value | Meaning |
+    |-------|---------|
+    | `claude` | Claude Haiku 4.5 answered, so the role can call Claude models. |
+    | `nova` | The region has no Claude Haiku 4.5, so ngrok called Nova Micro and didn't check Claude access. |
+    | `notChecked` | The region has neither model, so ngrok didn't call Bedrock. |
+  </Step>
+</Steps>
+
+### Create the role yourself
+
+The templates create one role.
+To write your own, give the role a name that starts with `ngrok-ai-gateway-` and no path, because ngrok can't assume any other role.
+
+The trust policy names the ngrok principal and requires the key's external ID:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "AWS": "<NGROK_PRINCIPAL_ARN>" },
+      "Action": "sts:AssumeRole",
+      "Condition": { "StringEquals": { "sts:ExternalId": "<EXTERNAL_ID>" } }
+    }
+  ]
+}
+```
+
+ngrok sends no session tags or source identity, so don't require them in the trust policy.
+
+The role's policy allows the bearer token and the two invoke actions:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "bedrock:CallWithBearerToken",
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:*::foundation-model/*",
+        "arn:aws:bedrock:*:<ACCOUNT_ID>:inference-profile/*"
+      ]
+    }
+  ]
+}
+```
+
+### What ngrok checks when you save the role ARN
+
+1. The ARN is an IAM role ARN, and the role's name starts with `ngrok-ai-gateway-` and has no path.
+2. ngrok assumes the role with the key's external ID, through AWS STS in the key's region.
+3. ngrok assumes the role again with a random external ID, which must fail.
+4. ngrok sends a one-token Converse request to Claude Haiku 4.5 in the key's region.
+   When the region has no Claude Haiku 4.5, ngrok calls Nova Micro instead, and when it has neither, ngrok skips this call.
+
+The check runs only when you save a role ARN.
+After you change the key's region, save the ARN again to check the role in the new region.
+
+### Fix role errors
+
+Saving the role ARN can return these `400` errors:
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_ROLE_ARN_INVALID`](/errors/err_ngrok_ai_gateway_provider_key_aws_role_arn_invalid) | The value isn't an IAM role ARN. | Use the form `arn:aws:iam::123456789012:role/ngrok-ai-gateway-bedrock`. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_ROLE_NAME_NOT_ALLOWED`](/errors/err_ngrok_ai_gateway_provider_key_aws_role_name_not_allowed) | The role's name doesn't start with `ngrok-ai-gateway-`, or the role has a path. | Create the role with that prefix and no path. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_ROLE_ARN_NOT_ALLOWED`](/errors/err_ngrok_ai_gateway_provider_key_aws_role_arn_not_allowed) | The key holds an API key. | Create a new Bedrock key without `value`. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_ROLE_DENIED`](/errors/err_ngrok_ai_gateway_provider_key_aws_role_denied) | AWS refused to let ngrok assume the role. AWS gives the same answer when the role doesn't exist, when the trust policy doesn't name the ngrok principal, and when the external ID doesn't match. | Check the ARN, then check the trust policy against the key's **External ID** and **ngrok principal ARN**. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_EXTERNAL_ID_NOT_CONFIGURED`](/errors/err_ngrok_ai_gateway_provider_key_aws_external_id_not_configured) | The trust policy accepts any external ID, so any AWS account that knows the role ARN could have ngrok assume it. | Add the `sts:ExternalId` condition from the error message. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_STS_REGION_NOT_CONFIGURED`](/errors/err_ngrok_ai_gateway_provider_key_aws_sts_region_not_configured) | AWS STS isn't active in the key's region for the role's account. | Activate the region in IAM, or set `aws.region` to another region. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_BEARER_TOKEN_DENIED`](/errors/err_ngrok_ai_gateway_provider_key_aws_bearer_token_denied) | Bedrock refused the credentials ngrok made from the role. | Allow `bedrock:CallWithBearerToken` in the role's policy, and check that no service control policy denies it. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_MODEL_INVOKE_DENIED`](/errors/err_ngrok_ai_gateway_provider_key_aws_model_invoke_denied) | The role can't invoke the check model. | Allow `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` in the role's policy. |
+| [`ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_MODEL_ACCESS_NOT_CONFIGURED`](/errors/err_ngrok_ai_gateway_provider_key_aws_model_access_not_configured) | The role's account has no access to the check model in the key's region. | [Turn on model access](#setup), including the Anthropic FTU form, then save again. |
+
+Requests through a role key can return these `400` errors:
+
+| Error | Cause | Fix |
+|-------|-------|-----|
+| [`ERR_NGROK_AI_GATEWAY_BEDROCK_KEY_ROLE_ARN_REQUIRED`](/errors/err_ngrok_ai_gateway_bedrock_key_role_arn_required) | The key has no role ARN yet. | Finish the setup and save the role ARN. |
+| [`ERR_NGROK_AI_GATEWAY_BEDROCK_KEY_ROLE_DENIED`](/errors/err_ngrok_ai_gateway_bedrock_key_role_denied) | AWS refused to let ngrok assume the role, for example after the role or its trust policy changed. | Restore the role and its trust policy, then save the role ARN again to check it. |
+| [`ERR_NGROK_AI_GATEWAY_BEDROCK_KEY_STS_REGION_NOT_CONFIGURED`](/errors/err_ngrok_ai_gateway_bedrock_key_sts_region_not_configured) | AWS STS isn't active in the key's region for the role's account. | Activate the region, or use a key in another region. |
+| [`ERR_NGROK_AI_GATEWAY_BEDROCK_ROLE_KEY_MODEL_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_bedrock_role_key_model_unsupported) | The model is Gemma 4, which a role key can't call. | Add a Bedrock API key for the model. |
 
 ## Regions
 
