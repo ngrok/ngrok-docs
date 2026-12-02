@@ -37,6 +37,7 @@ Each request is one `POST https://mcp.ngrok.ai/` that carries everything the gat
 | `Mcp-Protocol-Version` header | `2026-07-28` |
 | `Mcp-Method` header | The JSON-RPC method, such as `tools/list` or `tools/call` |
 | `Mcp-Name` header | For `tools/call` only, the tool name from `params.name` |
+| `Ngrok-AIG-Run-Id` header | Optional. One ID for every call of one script run. See [Group a script's calls](#group-a-scripts-calls). |
 | `params._meta` | `"io.modelcontextprotocol/protocolVersion": "2026-07-28"` and `"io.modelcontextprotocol/clientCapabilities": {}` |
 
 The headers must match the body.
@@ -89,6 +90,8 @@ import { compile, type JSONSchema } from "json-schema-to-typescript";
 const GATEWAY_URL = "https://mcp.ngrok.ai/";
 const PROTOCOL_VERSION = "2026-07-28";
 const API_KEY = process.env.MCP_GATEWAY_API_KEY!;
+// One ID per script execution groups its calls in Activity.
+const RUN_ID = crypto.randomUUID();
 
 interface Tool {
   name: string; // "<label>__<tool>", such as "docs__search"
@@ -116,6 +119,7 @@ async function rpc<T>(method: string, params: Record<string, unknown> = {}): Pro
     "Mcp-Method": method,
   };
   if (typeof params.name === "string") headers["Mcp-Name"] = params.name;
+  if (method === "tools/call") headers["Ngrok-AIG-Run-Id"] = RUN_ID;
 
   const res = await fetch(GATEWAY_URL, {
     method: "POST",
@@ -189,6 +193,7 @@ const [servers, ...results] = await Promise.all([
   ),
 ]);
 console.log(JSON.stringify({ servers, results }, null, 2));
+console.log(`Run ID: ${RUN_ID}`);
 ```
 
 Run it:
@@ -197,7 +202,7 @@ Run it:
 npx tsx codemode.ts
 ```
 
-The first line of output reads `Wrote types for <n> tools to mcp-tools.d.ts`.
+The first line of output reads `Wrote types for <n> tools to mcp-tools.d.ts`, and the last line prints the run ID that the script's calls carry.
 Each tool becomes a declaration like this one, which the harness shows to the model and typechecks scripts against:
 
 ```ts
@@ -225,6 +230,34 @@ The script's wall time is close to its slowest call, not the sum of all of them.
 Don't use JSON-RPC batches for Code Mode.
 The gateway accepts batches only on protocol version `2025-03-26`, runs the items one after another, and limits a batch to 16 items.
 
+## Group a script's calls
+
+Each `callTool` is its own request in **Activity**, so nothing ties a script's calls together by default.
+Send the same `Ngrok-AIG-Run-Id` header on every call of one script run, and the gateway records that value on each request.
+The example harness generates one run ID per execution with `crypto.randomUUID()` and sends it on every `tools/call`.
+
+- The value is 1 to 128 visible ASCII characters, `!` to `~`, with no spaces.
+- Send the header once per request.
+  A repeated, empty, too long, or non-ASCII value returns HTTP 400 with JSON-RPC error `-32600` before any other check, and the gateway doesn't call the upstream.
+- The gateway doesn't forward the header to the upstream MCP server.
+- Every item of a JSON-RPC batch gets the run ID of the HTTP request that carries it.
+- The header is optional.
+  A request without it has no run ID.
+
+To list the calls of one run, pass the run ID to `GET /usage/requests` on the [AI Gateway API](/ai-gateway/api-reference/overview).
+The call needs a key with the `ai-gateway:usage:read` scope, `surface=mcp`, and a `startTime` no more than 100 days back:
+
+```bash
+curl -G https://api.ngrok.ai/usage/requests \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  --data-urlencode "surface=mcp" \
+  --data-urlencode "startTime=2026-12-01T00:00:00Z" \
+  --data-urlencode "runId=<run ID>"
+```
+
+Each matching request has the run ID in `requests[].mcp.run_id`.
+Repeat `runId`, up to 20 times, to list several runs at once.
+
 ## Handle errors and cost
 
 - A tool that fails returns a result with `isError: true`, which the example turns into a thrown error.
@@ -236,6 +269,7 @@ The gateway accepts batches only on protocol version `2025-03-26`, runs the item
 - Each call can run up to the server's call timeout.
   See [Limits](/ai-gateway/mcp-gateway#limits).
 - Each call appears as its own request in **Activity** under **MCP calls**.
+  A [run ID](#group-a-scripts-calls) groups them by script run.
 
 Give the sandbox a key whose configuration allows only the servers and tools the script needs, and set an expiry on the key when the script is short-lived.
 
