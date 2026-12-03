@@ -207,6 +207,9 @@ If Helm, GitOps, or Terraform owns your CoreDNS config, make the change there so
 
 If your cluster DNS can't apply a rewrite rule or forward to a server that can, add a record for each private endpoint hostname that points at its Service's ClusterIP.
 
+`tcp` and `tls` endpoints also work without any DNS change if clients call the Service name directly, such as `demo-ngrok-direct.ngrok-operator:5432`.
+`http` and `https` endpoints don't, because ngrok rejects requests whose `Host` header isn't the endpoint's hostname.
+
 ## Test the connection
 
 Start a private endpoint in the same ngrok account as the Operator, pointing at a service you want to reach.
@@ -223,8 +226,8 @@ kubectl -n ngrok-operator get privateendpoints
 ```
 
 ```text
-NAME                          URL                         SCHEME   CLUSTERIP     READY   AGE
-demo.ngrok.direct-https-443   https://demo.ngrok.direct   https    10.96.12.34   True    12s
+NAME                          URL                         SCHEME   CLUSTERIP      READY   AGE
+demo.ngrok.direct-https-443   https://demo.ngrok.direct   https    10.96.47.186   True    9s
 ```
 
 Then send a request from a pod:
@@ -279,6 +282,8 @@ Common causes are a missing `PRIVATE_ENDPOINTS_ACCESS_TOKEN` key, a token withou
 ```bash
 kubectl -n ngrok-operator logs -l app.kubernetes.io/component=private-endpoint-forwarder
 ```
+
+**`421 Misdirected Request`.** The request's `Host` header isn't the endpoint's hostname, usually because the client called the Service name instead of the `*.ngrok.direct` URL.
 
 **DNS doesn't resolve.**
 If every `*.ngrok.direct` name returns `NXDOMAIN`, the DNS rule is missing or wasn't loaded.
