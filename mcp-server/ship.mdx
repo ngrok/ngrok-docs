@@ -93,6 +93,8 @@ Naming it in full works better than asking the AI agent to list your apps and pi
     The change can deploy right away.
 
     The AI agent reads and writes variable values as plain text, so a value you set this way passes through your conversation with it.
+    For a password, an API key, or a connection string, store the value as a secret and set the variable to a `secrets.get` expression instead.
+    [Connect a database](/ship/databases#how-it-works) shows how.
   </Accordion>
   <Accordion title="Change the replica count, CPU, or memory">
     ```txt wrap
@@ -107,7 +109,8 @@ Naming it in full works better than asking the AI agent to list your apps and pi
     Setting CPU or memory to zero clears it, and then a replica has no reservation and no memory limit.
 
     Your compute pool needs room for what you ask for.
-    If no machine in the pool has enough CPU or memory for a replica, the rollout stops after 15 minutes with "promotion deadline exceeded."
+    Ship starts the new replicas before it stops the old ones, so the pool needs room for both sets during the rollout.
+    If no machine in the pool has enough CPU or memory for a replica, the rollout stops after 15 minutes with "promotion deadline exceeded," and the old replicas keep serving your app.
   </Accordion>
   <Accordion title="Add an environment">
     ```txt wrap
@@ -120,7 +123,9 @@ Naming it in full works better than asking the AI agent to list your apps and pi
 
     Keep the part that names a compute pool, because an environment needs a pool to run on.
     If the environment's branch is new to the app, Ship opens a pull request that adds the branch to the app's workflow file.
+    Ship checks each app's workflow file once an hour, so the pull request can take up to an hour to appear.
     Merge it so that pushes to the branch build.
+    Until the branch has a build, the environment's URL shows Ship's status page.
   </Accordion>
   <Accordion title="Pause and resume continuous delivery">
     ```txt wrap
@@ -151,6 +156,8 @@ Naming it in full works better than asking the AI agent to list your apps and pi
     A compute pool's name is the description you gave it when you created it.
     The tool tells the AI agent to get your approval of the new count first, because your cloud provider bills you for each machine it adds.
     The provider applies the change after the tool returns, so ask again to see when the new node is ready.
+    Adding a node takes a few minutes.
+    While the new machine's runner connects, the AI agent can report the pool as "degraded," which clears when the runner is online.
     The tool changes only the node count.
   </Accordion>
   <Accordion title="Put authentication in front of a public URL">
@@ -161,6 +168,8 @@ Naming it in full works better than asking the AI agent to list your apps and pi
     The AI agent writes a Traffic Policy and saves it on the endpoint with `ship_update_environment`.
     The tool replaces the environment's whole list of endpoints, which is why the prompt says to keep the rest as it is.
     See [Traffic Policy](/gateway/traffic-policy/) for the rule syntax, and the [`oauth` action](/gateway/traffic-policy/actions/oauth) for the sign-in providers you can use.
+    The policy applies to your app's URL within seconds.
+    It doesn't wait for the release that the change starts.
     Afterward, open your app's URL in a private browser window to check that it asks you to sign in.
   </Accordion>
 </AccordionGroup>
