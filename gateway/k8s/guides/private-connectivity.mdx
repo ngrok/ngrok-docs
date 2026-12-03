@@ -169,9 +169,43 @@ If Helm, GitOps, or Terraform owns your CoreDNS config, make the change there so
     K3s rewrites its packaged `coredns` ConfigMap.
     Add the rule to the `coredns-custom` ConfigMap under an `ngrok.override` key, the same as the AKS tab, then restart CoreDNS.
   </Tab>
+  <Tab title="GKE">
+    GKE's default DNS, kube-dns, can't rewrite names, but it can forward a domain to another DNS server.
+    Run a small CoreDNS Deployment that applies the rule, and forward `ngrok.direct` to it.
+
+    1. Deploy CoreDNS in any namespace with this Corefile, and expose it with a Service on port 53 over both UDP and TCP:
+
+       ```text wrap
+       ngrok.direct:53 {
+           rewrite stop name regex ^([a-z][a-z0-9-]*)\.ngrok\.direct\.$ {1}-ngrok-direct.ngrok-operator.svc.cluster.local. answer auto
+           forward . <KUBE_DNS_IP>
+       }
+       ```
+
+       Get `<KUBE_DNS_IP>` with `kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}'`.
+
+    2. Add a stub domain to the `kube-dns` ConfigMap that points at your CoreDNS Service's ClusterIP, keeping any existing entries:
+
+       ```yaml
+       apiVersion: v1
+       kind: ConfigMap
+       metadata:
+         name: kube-dns
+         namespace: kube-system
+       data:
+         stubDomains: |
+           {"ngrok.direct": ["<COREDNS_SERVICE_IP>"]}
+       ```
+
+    With Cloud DNS for GKE, stub domains become Cloud DNS forwarding zones, which query from outside the cluster.
+    Point them at an address your VPC can reach, such as an internal load balancer.
+    Autopilot clusters don't allow changes to kube-dns.
+
+    See [About kube-dns for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/kube-dns) and [About Cloud DNS for GKE](https://docs.cloud.google.com/kubernetes-engine/docs/concepts/about-cloud-dns).
+  </Tab>
 </Tabs>
 
-If your cluster DNS can't apply a rewrite rule, such as GKE's kube-dns or Cloud DNS, add a record for each private endpoint hostname that points at its Service's ClusterIP.
+If your cluster DNS can't apply a rewrite rule or forward to a server that can, add a record for each private endpoint hostname that points at its Service's ClusterIP.
 
 ## Test the connection
 
