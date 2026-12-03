@@ -1,0 +1,107 @@
+---
+title: Embed Connectivity in Your Product
+sidebarTitle: Embed in Your Product
+description: Ship ngrok inside software that runs in your customers' infrastructure, reach it from your cloud with no public URL, and see where ngrok sits in the data path.
+---
+
+If your product runs in someone else's infrastructure (BYOC, self-hosted, on-prem, or a device), your cloud needs a way to reach it without inbound firewall rules.
+The ngrok SDKs embed that connection in your application.
+This page answers the questions teams ask before they choose ngrok over a tunnel they build themselves, then shows the two pieces of code: one that runs at the customer site and one that runs in your cloud.
+
+## Why not build your own tunnel? Is ngrok in my data path?
+
+Yes, ngrok is in the network path. With TLS terminated in your own process, ngrok can't read the traffic. ngrok sees connection metadata (source IP, hostname, byte counts), not contents.
+
+**Does it need a sidecar or an extra binary?** No. The ngrok SDKs ([Go](https://github.com/ngrok/ngrok-go), [Rust](https://github.com/ngrok/ngrok-rust), [Python](https://github.com/ngrok/ngrok-python), [JavaScript](https://github.com/ngrok/ngrok-javascript), [Java](https://github.com/ngrok/ngrok-java)) run in-process. In Go, `ngrok.Listen` returns a standard `net.Listener` that your existing server serves on. The only network requirement at the customer site is outbound TCP 443. No inbound ports, nothing else to install.
+
+**Does every deployment get a public URL?** Only if you want one. Endpoints can be [internal](/gateway/endpoints/internal-endpoints) (`https://customer-a.internal`) and reachable only from inside your ngrok account. Your control plane dials them directly with the Go [`privatedial`](#reach-internal-endpoints-from-your-cloud) client: no public URL and no agent on your side. If you do want a public URL, lock it down with mTLS, IP restrictions, or OAuth in [Traffic Policy](/gateway/traffic-policy).
+
+**Can ngrok read my traffic?** Not on TLS endpoints with TLS terminated in your app (`ngrok.WithAgentTLSTermination` in Go, or a `tls://` endpoint with no certificate forwarded to a server that holds its own): ngrok routes encrypted bytes by SNI and never holds your keys. On HTTPS endpoints where ngrok terminates TLS, the edge decrypts the traffic so it can apply routing and policy.
+
+**Do I need an ngrok account per customer?** No. Use one account, with a separate credential per customer deployment. That way you can revoke one site without touching the others.
+
+**What if ngrok goes down?** ngrok operates many network PoPs and supports some of the largest companies in the world. If ngrok does go down, new connections to your deployments fail until it recovers, and the software running at the customer site keeps running. A self-built relay has the same single path, except you carry the pager.
+
+**What does it cost?** [Pay-as-you-go](https://ngrok.com/pricing) endpoints are $0.02 per active hour, so you don't pay for inactive endpoints at all. Compare that with building and operating a multi-region relay yourself: reconnects, auth, per-customer revocation, and an on-call rotation.
+
+**When should you build your own?** When the data path has to stay entirely inside infrastructure you operate, or a regulator rules out a third-party network hop. Even in that scenario, ngrok also offers a private edition that customers run in their own clouds ([enterprise; contact sales](https://ngrok.com/contact)).
+
+## Run the endpoint at the customer site
+
+The application you ship creates an internal endpoint. It needs only outbound TCP 443 and an authtoken for that customer.
+
+```go site/main.go
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+
+	"golang.ngrok.com/ngrok/v2"
+)
+
+func main() {
+	// Runs inside the customer's environment. Reads NGROK_AUTHTOKEN.
+	ln, err := ngrok.Listen(context.Background(),
+		ngrok.WithURL("http://customer-a.internal"),
+		ngrok.WithBindings("internal"),
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Fatal(http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("hello from customer-a\n"))
+	})))
+}
+```
+
+## Reach internal endpoints from your cloud
+
+The `golang.ngrok.com/ngrok/privatedial` module dials internal endpoints in your account directly from Go code.
+It returns a standard `net.Conn`, so it plugs into `http.Transport` or any other dialer.
+It authenticates with an [ngrok API key](https://dashboard.ngrok.com/api-keys).
+
+```bash
+go get golang.ngrok.com/ngrok/privatedial
+```
+
+```go cloud/main.go
+package main
+
+import (
+	"io"
+	"log"
+	"net/http"
+	"os"
+
+	"golang.ngrok.com/ngrok/privatedial"
+)
+
+func main() {
+	// Runs in your cloud. Dials the customer's internal endpoint directly.
+	d := privatedial.New(privatedial.Config{
+		QUICServerAddr: "quic.connect-endpoint.ngrok.com:443",
+		H2ServerAddr:   "h2.connect-endpoint.ngrok.com:443",
+		AuthToken:      os.Getenv("NGROK_API_KEY"),
+	})
+	defer d.Close()
+
+	client := &http.Client{Transport: &http.Transport{DialContext: d.DialContext}}
+	resp, err := client.Get("http://customer-a.internal/")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer resp.Body.Close()
+	io.Copy(os.Stdout, resp.Body)
+}
+```
+
+The dialer races HTTP/3 (QUIC) against HTTP/2 and keeps the first to connect. Set `ForceProtocol` to `privatedial.ProtocolH2` where UDP is blocked.
+
+## Next steps
+
+- [Internal endpoints](/gateway/endpoints/internal-endpoints)
+- [Site-to-site connectivity FAQ](/gateway/site-to-site-connectivity/faq)
+- [Agent TLS termination](/gateway/site-to-site-connectivity/agent-tls-termination)
+- [Go SDK quickstart](/getting-started/go)
