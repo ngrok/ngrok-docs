@@ -5,7 +5,8 @@ description: Learn about the architecture of the ngrok Kubernetes Operator inclu
 ---
 
 The ngrok Kubernetes Operator is a series of Kubernetes style control loops that watch Ingress and other k8s resources and manage tunnels in your cluster and the ngrok API to provide public endpoints for your Kubernetes services leveraging ngrok's endpoints features.
-This page is meant to be a living document detailing noteworthy architecture notes and design decisions. This document should help:
+This page is meant to be a living document detailing noteworthy architecture notes and design decisions.
+This document should help:
 
 - Consumers of the Operator understand how it works
 - Contributors to the Operator understand how to make changes to the Operator and plan for future changes
@@ -22,7 +23,7 @@ While the whole thing is commonly referred to as the Operator or an ingress _con
 
 > From: https://book.kubebuilder.io/architecture.html
 
-Individual controllers and the overall Operator are built using the kubernetes controller-runtime library which k8s itself leverages for its internal controllers (such as Deployment or StatefulSet controllers).
+Individual controllers and the overall Operator are built using the Kubernetes controller-runtime library which k8s itself leverages for its internal controllers (such as Deployment or StatefulSet controllers).
 Its Go-docs explain each concept fairly well starting here https://pkg.go.dev/sigs.k8s.io/controller-runtime#hdr-Managers
 
 ## Controllers
@@ -32,15 +33,15 @@ Each of these controllers uses the same basic workflow to manage its resources.
 
 ## Deployments
 
-The ngrok Kubernetes Operator comes with two primary `Deployments` and two optional `Deployments`
+The ngrok Kubernetes Operator comes with two primary `Deployments` and two optional `Deployments`:
 
 ### The manager deployment
 
 The manager deployment is primarily responsible for synchronizing the state of your resources with the ngrok API.
-It will perform actions such as creating/updating/deleting Cloud Endpoints, domains, and so on as needed.
+It performs actions such as creating/updating/deleting Cloud Endpoints, domains, and so on as needed.
 It also has the responsibility of watching `Ingress` and Gateway API resources and translating them into ngrok native custom resources.
 
-It runs Controllers that watch and manage the following resources
+It runs Controllers that watch and manage the following resources:
 
 - `Ingress`
 - `Service`
@@ -74,10 +75,11 @@ It starts controllers to watch the following resources related to upstream servi
 
 The bindings forwarder deployment is responsible for forwarding requests to and from Kubernetes bound endpoints that are projected into the cluster as `Service` resources.
 It starts a controller that watches `BoundEndpoint` resources to know what it needs to forward and where it needs to forward to/from.
-For more information about bindings, see [the bindings guide](/gateway/k8s/guides/bindings)
+For more information about bindings, see [the bindings guide](/gateway/k8s/guides/bindings).
 
 ### The private endpoint forwarder deployment
 
 The private endpoint forwarder deployment is a preview feature, and only runs when `ngrok.features.privateEndpoints.enabled` is `true`.
 It makes ngrok private endpoints (`*.ngrok.direct`) reachable from pods in your cluster by URL, forwarding their traffic to ngrok over a private dial connection.
 It starts a controller that watches `PrivateEndpoint` resources.
+For setup, see [Private Connectivity](/gateway/k8s/guides/private-connectivity).
