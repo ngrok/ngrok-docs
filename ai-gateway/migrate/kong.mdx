@@ -5,27 +5,29 @@ description: Move your apps from Kong AI Gateway to the ngrok AI Gateway. Recrea
 ---
 
 Kong now ships two AI gateways: AI plugins on Kong Gateway 3.x and a separate product called Kong AI Gateway 2.x.
-They use different entities and different CLIs.
-If you run the 3.x plugins, staying current with Kong already means rewriting your config for 2.x.
-This guide shows you how to rewrite it for the ngrok AI Gateway instead.
+They use different entities and different CLIs, and Kong publishes a [migration guide](https://developer.konghq.com/ai-gateway/v2-migration-guide/) with conversion tools to move from one to the other.
+If you're planning that move, this guide shows you how to rewrite your config for the ngrok AI Gateway instead.
+If you're already on 2.x, it shows you how to stop running data planes.
 
 The [ngrok AI Gateway](/ai-gateway/overview) runs at `gateway.ngrok.ai`, and ngrok hosts and upgrades it for you.
 You stop running data planes and keeping them in sync with a declarative config.
 Your apps keep their OpenAI or Anthropic SDK and can drop the `apikey` header workaround that Kong's `key-auth` needs.
 One access key controls both the models and the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
+For agents, [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns.
+A blocked call comes back as a message the agent can act on, not an error that ends its run.
 The price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
 Credits can also pay for OpenAI, Anthropic, Google, and other models, so you can start without a provider account.
 Or bring your own provider key for any built-in provider.
 
 <Note>
 This guide fits best if Kong routes your apps' model traffic through `ai-proxy` or `ai-proxy-advanced` and you'd rather not run data planes.
-It fits poorly if you need data planes in your own network, Vertex AI, semantic caching, PII sanitizing, or per-consumer token and cost limits.
+It fits poorly if you need data planes in your own network, because the ngrok AI Gateway runs only as a hosted service.
+It also fits poorly if you rely on Vertex AI, semantic caching, PII sanitizing, or per-consumer token and cost limits.
 ngrok doesn't have those yet, so read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
 The guide covers both the 3.x plugins and Kong AI Gateway 2.x.
 You'll recreate your Kong setup in app.ngrok.ai and run both gateways side by side before you cut over.
-Most of that work happens in app.ngrok.ai.
 Your client code usually changes in three places: the base URL, the API key, and the `model` string.
 
 ## What you'll need
@@ -483,11 +485,14 @@ Remove them, or replace them as follows:
 
 ## Features without an equivalent yet
 
+The ngrok AI Gateway runs only as a hosted service, so it doesn't replace Kong's self-managed data planes or Dedicated Cloud Gateways.
+To reach models in your own network, use [ngrok internal endpoints](/ai-gateway/guides/use-a-model-you-run-yourself).
+These Kong features don't have an equivalent yet:
+
 | Kong feature | What to do meanwhile |
 |---|---|
-| Self-managed data planes, Dedicated Cloud Gateways, and private networking to your VPC | ngrok.ai runs only as a hosted service. Reach models in your network through [ngrok internal endpoints](/ai-gateway/guides/use-a-model-you-run-yourself). |
 | Vertex AI provider | Call Gemini models through the built-in [Google provider](/ai-gateway/providers/google), and keep Vertex routes on Kong for now. |
-| Weighted, latency-based, usage-based, and semantic load balancing | Use an ordered virtual model, or a separate access key per route. |
+| Weighted, latency-based, usage-based, and semantic load balancing | Use an ordered virtual model, or give each route its own virtual model. |
 | Configurable failover criteria, retries, and circuit breakers | The gateway's [failover rules](/ai-gateway/guides/error-handling) are fixed. |
 | `ai-semantic-cache` and `proxy-cache` | Cache in your app. |
 | `ai-rate-limiting-advanced` token and cost limits, and budgets | Use account-wide [token limits](/ai-gateway/guides/account-settings#token-limits) and track spend per key with the [Usage API](/ai-gateway/observability), grouped by `accessKey`. |
