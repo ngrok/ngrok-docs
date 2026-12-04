@@ -11,13 +11,16 @@ Compromised LiteLLM releases reached PyPI twice in 2026: `1.82.7` and `1.82.8` i
 The October release also reached the `latest` Docker tags, and it ran a credential stealer in every Python process in the environment, even ones that never imported LiteLLM.
 If you installed any of those versions, start with LiteLLM's guidance for [March](https://docs.litellm.ai/blog/security-update-march-2026) and [October](https://docs.litellm.ai/blog/security-incident-oct-21-2026) before you migrate.
 
-The [ngrok AI Gateway](/ai-gateway/overview) runs at `gateway.ngrok.ai`, and ngrok hosts and patches it for you.
-You stop running a proxy, Postgres, and Redis.
-Your apps keep their OpenAI or Anthropic SDK and don't need a gateway package of their own.
-One access key controls both the models and the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
+Moving to the [ngrok AI Gateway](/ai-gateway/overview) changes what a release like that could reach.
+Your provider keys move into ngrok.ai, so they're no longer in `config.yaml`, the proxy's environment, or your apps.
+Your apps call `gateway.ngrok.ai` with an ngrok access key and their OpenAI or Anthropic SDK, so `litellm` can leave them too.
+A leaked access key can call only the providers and models its configuration allows, and it never reveals the provider keys behind it.
+You revoke it in app.ngrok.ai and issue a new one.
+
+The trade is that you trust ngrok instead: ngrok stores your provider keys and runs and patches the gateway.
+In return, you stop running a proxy, Postgres, and Redis.
+One access key also controls the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
 The price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
-Credits can also pay for OpenAI, Anthropic, Google, and other models, so you can start without a provider account.
-Or bring your own provider key for any built-in provider.
 
 <Note>
 This guide fits best if you use LiteLLM to give your apps one OpenAI-compatible API with fallbacks and per-team keys.

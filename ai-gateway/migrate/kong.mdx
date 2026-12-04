@@ -4,29 +4,33 @@ sidebarTitle: Migrate from Kong
 description: Move your apps from Kong AI Gateway to the ngrok AI Gateway. Recreate your Kong setup in app.ngrok.ai and change a few lines of code.
 ---
 
-Kong now ships two AI gateways: AI plugins on Kong Gateway 3.x and a separate product called Kong AI Gateway 2.x.
-They use different entities and different CLIs, and Kong publishes a [migration guide](https://developer.konghq.com/ai-gateway/v2-migration-guide/) with conversion tools to move from one to the other.
-If you're planning that move, this guide shows you how to rewrite your config for the ngrok AI Gateway instead.
-If you're already on 2.x, it shows you how to stop running data planes.
+Running Kong AI Gateway means running data planes.
+You deploy, scale, and upgrade them, and you keep their config in sync with decK or kongctl.
+Kong now ships two AI gateways on top of that: AI plugins on Kong Gateway 3.x and a separate product called Kong AI Gateway 2.x.
+They use different entities and different CLIs, and Kong publishes a [migration guide](https://developer.konghq.com/ai-gateway/v2-migration-guide/) to move between them.
+So the question is where your next config migration goes: to Kong's next gateway, or to a gateway you don't run at all.
 
-The [ngrok AI Gateway](/ai-gateway/overview) runs at `gateway.ngrok.ai`, and ngrok hosts and upgrades it for you.
-You stop running data planes and keeping them in sync with a declarative config.
-Your apps keep their OpenAI or Anthropic SDK and can drop the `apikey` header workaround that Kong's `key-auth` needs.
+The [ngrok AI Gateway](/ai-gateway/overview) is that second option.
+It runs at `gateway.ngrok.ai`, and ngrok hosts, scales, and upgrades it.
+You have no data planes to deploy and no declarative config to sync.
+You set up providers, keys, and routing in app.ngrok.ai or with its API, and the next request uses them.
+
+Your apps change less than your infrastructure does.
+They keep their OpenAI or Anthropic SDK and drop the `apikey` header workaround that Kong's `key-auth` needs.
 One access key controls both the models and the [MCP Gateway](/ai-gateway/mcp-gateway) tools each app can call.
-For agents, [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns.
-A blocked call comes back as a message the agent can act on, not an error that ends its run.
+[Firewall](/ai-gateway/concepts/firewall) checks the tool calls a model returns, and a blocked call reaches the agent as a message it can act on, not an error that ends its run.
 The price is public: a processing fee of $0.05 per million tokens that you pay from [credits](/ai-gateway/concepts/credits).
-Credits can also pay for OpenAI, Anthropic, Google, and other models, so you can start without a provider account.
-Or bring your own provider key for any built-in provider.
 
 <Note>
 This guide fits best if Kong routes your apps' model traffic through `ai-proxy` or `ai-proxy-advanced` and you'd rather not run data planes.
 It fits poorly if you need data planes in your own network, because the ngrok AI Gateway runs only as a hosted service.
-It also fits poorly if you rely on Vertex AI, semantic caching, PII sanitizing, or per-consumer token and cost limits.
+It also fits poorly if your team manages gateway config with Terraform or decK, or pushes telemetry with OpenTelemetry or Prometheus.
+You script ngrok.ai with its [API](/ai-gateway/api-reference/overview) and read usage from the [Usage API](/ai-gateway/observability) instead.
+Vertex AI, semantic caching, PII sanitizing, and per-consumer token and cost limits are missing too.
 ngrok doesn't have those yet, so read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
-The guide covers both the 3.x plugins and Kong AI Gateway 2.x.
+This guide works from either Kong gateway.
 You'll recreate your Kong setup in app.ngrok.ai and run both gateways side by side before you cut over.
 Your client code usually changes in three places: the base URL, the API key, and the `model` string.
 
