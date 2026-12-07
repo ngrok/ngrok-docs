@@ -47,6 +47,8 @@ An attribute on a wrapper element applies to every click inside it.
   Put it on the button, or on a `<div>` around a Mintlify component you can't add attributes to, such as `<Prompt>`.
 - `data-ph-capture-attribute-docs-cta-placement`: where the CTA sits, such as `quickstart-next-step`.
   Put it on a `<div>` around the section.
+- `data-ph-capture-attribute-docs-cta-prompt`: the full text of the prompt a copy button copies.
+  `PromptList` sets it on each button, so you don't need to add it yourself.
 
 The page comes from the event's `$current_url`.
 Mintlify tabs need no attribute: their autocapture events include the tab's `id`, which Mintlify builds from the tab title.
