@@ -11,8 +11,7 @@ This page answers the questions teams ask before they choose ngrok over a tunnel
 ## Why not build your own tunnel? Is ngrok in my data path?
 
 Yes, ngrok is in the network path.
-With TLS terminated in your own process, ngrok can't read the traffic.
-ngrok sees connection metadata (source IP, hostname, byte counts), not contents.
+Whether ngrok can read your traffic depends on where TLS terminates.
 
 **Does it need a sidecar or an extra binary?** No.
 The ngrok SDKs ([Go](https://github.com/ngrok/ngrok-go), [Rust](https://github.com/ngrok/ngrok-rust), [Python](https://github.com/ngrok/ngrok-python), [JavaScript](https://github.com/ngrok/ngrok-javascript), [Java](https://github.com/ngrok/ngrok-java)) run in-process.
@@ -22,17 +21,17 @@ No inbound ports, nothing else to install.
 
 **Does every deployment get a public URL?** Only if you want one.
 Endpoints can be [internal](/gateway/endpoints/internal-endpoints) (`https://customer-a.internal`) and reachable only from inside your ngrok account.
-Your control plane dials them directly with the Go [`privatedial`](#reach-internal-endpoints-from-your-cloud) client: no public URL and no agent on your side.
+Your control plane dials them directly with the Go [`privatedial`](#reach-internal-endpoints-from-your-cloud) client: no public URL and no ngrok agent on your side.
 If you do want a public URL, lock it down with mTLS, IP restrictions, or OAuth in [Traffic Policy](/gateway/traffic-policy).
 
-**Can ngrok read your traffic?** Not on TLS endpoints with TLS terminated in your app (`ngrok.WithAgentTLSTermination` in Go, or a `tls://` endpoint with no certificate forwarded to a server that holds its own): ngrok routes encrypted bytes by SNI and never holds your keys.
-On HTTPS endpoints where ngrok terminates TLS, the edge decrypts the traffic so it can apply routing and policy.
+**Can ngrok read your traffic?** Not on TLS endpoints with TLS terminated in your app (`ngrok.WithAgentTLSTermination` in Go, or a `tls://` endpoint with no certificate forwarded to a server that holds its own): ngrok routes encrypted bytes by SNI, sees only connection metadata (source IP, hostname, byte counts), and never holds your keys.
+On HTTP and HTTPS endpoints, including the `http://customer-a.internal` example on this page, ngrok sees the traffic in plaintext so it can apply routing and policy.
 
 **Do you need an ngrok account per customer?** No.
 Use one account, with a separate credential per customer deployment.
 That way you can revoke one site without touching the others.
 
-**What if ngrok goes down?** ngrok operates many network PoPs and supports some of the largest companies in the world.
+**What if ngrok goes down?** ngrok runs points of presence in many regions.
 If ngrok does go down, new connections to your deployments fail until it recovers, and the software running at the customer site keeps running.
 A self-built relay has the same single path, except you carry the pager.
 
@@ -62,7 +61,6 @@ func main() {
 	// Runs inside the customer's environment. Reads NGROK_AUTHTOKEN.
 	ln, err := ngrok.Listen(context.Background(),
 		ngrok.WithURL("http://customer-a.internal"),
-		ngrok.WithBindings("internal"),
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -77,7 +75,8 @@ func main() {
 
 The `golang.ngrok.com/ngrok/privatedial` module dials internal endpoints in your account directly from Go code.
 It returns a standard `net.Conn`, so it plugs into `http.Transport` or any other dialer.
-It authenticates with an [ngrok API key](https://dashboard.ngrok.com/api-keys).
+It authenticates with an [access token](https://dashboard.ngrok.com/access-tokens/new) that has the `gateway:endpoints:connect` scope.
+API keys don't work with `privatedial`.
 
 ```bash
 go get golang.ngrok.com/ngrok/privatedial
@@ -100,7 +99,7 @@ func main() {
 	d := privatedial.New(privatedial.Config{
 		QUICServerAddr: "quic.connect-endpoint.ngrok.com:443",
 		H2ServerAddr:   "h2.connect-endpoint.ngrok.com:443",
-		AuthToken:      os.Getenv("NGROK_API_KEY"),
+		AuthToken:      os.Getenv("NGROK_ACCESS_TOKEN"),
 	})
 	defer d.Close()
 
