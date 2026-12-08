@@ -30,6 +30,7 @@ const START = "{/* api-scopes:start. Generated from data/generated/api-scopes.js
 const END = "{/* api-scopes:end */}";
 const BLOCK = /\{\/\* api-scopes:start[\s\S]*?\{\/\* api-scopes:end \*\/\}\n*/;
 const FRONTMATTER = /^---\n[\s\S]*?\n---(?:\n|$)/;
+const check = process.argv.includes("--check");
 
 // The condition text comes from the monorepo. Escape the characters that MDX
 // reads as JSX or expressions.
@@ -53,7 +54,7 @@ function pages(dir) {
 // The Auto-generate Docs PR workflow also runs the error, CLI, and event
 // scripts. A monorepo push without this file must not stop them, so only
 // --check fails on it.
-if (!fs.existsSync(path.join(root, "data/generated/api-scopes.json")) && !process.argv.includes("--check")) {
+if (!fs.existsSync(path.join(root, "data/generated/api-scopes.json")) && !check) {
   console.warn("data/generated/api-scopes.json is missing, so no API reference page changed.");
   process.exit(0);
 }
@@ -68,9 +69,10 @@ for (const file of pages(pagesDir)) {
   const openapi = frontmatter && frontmatter[0].match(/^openapi:\s*(\S+)\s+(\S+)\s*$/m);
   if (!openapi) continue;
 
-  const op = operations.get(`${openapi[1].toLowerCase()} ${openapi[2]}`);
+  const operation = `${openapi[1].toLowerCase()} ${openapi[2]}`;
+  const op = operations.get(operation);
   if (!op) {
-    unknown.push(file);
+    unknown.push(`  ${path.relative(root, file)} (${operation})`);
     continue;
   }
 
@@ -85,11 +87,18 @@ for (const file of pages(pagesDir)) {
   want.set(file, `${head.endsWith("\n") ? head : `${head}\n`}${START}\n${line}\n${END}\n${rest}`);
 }
 
-// A page for an operation that the data doesn't have is not this script's to
-// fix. Name it, but don't fail: the operation may be new and not in the data yet.
+// Let the daily workflow publish the generated changes for review. CI blocks
+// the PR until every API page has scope data.
 if (unknown.length) {
-  console.warn("These pages name an operation that isn't in data/generated/api-scopes.json:");
-  for (const f of unknown) console.warn(`  ${path.relative(root, f)}`);
+  const message = [
+    "These pages reference operations missing from data/generated/api-scopes.json:",
+    ...unknown,
+  ].join("\n");
+  if (check) {
+    console.error(message);
+    process.exit(1);
+  }
+  console.warn(message);
 }
 
 writeOrCheck({ name: "API reference", script: "generate-api-scopes", want });
