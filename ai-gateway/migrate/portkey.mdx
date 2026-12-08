@@ -4,23 +4,23 @@ sidebarTitle: Migrate from Portkey
 description: Move your apps from Portkey to the ngrok AI Gateway by mapping provider keys, API keys, configs, and guardrails, then changing a few lines of code.
 ---
 
-{/* DRAFT: open items are marked DRAFT. Before publishing, re-check the Portkey status claims in the opening (Prisma AIRS billing and console, classic product still sold with no end date) against portkey.ai and Palo Alto's announcements. */}
-
 If your apps call models through Portkey, you're deciding whether to follow it into Palo Alto Networks' Prisma AIRS or move your traffic somewhere else.
-Palo Alto bought Portkey in May 2026.
-The Prisma AIRS edition runs from Strata Cloud Manager and bills in Palo Alto flex credits, while the original Portkey product is still sold with no published end date.
+Palo Alto bought Portkey in May 2026, and Portkey is now sold as Prisma AIRS AI Gateway.
+It runs from Strata Cloud Manager, bills in Palo Alto flex credits, and new plans go through Palo Alto sales.
+Palo Alto hasn't announced an end date for the existing Portkey service.
 
 The [ngrok AI Gateway](/ai-gateway/overview) is a hosted gateway at `gateway.ngrok.ai` that accepts OpenAI, Anthropic, and Gemini API requests, so your apps keep the SDKs they use today.
 ngrok hosts and upgrades it, and its price is public: a processing fee of $0.05 per million tokens, paid from [credits](/ai-gateway/concepts/credits).
 Pay for OpenAI, Anthropic, Google, and other supported models with those credits, or bring your own provider key for any built-in provider.
 For agent traffic, [Firewall](/ai-gateway/concepts/firewall) checks each tool call a model returns and blocks risky ones before your agent runs them.
+[MCP Gateway](/ai-gateway/mcp-gateway) puts your MCP servers behind `mcp.ngrok.ai`, so one access key controls both the models and the MCP tools each team can call.
 
 <Note>
-The ngrok AI Gateway doesn't yet have a built-in Vertex AI provider, an MCP gateway, response caching, per-key budgets, or PII redaction.
+The ngrok AI Gateway doesn't yet have a built-in Vertex AI provider, response caching, per-key budgets, or PII redaction.
 If your apps depend on those Portkey features, read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
-This guide moves an app that calls models through Portkey to the ngrok AI Gateway.
+This guide moves an app that calls models and MCP servers through Portkey to the ngrok AI Gateway.
 You recreate your Portkey setup in app.ngrok.ai, run both gateways side by side, then cut over.
 
 Most of the work is on the gateway side.
@@ -28,7 +28,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
 
 ## What you'll need
 
-- Your Portkey account, with an Admin API key or Workspace API key that can read configs, providers, guardrails, and API keys.
+- Your Portkey account, with an Admin API key or Workspace API key that can read configs, providers, guardrails, API keys, and MCP servers.
 - An ngrok.ai account at [app.ngrok.ai](https://app.ngrok.ai) with [credits](/ai-gateway/concepts/credits).
 - An [AI Gateway API key](/ai-gateway/concepts/access-keys#credentials-overview), if you want to script the setup instead of using the dashboard.
 - The source code of the apps you're moving.
@@ -66,7 +66,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
     Run this once for each Portkey workspace, with an API key for that workspace:
 
     ```bash
-    for resource in configs integrations providers guardrails api-keys; do
+    for resource in configs integrations providers guardrails api-keys mcp-integrations mcp-servers; do
       curl -s "https://api.portkey.ai/v1/$resource" \
         -H "x-portkey-api-key: $PORTKEY_API_KEY" \
         > "portkey-$resource.json"
@@ -81,6 +81,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
     | API keys, with their default config, budget, and rate limit, in `portkey-api-keys.json` | [Access keys](/ai-gateway/concepts/access-keys) and [access key configurations](/ai-gateway/guides/access-key-configurations) |
     | Configs (`pc-…`), in `portkey-configs.json` | [Virtual models](/ai-gateway/guides/virtual-models) |
     | Guardrails (`pg-…`), in `portkey-guardrails.json` | [Firewall policies](/ai-gateway/concepts/firewall), in part |
+    | MCP integrations and MCP servers, in `portkey-mcp-integrations.json` and `portkey-mcp-servers.json` | [MCP Gateway](/ai-gateway/mcp-gateway) servers |
 
     In `portkey-api-keys.json`, check each key's `defaults.config_id`.
     A key with a default config routes every request through that config, even when the app's code never mentions it.
@@ -156,7 +157,8 @@ Client code usually changes in three places: the base URL, the API key, and the 
     2. Under **Access**, allow only the providers and models that team used.
     3. Under **Routing**, add a rule for each provider:
        choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
-    4. Create one access key for each Portkey API key you're replacing, and assign its configuration.
+    4. If the team calls MCP servers through Portkey, set **MCP servers** and **MCP tools** in the same configuration after you [move those servers](#move-mcp-servers-to-mcp-gateway).
+    5. Create one access key for each Portkey API key you're replacing, and assign its configuration.
 
     The same configuration through the API:
 
@@ -258,6 +260,97 @@ Client code usually changes in three places: the base URL, the API key, and the 
     Portkey returns HTTP `446` when a guardrail denies a request.
     Firewall returns HTTP `200` with an assistant message that explains the block and a `safeguard_results` field, so the model or agent can continue.
     Update any error handling that checks for `246` or `446`.
+  </Step>
+
+  <Step title="Move MCP servers to MCP Gateway">
+    Portkey's MCP gateway serves each MCP server at `https://mcp.portkey.ai/<SERVER_SLUG>/mcp`.
+    [MCP Gateway](/ai-gateway/mcp-gateway) does the same at `https://mcp.ngrok.ai`, with the same access key your agents send for models.
+
+    1. For each Portkey MCP server, open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
+       Use its Portkey slug as the **Label**, such as `github`, and set the same upstream URL.
+    2. Choose the upstream auth **Mode** that matches the server's Portkey `auth_type`:
+
+       | Portkey upstream auth | MCP Gateway mode |
+       |---|---|
+       | `none` | `none` |
+       | `headers`, with one shared API key or token | `static`, with the credential stored as a provider key |
+       | `forward_headers` | `forward_header` |
+       | `oauth_auto` | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
+       | `oauth_client_credentials` | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
+
+    3. If the server sets `user_identity_forwarding` in Portkey, set the server's `identity` field with the [API](/ai-gateway/mcp-gateway#manage-servers-with-the-api).
+       MCP Gateway sends the same `X-User-Claims` and `X-User-JWT` headers:
+
+       ```json
+       "identity": {
+         "method": "jwt_header",
+         "claims": ["sub", "email", "team"]
+       }
+       ```
+
+       | Portkey `user_identity_forwarding` | MCP Gateway `identity` |
+       |---|---|
+       | `method` | `method`: `claims_header`, `jwt_header`, or `bearer`. `bearer` needs the `oauth_passthrough` mode |
+       | `header_name` | `header` |
+       | `include_claims` | `claims`. `sub`, `key_id`, `account_id`, and `key_name` come from the caller's access key, and other names come from the key's metadata. Defaults to `sub` and `email` |
+       | `jwt_expiry_seconds` | None. Each JWT expires after five minutes, Portkey's default |
+
+       Portkey claims such as `workspace_id` and `organisation_id` have no access key equivalent.
+       To keep sending them, add them to each access key's metadata.
+       As with Portkey, send `claims_header` only to an upstream that accepts traffic from the gateway alone, because the claims aren't signed.
+
+    4. Portkey enables servers per workspace and tools per server.
+       In ngrok.ai, set **MCP servers** and **MCP tools** in each team's access key configuration, such as `github/*` or `github/search_issues`.
+       To hide a tool from every key, set the server's **allowed tools** list instead.
+    5. Point your agents at MCP Gateway with their access key:
+
+       <CodeGroup>
+       ```bash Before
+       claude mcp add --transport http github https://mcp.portkey.ai/github/mcp \
+         --header "x-portkey-api-key: $PORTKEY_API_KEY"
+       ```
+
+       ```bash After
+       claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
+         --header "Authorization: Bearer $NGROK_AI_ACCESS_KEY"
+       ```
+       </CodeGroup>
+
+    On `https://mcp.ngrok.ai`, an agent sees the tools of every server its key can reach, named `<label>__<tool>`, such as `github__search_issues`.
+    To keep a server's tool names unchanged, like a Portkey per-server URL, connect to the server's own URL instead, shown on the server in the dashboard.
+
+    MCP Gateway reaches upstream servers over Streamable HTTP only, and every client authenticates with an access key.
+    Portkey servers with an `sse` upstream, or clients that sign in with Portkey's OAuth flow, need changes; see [Limits](/ai-gateway/mcp-gateway#limits).
+
+    ### Verify identity JWTs from MCP Gateway
+
+    An upstream that verifies `X-User-JWT` needs a new key set, issuer, and algorithm.
+    MCP Gateway signs each JWT with ES256, sets the issuer to `https://mcp.ngrok.ai`, and sets the audience to the server's upstream URL:
+
+    <CodeGroup>
+    ```typescript Before
+    const JWKS = jose.createRemoteJWKSet(
+      new URL("https://mcp.portkey.ai/.well-known/jwks.json"),
+    );
+
+    const { payload } = await jose.jwtVerify(token, JWKS, {
+      issuer: "portkey-mcp-gateway",
+      algorithms: ["RS256"],
+    });
+    ```
+
+    ```typescript After
+    const JWKS = jose.createRemoteJWKSet(
+      new URL("https://mcp.ngrok.ai/.well-known/jwks.json"),
+    );
+
+    const { payload } = await jose.jwtVerify(token, JWKS, {
+      issuer: "https://mcp.ngrok.ai",
+      audience: "https://mcp.example.com/mcp", // the server's upstream URL
+      algorithms: ["ES256"],
+    });
+    ```
+    </CodeGroup>
   </Step>
 
   <Step title="Change your client code">
@@ -490,6 +583,7 @@ Client code usually changes in three places: the base URL, the API key, and the 
     1. Point one app, or one environment of it, at ngrok.ai and leave the rest on Portkey.
     2. Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
     3. Compare cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page, or with the [Usage API](/ai-gateway/observability), against your Portkey logs.
+       For MCP traffic, select **MCP calls** on the same page to see each call's key, server, tool, and outcome.
     4. Move the remaining apps.
     5. Revoke the Portkey API keys once their traffic stops.
 
@@ -507,7 +601,7 @@ Remove them, or replace them as follows:
 
 | Portkey header | In ngrok.ai |
 |---|---|
-| `x-portkey-api-key` | Send your access key as `Authorization: Bearer`, or as `x-api-key` with the Anthropic SDK |
+| `x-portkey-api-key` | Send your access key as `Authorization: Bearer`, or as `x-api-key` with the Anthropic SDK. For MCP, send it as `Authorization: Bearer` |
 | `x-portkey-provider`, `x-portkey-virtual-key` | The access key's configuration, plus `provider:model` in the request |
 | `x-portkey-config` | A virtual model, or the `models` array in the request body |
 | `x-portkey-trace-id`, `x-portkey-span-*` | None. The gateway assigns each request an ID and returns it in the `Ngrok-AIG-Request-Id` response header; log it next to your own trace ID |
@@ -523,7 +617,8 @@ Remove them, or replace them as follows:
 | Bedrock models outside the catalog, and `global.` inference profiles | Use a model from the [Amazon Bedrock catalog](/ai-gateway/reference/model-catalog#amazon-bedrock), with a regional ID such as `us.` or `eu.`. |
 | Bedrock failover to another region on server errors and timeouts | Rate limits still move to the next region's key. For outages, list a model on another provider after the Bedrock model in a virtual model. |
 | Vertex AI provider | Call Gemini models through the built-in [Google provider](/ai-gateway/providers/google), and keep Model Garden routes on Portkey for now. |
-| MCP gateway and MCP registry | Keep MCP traffic where it is. To block specific MCP tools in model traffic, use a Firewall tool names rule. |
+| MCP servers that use OAuth client credentials or SSE upstreams | Keep those servers on Portkey for now, and move the rest to [MCP Gateway](/ai-gateway/mcp-gateway). |
+| MCP registry API and per-user MCP access | Control MCP access per team with access key configurations, and give each user their own access key if needed. |
 | Simple and semantic caching | Cache in your app. |
 | Per-key budgets and rate limits | Use account-wide [token limits](/ai-gateway/guides/account-settings#token-limits) and track spend per key with the [Usage API](/ai-gateway/observability), grouped by `accessKey`. |
 | PII redaction and partner guardrails | Redact in your app before sending. |
@@ -539,5 +634,6 @@ Remove them, or replace them as follows:
 - [Virtual models](/ai-gateway/guides/virtual-models): Change models for every app without changing code.
 - [Access key configurations](/ai-gateway/guides/access-key-configurations): Control what each key can call.
 - [Firewall](/ai-gateway/concepts/firewall): Check requests and tool calls.
+- [MCP Gateway](/ai-gateway/mcp-gateway): Control which MCP tools each key can call.
 - [Handle gateway errors](/ai-gateway/guides/error-handling): Learn which failures the gateway retries.
 - [AI Gateway API](/ai-gateway/api-reference/overview): Automate the setup in this guide.
