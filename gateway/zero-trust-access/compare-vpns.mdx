@@ -1,0 +1,103 @@
+---
+title: ngrok Compared to VPNs and Mesh VPNs
+sidebarTitle: Compare to VPNs
+description: Compare ngrok to traditional VPNs, mesh VPNs, and identity-aware proxies to choose the right way to reach a private service.
+---
+
+There are three common ways to give someone access to a private service.
+A traditional VPN joins the caller to your network.
+A mesh VPN, such as Tailscale, joins the caller's device to a private network of other devices.
+An identity-aware proxy, such as Cloudflare Access, publishes one service behind an identity check.
+
+ngrok takes the third approach.
+Each section below says when the other option is the better fit.
+
+## At a glance
+
+| | Traditional VPN | Mesh VPN | Identity-aware proxy | ngrok |
+| --- | --- | --- | --- | --- |
+| What you grant access to | A network or subnet | A device, narrowed by access rules | One app at one hostname, or private addresses with a client | One service at one URL |
+| What the caller installs | A VPN client | A client on every device | Nothing for web apps, a client for most other protocols | Nothing |
+| What runs next to the service | A VPN gateway that accepts inbound connections | A client on each host, or a subnet router | A connector that connects out | An ngrok agent that connects out on port 443 |
+| What the internet can reach | The VPN gateway | No address for the service | The app's hostname at the provider | The Cloud Endpoint's public URL at ngrok |
+| How callers prove identity | VPN credentials, often with single sign-on | Single sign-on through your identity provider | Single sign-on through your identity provider, or a service token | OAuth, OpenID Connect, JWTs, or mutual TLS in Traffic Policy |
+| Device posture checks, such as disk encryption or OS version | Depends on the product | Available | Available with the client | Not available |
+| Protocols | Any IP traffic | Any IP traffic | HTTP in a browser, most other protocols with a client | HTTP, TCP, and TLS |
+| Path the traffic takes | Through the VPN gateway | Directly between devices, or through a relay | Through the provider's network | Through ngrok's cloud service |
+| Where policy runs | At the gateway and your firewalls | On each device | At the provider's network, before traffic reaches yours | At ngrok's cloud service, before traffic reaches your network |
+
+The mesh VPN column describes [Tailscale](https://tailscale.com/compare/cloudflare-access), and the identity-aware proxy column describes [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/choose-application-type/), as each vendor documented them in December 2026.
+Other products in each category differ, so check the one you're comparing.
+
+## ngrok and a traditional VPN
+
+A VPN answers the question "is this caller on the network?"
+Once the answer is yes, the caller can reach whatever the network's routes and firewalls allow.
+Unless you've segmented the network, that's more than the one service they needed.
+You also run the gateway: it needs a public address, an open inbound port, and patching.
+
+ngrok answers a narrower question: "is this caller allowed to use this service right now?"
+The caller never gets a network address, the service's network accepts no inbound connections, and each service has its own policy.
+
+A VPN is the better fit when people need a whole network, such as an administrator who works across dozens of hosts and ports, or when you need protocols that ngrok doesn't carry, such as UDP.
+
+## ngrok and a mesh VPN
+
+A mesh VPN gives every enrolled device a private address and connects devices to each other with encrypted tunnels.
+Access rules then limit which devices and users reach which destinations.
+Traffic flows directly between two devices when they can reach each other, and through a relay when they can't.
+
+The difference from ngrok is who has to install something.
+A mesh VPN needs its client on the caller's device and on the destination, or on a router next to the destination.
+With ngrok, only the service side runs an agent, and the caller uses a browser, `curl`, or `ssh` as they normally would.
+
+A mesh VPN is the better fit when:
+
+- You manage every device that needs access and can install a client on each one.
+- Devices need to reach each other on arbitrary ports, or over UDP.
+- You want device posture checks, which ngrok doesn't have.
+- You want traffic to flow directly between devices instead of through a provider's network.
+- You don't want a public URL in front of the service at all.
+  ngrok's entry point is a public URL, and your Traffic Policy is what guards it.
+
+ngrok is the better fit when:
+
+- The caller can't or won't install a client, such as a contractor, a customer, or a third-party service that sends webhooks.
+- The service runs in a network you don't control, such as a customer's site, where outbound-only connections are easier to approve than a new device on a shared network.
+- You want to publish a few specific services instead of managing membership in a network.
+
+## ngrok and other identity-aware proxies
+
+This section uses Cloudflare Access as the example.
+It has the same shape as ngrok: a connector in your network dials out, the provider's network checks identity, and a caller with a browser reaches a web app without installing a client.
+For one web app behind a sign-in, the two work the same way, so choose by what else you need.
+
+Access is one part of Cloudflare One, a workforce security suite that also has a client for the caller's device.
+That client is the difference.
+It reports device posture, and it carries non-HTTP protocols and private IP ranges under the same identity policy.
+ngrok has no device client.
+
+A suite with a device client is the better fit when:
+
+- You're giving your whole workforce access to internal apps from managed devices.
+- You need device posture checks before a caller reaches a service.
+- People need SSH, databases, or private IP ranges tied to their own identity.
+  On TCP traffic, ngrok checks only the source IP address.
+
+ngrok is the better fit when:
+
+- The service is an API or a customer-facing app that also has internal users.
+  ngrok's sign-in rules are part of the same Traffic Policy that routes, rate limits, and rewrites traffic, so one policy covers both.
+- The service runs in a customer's network.
+  Give each customer's agent an [authtoken that can only create that customer's endpoints](/gateway/site-to-site-connectivity/authtoken-acls), and have it [connect to your own hostname](/gateway/site-to-site-connectivity/custom-connect-url).
+
+## Use them together
+
+These tools aren't exclusive.
+One way to split them is a mesh VPN or a suite with a device client for employees on managed devices, and ngrok for the callers who can't join it: customers, partners, contractors, and services in other networks.
+
+## What's next
+
+- [See how zero trust access works](/gateway/zero-trust-access/how-it-works) for the request path and what ngrok checks at each hop.
+- [Require sign-in for an internal app](/gateway/zero-trust-access/identity-provider) to try the model on one service.
+- [Read the limits](/gateway/zero-trust-access/overview#where-ngrok-stops) before you commit to ngrok for a use case.

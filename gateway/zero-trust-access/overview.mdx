@@ -1,0 +1,125 @@
+---
+title: Zero Trust Access with ngrok
+sidebarTitle: Overview
+description: Apply zero trust principles to one service at a time by checking identity at ngrok's cloud service before a request reaches your network.
+---
+
+Someone outside your network needs one thing inside it.
+A contractor needs the staging dashboard, a partner's service needs one API, or a CI job needs one database.
+A VPN gets them there by putting them on the network, where they can reach everything else too.
+
+Zero trust network access (ZTNA) grants access to one service at a time, based on who's asking and the policy for that service, and checks again on every request.
+ngrok applies that model to each service you connect.
+Your service stays off the public internet, a public URL at ngrok's cloud service checks every request against your policy, and only the requests that pass travel on to the service.
+The person or program making the request uses a browser or the client it already has.
+
+<Info>
+The pattern on these pages uses [Cloud Endpoints](/gateway/endpoints/cloud-endpoints/) and [internal endpoints](/gateway/endpoints/internal-endpoints/), which are available on the Pay-as-you-go plan.
+</Info>
+
+## How ngrok grants access
+
+Every setup on these pages has the same three parts:
+
+1. An [internal endpoint](/gateway/endpoints/internal-endpoints/) gives your service a private URL that ends in `.internal`.
+   The ngrok agent creates it over an outbound connection on port 443, so your firewall stays closed to inbound traffic.
+2. A [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) is the public URL that callers use.
+   It lives at ngrok's cloud service, not in your network.
+3. A [Traffic Policy](/gateway/traffic-policy/) on the Cloud Endpoint authenticates each request, decides whether that caller is allowed, and forwards the request to the internal endpoint with the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) action.
+
+Here's that setup for a wiki on port `8080`.
+On a machine that can reach the wiki, the agent creates the internal endpoint:
+
+```bash
+ngrok http 8080 --url https://wiki.internal
+```
+
+The Cloud Endpoint carries this Traffic Policy:
+
+```yaml
+on_http_request:
+  - name: RequireSignIn
+    actions:
+      - type: oauth
+        config:
+          provider: google
+  - name: DenyOutsideOrganization
+    expressions:
+      - "!actions.ngrok.oauth.identity.email.endsWith('@example.com')"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+  - name: ForwardToWiki
+    actions:
+      - type: forward-internal
+        config:
+          url: https://wiki.internal
+```
+
+Anyone who signs in with a Google account at `example.com` reaches the wiki.
+ngrok answers everyone else with a `403`, and their request never reaches your network.
+
+[Require sign-in for an internal app](/gateway/zero-trust-access/identity-provider) walks through this setup, and [how zero trust access works](/gateway/zero-trust-access/how-it-works) follows a request through it.
+
+## Zero trust principles ngrok enforces
+
+The principles in this table are drawn from the tenets of zero trust in [NIST SP 800-207](https://csrc.nist.gov/pubs/sp/800/207/final).
+They aren't a one-to-one list of the tenets, and the table leaves out the one about monitoring the security posture of devices, because ngrok doesn't check devices.
+See [where ngrok stops](#where-ngrok-stops).
+
+| Principle | What ngrok does |
+| --------- | --------------- |
+| Grant access to one resource at a time. | Each internal endpoint is one service on one port. A caller who's allowed to reach your wiki gets no route to anything else on that network. |
+| Authenticate and authorize before every access. | Traffic Policy runs on every HTTP request and every TCP connection. Require a sign-in with [OAuth](/gateway/traffic-policy/actions/oauth/) or [OpenID Connect](/gateway/traffic-policy/actions/openid-connect/), a signed token with [JWT validation](/gateway/traffic-policy/actions/jwt-validation/), a client certificate with [mutual TLS](/gateway/traffic-policy/actions/terminate-tls/), or a source IP range with [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips/). |
+| Decide by identity, not by network location. | Callers never join your network. Policy expressions decide based on the identity your provider returns, such as an email address or the common name on a certificate. |
+| Secure every connection. | The agent's connection to ngrok always uses TLS, and HTTPS and TLS endpoints encrypt traffic between the caller and ngrok. To keep ngrok from reading the traffic, [terminate TLS at the agent or your service](/gateway/domains/tls-termination/). |
+| Give each component the least privilege it needs. | [Authtoken ACLs](/gateway/site-to-site-connectivity/authtoken-acls) limit each agent to the endpoint URLs it's allowed to create, so a leaked agent credential can't claim another service's URL. |
+| Log access and revoke it. | [Traffic Inspector](/obs/traffic-inspection/) records each request and connection, including the signed-in user on requests that OAuth authenticated. [Traffic Identities](/gateway/traffic-policy/identities/) lists active sessions and revokes them. |
+
+## Where ngrok stops
+
+ngrok applies zero trust per service.
+It isn't a full ZTNA suite, and these limits matter when you compare it to one:
+
+- ngrok authenticates a person or a service, not a device.
+  It can't require a managed laptop, disk encryption, or an OS version.
+  The closest control is mutual TLS with a certificate you install on each device, which proves the device holds the certificate and says nothing about its health.
+- Sign-in with an identity provider works for HTTP traffic only.
+  For TCP protocols such as SSH and Postgres, ngrok checks the source IP address and the protocol's own authentication does the rest.
+- Endpoints carry HTTP, TCP, and TLS traffic.
+  They don't carry UDP.
+- Callers don't get an address on your network.
+  You publish each service by name, so ngrok isn't a fit when people need whole subnets or arbitrary ports.
+
+<Warning>
+The entry point is a public URL.
+A policy that contains only `forward-internal` forwards every request it receives, so write the authentication rule first.
+</Warning>
+
+If those limits rule ngrok out for your use case, see [how ngrok compares to VPNs and mesh VPNs](/gateway/zero-trust-access/compare-vpns) for what fits instead.
+
+## Guides
+
+<CardGroup cols={3}>
+  <Card title="Require sign-in for an internal app" icon="user" href="/gateway/zero-trust-access/identity-provider">
+    Put a web app behind Google, Okta, or another identity provider
+  </Card>
+  <Card title="Reach SSH or a database" icon="terminal" href="/gateway/zero-trust-access/ssh-database">
+    Give a TCP service a fixed address that only your networks can use
+  </Card>
+  <Card title="Authenticate services with mutual TLS" icon="key" href="/gateway/zero-trust-access/mutual-tls">
+    Let one service call another with a certificate from your own certificate authority
+  </Card>
+</CardGroup>
+
+## Concepts
+
+<CardGroup cols={2}>
+  <Card title="How it works" icon="gears" href="/gateway/zero-trust-access/how-it-works">
+    Follow a request from the caller to your service and see what ngrok checks at each hop
+  </Card>
+  <Card title="Compare to VPNs and mesh VPNs" icon="network-wired" href="/gateway/zero-trust-access/compare-vpns">
+    Choose between joining a network, joining a mesh, and publishing one service
+  </Card>
+</CardGroup>
