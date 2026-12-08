@@ -22,7 +22,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const matter = require("gray-matter");
 const { root, loadData, writeOrCheck } = require("./lib/generated-docs");
 
 const pagesDir = path.join(root, "api-reference");
@@ -42,6 +41,20 @@ function scopesLine(op) {
   if (op.required_scopes.length) parts.push(op.required_scopes.map((s) => `\`${s}\``).join(", "));
   for (const c of op.conditional_scopes) parts.push(`\`${c.scope}\` when ${escapeMdx(c.when)}`);
   return parts.length ? `**Required scopes:** ${parts.join(", and ")}` : null;
+}
+
+// The Auto-generate Docs PR workflow runs this script without installing
+// packages, so read the openapi: line without a YAML library. Mintlify reads
+// the frontmatter as YAML, so drop a trailing comment and surrounding quotes.
+// Return null for a value in any other form, so that --check names the page
+// instead of skipping it.
+function openapiValue(frontmatter) {
+  const lines = frontmatter.split("\n").filter((l) => /^openapi\s*:/.test(l));
+  if (lines.length === 0) return undefined;
+  if (lines.length > 1) return null;
+  const value = lines[0].replace(/^openapi\s*:/, "").replace(/\s+#.*$/, "").trim();
+  const quoted = value.match(/^(["'])(.*)\1$/);
+  return quoted ? quoted[2] : value;
 }
 
 function pages(dir) {
@@ -68,15 +81,13 @@ for (const file of pages(pagesDir)) {
   const text = fs.readFileSync(file, "utf8");
   const frontmatter = text.match(FRONTMATTER);
   if (!frontmatter) continue;
-  // Read the frontmatter as YAML, as Mintlify does, so a trailing comment
-  // or quotes don't hide the operation.
-  const { openapi } = matter(text).data;
+  const openapi = openapiValue(frontmatter[0]);
   if (openapi === undefined) continue;
 
   const rel = path.relative(root, file);
-  const parsed = typeof openapi === "string" && openapi.trim().match(/^(\S+)\s+(\/\S*)$/);
+  const parsed = openapi && openapi.match(/^(\S+)\s+(\/\S*)$/);
   if (!parsed) {
-    unscoped.push(`  ${rel}: can't read "openapi: ${openapi}"`);
+    unscoped.push(`  ${rel}: can't read its openapi: frontmatter`);
     continue;
   }
   const operation = `${parsed[1].toLowerCase()} ${parsed[2]}`;
