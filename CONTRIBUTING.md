@@ -36,6 +36,23 @@ Several configuration files control various aspects of the documentation build p
 - To add new content (such as a guide or an example), create a new MDX file in the appropriate directory.
   Update the docs.json file to add the new content to the navigation sidebar if applicable.
 
+# Tracking calls to action
+
+PostHog autocapture records clicks on the docs, but Mintlify doesn't expose its PostHog client, so pages can't call `posthog.capture()`.
+To make a call to action (CTA) countable, such as a prompt box, an MCP or skills link, or a copy-for-agent button, tag it with `data-ph-capture-attribute-*` attributes.
+PostHog adds each one to the click's `$autocapture` event as a property.
+An attribute on a wrapper element applies to every click inside it.
+
+- `data-ph-capture-attribute-docs-cta`: what the CTA is, such as `prompt-copy` or `agent-setup-prompt-copy`.
+  Put it on the button, or on a `<div>` around a Mintlify component you can't add attributes to, such as `<Prompt>`.
+- `data-ph-capture-attribute-docs-cta-placement`: where the CTA sits, such as `quickstart-next-step`.
+  Put it on a `<div>` around the section.
+- `data-ph-capture-attribute-docs-cta-prompt`: the full text of the prompt a copy button copies.
+  `PromptList` sets it on each button, so you don't need to add it yourself.
+
+The page comes from the event's `$current_url`.
+Mintlify tabs need no attribute: their autocapture events include the tab's `id`, which Mintlify builds from the tab title.
+
 # Modifying Error Pages
 
 - Error pages for the website are typically managed within the errors directory using React components. Modifying these directly for documentation changes is not recommended. If you encounter an error page issue, report it as a separate issue.
