@@ -1,6 +1,6 @@
 ---
 title: Realtime Sessions
-sidebarTitle: Realtime sessions
+sidebarTitle: Realtime Sessions
 description: Open OpenAI Realtime voice sessions through the ngrok AI Gateway over WebSocket with your own OpenAI key, and see each response in AI Gateway activity.
 ---
 
@@ -21,7 +21,21 @@ Sessions on ngrok-managed keys are not available yet.
 - An [access key](/ai-gateway/concepts/access-keys).
 - An [OpenAI provider key](/ai-gateway/guides/attaching-provider-keys) attached to that access key.
 - [Credits](/ai-gateway/concepts/credits) for the gateway processing fee.
-- A server app. Realtime sessions are server to server: the gateway reads your access key only from the `Authorization` header, which browsers can't set on a WebSocket.
+- A server app. The gateway refuses WebSocket upgrades from another origin, so a browser page can't open a session.
+
+## Install the SDK
+
+The realtime clients need a WebSocket library, which the SDKs don't install by default.
+
+<CodeGroup>
+```bash Python
+pip install "openai[realtime]"
+```
+
+```bash TypeScript
+npm install openai ws
+```
+</CodeGroup>
 
 ## Open a session
 
@@ -80,11 +94,13 @@ rt.socket.on("open", () => {
 
 rt.on("response.output_text.delta", (event) => process.stdout.write(event.delta));
 rt.on("response.done", () => rt.close());
+rt.on("error", (err) => console.error(err));
 ```
 </CodeGroup>
 
 In Node, use `OpenAIRealtimeWS` from `openai/realtime/ws`.
 `OpenAIRealtimeWebSocket` sends the key only in a WebSocket subprotocol, and the gateway does not read keys from there.
+Add an `error` listener. Without one, a gateway error such as a session limit ends the Node process.
 
 The `101` response carries `Ngrok-AIG-Session-Id`, the ID of the session.
 
@@ -92,8 +108,8 @@ The `101` response carries `Ngrok-AIG-Session-Id`, the ID of the session.
 
 Open [Activity](https://app.ngrok.ai/activity) on app.ngrok.ai.
 A session shows as one row with the **Realtime** badge.
-Open it to see each response in the session with its time, tokens, and cost.
-The session shows **Live** while it's open.
+Open it to see each response in the session with its time and cost, and the session's total tokens.
+The session shows **Live** while it has written a response in the last 10 minutes.
 
 Each response counts as one request in Usage Overview.
 The gateway does not capture the content of realtime sessions yet, so the **Events** tab is empty even when data capture is on.
@@ -102,21 +118,22 @@ The gateway does not capture the content of realtime sessions yet, so the **Even
 
 | Provider | Models |
 | -------- | ------ |
-| OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` |
+| OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-2`, `gpt-realtime-1.5` |
 
 You must name a model in the `model` query parameter.
 Sessions can't use `ngrok/auto` or a model on a [custom provider](/ai-gateway/concepts/custom-providers).
+If the access key has no OpenAI provider key, the handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
 
 ## Limits
 
 | Limit | Value | What happens |
 | ----- | ----- | ------------ |
-| Concurrent sessions per account | 20 | The handshake fails with `429` and [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSIONS_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_sessions_limit_exceeded). Contact support to ask for a higher limit. |
-| Session length | 60 minutes | The gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_DURATION_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_duration_limit_exceeded), then closes with code `1000`. |
-| Idle time | 10 minutes with no messages | The gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_IDLE_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_idle_limit_exceeded), then closes with code `1000`. |
-| Message size | Per message | A message over the limit gets an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_CLIENT_FRAME_TOO_LONG`](/errors/err_ngrok_ai_gateway_realtime_client_frame_too_long) and a close with code `1009`. Send audio in smaller chunks. |
+| Concurrent sessions per account | At least 20 | The handshake fails with `429` and [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSIONS_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_sessions_limit_exceeded). Contact support to ask for a higher limit. |
+| Session length | 60 minutes | OpenAI ends the session at its own 60-minute limit, and the gateway relays OpenAI's `error` event and close. If the session is still open 30 seconds later, the gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_DURATION_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_duration_limit_exceeded), then closes with code `1000`. |
+| Idle time | 10 minutes with no messages in either direction | The gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_IDLE_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_idle_limit_exceeded), then closes with code `1000`. |
+| Message size | 16 MiB per message | A message over the limit gets an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_CLIENT_FRAME_TOO_LONG`](/errors/err_ngrok_ai_gateway_realtime_client_frame_too_long) and a close with code `1009`. Send audio in smaller chunks. |
 
-When the gateway has no room for a new session, the handshake fails with `503`. Retry after a short wait.
+When the gateway has no room for a new session, the handshake fails with `503` and [`ERR_NGROK_AI_GATEWAY_REQUEST_CAPACITY_UNAVAILABLE`](/errors/err_ngrok_ai_gateway_request_capacity_unavailable). Retry after a short wait.
 
 ## Deploys
 
