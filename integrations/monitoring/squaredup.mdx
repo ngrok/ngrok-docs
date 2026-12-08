@@ -1,0 +1,98 @@
+---
+title: Monitor ngrok Endpoints, Domains, and Certificates with SquaredUp
+sidebarTitle: SquaredUp
+description: Connect SquaredUp to the ngrok API to build dashboards and alerts for your endpoints, agents, reserved domains, and TLS certificate expiry.
+---
+
+This guide shows you how to connect [SquaredUp](https://squaredup.com) to your ngrok account with the SquaredUp ngrok plugin.
+The plugin reads your account through the [ngrok API](/api) and installs ready-made dashboards for your endpoints, agents, domains, and certificates.
+
+With SquaredUp and ngrok, you can:
+
+- Watch whether each endpoint is online or offline, and get notified when one goes down
+- See which agents are connected, which version they run, and which authtoken they use
+- Catch certificate provisioning errors on reserved domains, such as DNS problems
+- Track TLS certificates and certificate authorities before they expire
+- Review who has signed in to endpoints protected by OAuth, OpenID Connect (OIDC), or SAML
+- Check where your log exports send events
+
+The plugin only reads from the ngrok API and never changes anything in your account.
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+- A [SquaredUp account](https://app.squaredup.com/?signup=true) with permission to add data sources.
+
+<Steps titleSize="h2">
+  <Step title="Create an ngrok credential for SquaredUp">
+    SquaredUp calls the ngrok API with a credential you create in the ngrok dashboard.
+    You have two options.
+
+    ### Option 1: Create an API key
+
+    The plugin documentation uses this method.
+
+    - Go to [**API Keys**](https://dashboard.ngrok.com/api-keys) in the ngrok dashboard and click **New API Key**.
+    - Enter a description, such as `SquaredUp`, and choose an owner with access to the resources you want to monitor.
+    - Copy the key.
+      ngrok shows it only once.
+
+    ### Option 2: Create a read-only access token
+
+    An [access token](/iam/access-tokens) can do only what its scopes allow, so SquaredUp can't make changes even if the token leaks.
+    Go to [**Access Tokens**](https://dashboard.ngrok.com/access-tokens) in the ngrok dashboard and create a token with these scopes:
+
+    - `api-keys:read`, which SquaredUp uses to test the connection
+    - `endpoints:read`, `tunnel-sessions:read`, `credentials:read`, and `tcp-addrs:read`
+    - `domains:read`, `tls-certificates:read`, and `certificate-authorities:read`
+    - `app-users:read` and `app-sessions:read`
+    - `events:read`
+
+    Leave out any scope you don't want SquaredUp to see.
+    Tiles that need a missing scope can't load their data.
+
+    <Warning>
+    Don't use an agent authtoken.
+    Authtokens start ngrok agents and can't call the ngrok API.
+    </Warning>
+  </Step>
+
+  <Step title="Add ngrok as a data source in SquaredUp">
+    - In SquaredUp, open the workspace where you want your ngrok dashboards and click **Add data source** in the left-hand menu.
+    - Search for **ngrok** and select it.
+    - Enter a **Display name**, such as `ngrok production`.
+    - Paste your API key or access token into the **API key** field.
+    - Click **Test and add**.
+
+    SquaredUp makes a test call to the ngrok API, then imports your endpoints, reserved domains, TLS certificates, and reserved TCP addresses.
+    If the test fails, check that you pasted an API key or access token, not an authtoken, and that it hasn't been deleted or expired.
+
+    Adding the data source from a workspace also installs the plugin's dashboards: **Overview**, plus **Endpoint**, **Reserved Domain**, and **TLS Certificate** dashboards for each imported object.
+  </Step>
+</Steps>
+
+## Set up alerts for endpoints and certificates
+
+The endpoint status, domain certificate status, and certificate expiry tiles carry health monitors, so SquaredUp can notify you when their state changes:
+
+- An endpoint that goes offline
+- A domain certificate with a DNS or provisioning error, or one that's overdue for renewal
+- A certificate that expires within 30 days, which is a warning, or within 7 days, which is an error
+
+To send these to your team, set up notifications on the monitored tiles in SquaredUp.
+
+## Add traffic metrics with log exporting
+
+The ngrok API doesn't return request counts, latency, data transfer, or AI Gateway usage, so the plugin shows current state only.
+To chart traffic in SquaredUp, [export events](/obs/events) such as `http_request_complete` to a destination SquaredUp can also read, then add that destination as a second data source:
+
+- [Datadog](/integrations/event-destinations/datadog-event-destination)
+- [Amazon CloudWatch Logs](/integrations/event-destinations/amazon-cloudwatch-event-destination)
+- [Amazon Kinesis](/integrations/event-destinations/amazon-kinesis-event-destination)
+- [Azure Monitor Logs](/integrations/event-destinations/azure-logs-event-destination)
+
+## Further resources
+
+- [SquaredUp ngrok plugin documentation](https://github.com/squaredup/plugins/blob/main/plugins/ngrok/v1/docs/README.md), including every data stream and known limitations
+- [SquaredUp ngrok plugin page](https://squaredup.com/plugins/ngrok)
+- [ngrok API reference](/api)
