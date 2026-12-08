@@ -22,6 +22,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const matter = require("gray-matter");
 const { root, loadData, writeOrCheck } = require("./lib/generated-docs");
 
 const pagesDir = path.join(root, "api-reference");
@@ -61,18 +62,27 @@ if (!fs.existsSync(path.join(root, "data/generated/api-scopes.json")) && !check)
 
 const operations = new Map(loadData("api-scopes", 1).map((op) => [`${op.method} ${op.path}`, op]));
 const want = new Map();
-const unknown = [];
+const unscoped = [];
 
 for (const file of pages(pagesDir)) {
   const text = fs.readFileSync(file, "utf8");
   const frontmatter = text.match(FRONTMATTER);
-  const openapi = frontmatter && frontmatter[0].match(/^openapi:\s*(\S+)\s+(\S+)\s*$/m);
-  if (!openapi) continue;
+  if (!frontmatter) continue;
+  // Read the frontmatter as YAML, as Mintlify does, so a trailing comment
+  // or quotes don't hide the operation.
+  const { openapi } = matter(text).data;
+  if (openapi === undefined) continue;
 
-  const operation = `${openapi[1].toLowerCase()} ${openapi[2]}`;
+  const rel = path.relative(root, file);
+  const parsed = typeof openapi === "string" && openapi.trim().match(/^(\S+)\s+(\/\S*)$/);
+  if (!parsed) {
+    unscoped.push(`  ${rel}: can't read "openapi: ${openapi}"`);
+    continue;
+  }
+  const operation = `${parsed[1].toLowerCase()} ${parsed[2]}`;
   const op = operations.get(operation);
   if (!op) {
-    unknown.push(`  ${path.relative(root, file)} (${operation})`);
+    unscoped.push(`  ${rel}: ${operation} isn't in data/generated/api-scopes.json`);
     continue;
   }
 
@@ -89,11 +99,8 @@ for (const file of pages(pagesDir)) {
 
 // Let the daily workflow publish the generated changes for review. CI blocks
 // the PR until every API page has scope data.
-if (unknown.length) {
-  const message = [
-    "These pages reference operations missing from data/generated/api-scopes.json:",
-    ...unknown,
-  ].join("\n");
+if (unscoped.length) {
+  const message = ["These API reference pages have no scope data:", ...unscoped].join("\n");
   if (check) {
     console.error(message);
     process.exit(1);
