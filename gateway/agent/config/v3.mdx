@@ -138,6 +138,7 @@ The agent field allows you to modify both general and advanced agent configurati
 | [`log_format`](#log-format)                   | Format of written log records.                                                                                                                                                                       |
 | [`log`](#log)                                 | Write logs to this target destination.                                                                                                                                                               |
 | [`metadata`](#metadata)                       | Opaque, user-supplied string that's returned as part of the ngrok API response to the [list online sessions](/api-reference/tunnelsessions/list) resource for all endpoints started by this agent. |
+| [`optional_telemetry`](#optional-telemetry)   | Set this to `false` to stop optional telemetry. Defaults to `true`. The data the agent needs to run and protect the service is always sent.                                                          |
 | [`proxy_url`](#proxy-url)                     | URL of an HTTP or SOCKS5 proxy to use for establishing the tunnel connection.                                                                                                                        |
 | [`remote_management`](#remote-management)     | Set this to `true` to allow the ngrok agent to be remotely managed (stop, restart, update). Defaults to `true`.                                                                                      |
 | [`update_channel`](#update-channel)           | The update channel determines the stability of released builds to update to. Use `stable` for all production deployments.                                                                            |
@@ -313,6 +314,34 @@ Maximum 4096 characters.
 agent:
   metadata: bad8c1c0-8fce-11e4-b4a9-0800200c9a66
 ```
+
+#### `optional_telemetry`
+
+The ngrok agent sends two kinds of data to ngrok.
+
+- **Required data** is what the agent needs to run and what ngrok uses to protect the service from abuse, such as the agent version, the operating system, and the data sent when a session starts and connects.
+  The agent always sends it, and no setting turns it off.
+- **Optional telemetry** helps ngrok improve the agent.
+  Set `optional_telemetry` to `false` to turn off all of it.
+  Defaults to `true`.
+
+Today, optional telemetry is the data about coding agents:
+
+- The names of the coding agents found on the machine, and the coding agent that started ngrok, sent with each agent session.
+- The version of the ngrok skills that `ngrok setup ai-agents` installed, and the coding agents that have the ngrok MCP server.
+- What each run of `ngrok setup ai-agents` did. A run with `--dry-run` sends nothing.
+- The name of the ngrok skill that started an endpoint or called the ngrok API.
+
+Any optional telemetry that ngrok adds later is covered by the same setting, so an agent that has it turned off stays off.
+
+```yaml
+version: 3
+agent:
+  optional_telemetry: false
+```
+
+To turn it off without a config file, such as in a container, a CI job, or a coding agent sandbox, set the `NGROK_OPTIONAL_TELEMETRY` environment variable to `false`.
+If either the config file or the environment variable turns optional telemetry off, it's off.
 
 #### `proxy_url`
 
