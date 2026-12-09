@@ -10,13 +10,7 @@ Using [Traffic Policy](/gateway/traffic-policy/), you can require visitors to au
 
 ## Add OAuth with Traffic Policy
 
-The quickest way to protect your endpoint is with the [OAuth Traffic Policy action](/gateway/traffic-policy/actions/oauth/).
-Add the following to your Traffic Policy configuration to require Google authentication:
-
-### Using a managed provider
-
-The following [Traffic Policy](/gateway/traffic-policy/)
-configuration will provide your app with a google authentication step.
+The quickest way to protect your endpoint is with the [OAuth Traffic Policy action](/gateway/traffic-policy/actions/oauth/) and one of ngrok's managed providers.
 
 <CodeGroup>
 ```yaml policy.yml
@@ -59,8 +53,14 @@ on_http_request:
 ```
 </CodeGroup>
 
-The `provider` value can be replaced with any of the [Supported Providers](/gateway/traffic-policy/actions/oauth/#supported-providers) that have an
-a managed app available.
+This policy signs visitors in with Google, then denies anyone whose email address doesn't end in `@acme.com`.
+You can replace the `provider` value with any [supported provider](/gateway/traffic-policy/actions/oauth/#supported-providers) that has a managed app available.
+
+Save the policy as `policy.yml` and start your endpoint with it:
+
+```bash
+ngrok http 3000 --traffic-policy-file policy.yml
+```
 
 <Note>
 This example uses a managed Google OAuth application owned by ngrok.
@@ -77,26 +77,56 @@ See the [OAuth action documentation](/gateway/traffic-policy/actions/oauth/#mana
 | [SAML](/gateway/traffic-policy/actions/saml/) | Use SAML-based SSO for enterprise authentication (early access) |
 | [Basic Auth](/gateway/traffic-policy/actions/basic-auth/) | Require a username and password |
 
+To pick a method for your use case, see [Add authentication](/gateway/traffic-policy/examples/add-authentication/).
+
 ## Restrict access to specific users
 
-You can restrict access to specific email addresses by defining your Traffic Policy in your ngrok configuration file:
+To share your app with one teammate and keep it private from everyone else, deny every email address except theirs:
 
-```yaml title="ngrok.yml"
+<CodeGroup>
+```yaml policy.yml
 on_http_request:
   - actions:
       - type: oauth
         config:
           provider: google
   - expressions:
-      - "actions.ngrok.oauth.identity.email == 'teammate@acme.com'"
+      - "actions.ngrok.oauth.identity.email != 'teammate@acme.com'"
     actions:
       - type: deny
 ```
 
-This is ideal for sharing your app with a specific teammate while keeping it private from everyone else.
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "actions": [
+        {
+          "type": "oauth",
+          "config": {
+            "provider": "google"
+          }
+        }
+      ]
+    },
+    {
+      "expressions": [
+        "actions.ngrok.oauth.identity.email != 'teammate@acme.com'"
+      ],
+      "actions": [
+        {
+          "type": "deny"
+        }
+      ]
+    }
+  ]
+}
+```
+</CodeGroup>
 
 ## Next steps
 
+- [Add authentication](/gateway/traffic-policy/examples/add-authentication/): compare every authentication method and when to use it
 - [OAuth action reference](/gateway/traffic-policy/actions/oauth/): full configuration options for OAuth
 - [Network security](/share-localhost/security): combine auth with IP restrictions and other controls
 - [Traffic Policy](/gateway/traffic-policy/): explore all available Traffic Policy actions
