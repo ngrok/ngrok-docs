@@ -1,41 +1,48 @@
 ---
-title: Add Authentication
-description: Learn how to add authentication to your endpoints using Traffic Policy with Basic Auth, OAuth, OIDC, JWT validation, and more.
+title: Add Authentication to Endpoints with Traffic Policy
+sidebarTitle: Add Authentication
+description: Learn how to choose an authentication method, such as OAuth, OIDC, or JWT validation, and add it to any endpoint with Traffic Policy.
 ---
 
 import RestrictByEmail from "/snippets/traffic-policy/actions/oauth/examples/restrict-by-email.mdx";
 
-Traffic Policy gives you powerful options for adding authentication to your endpoints—without touching your application code.
-Whether you need a quick login prompt for a demo, OAuth for production apps, or JWT validation for APIs, ngrok has you covered.
+You can require authentication on any endpoint with Traffic Policy, without changing your application code.
+This page starts from what you're trying to do, points you to the right method, and shows a working policy for each one.
 
 <Note>
-For a deeper dive into authentication concepts and when to use each method, see the [Authentication with ngrok](https://ngrok.com/blog/authentication-with-ngrok) blog post.
+For a deeper dive into authentication concepts, see the [Authentication with ngrok](https://ngrok.com/blog/authentication-with-ngrok) blog post.
 </Note>
+
+## Choose a method for your use case
+
+| If you want to… | Use | Traffic Policy action |
+| --- | --- | --- |
+| Share a demo or internal tool with a few people | [Basic Auth](#basic-auth) | [`basic-auth`](/gateway/traffic-policy/actions/basic-auth/) |
+| Let people sign in with an existing Google, GitHub, or Microsoft account | [OAuth](#oauth) | [`oauth`](/gateway/traffic-policy/actions/oauth/) |
+| Require sign-in through your company's identity provider, such as Okta, Microsoft Entra ID, or Auth0 | [OpenID Connect (OIDC)](#openid-connect-oidc) or [SAML](#saml) | [`openid-connect`](/gateway/traffic-policy/actions/openid-connect/), [`saml`](/gateway/traffic-policy/actions/saml/) |
+| Protect an API that clients call with tokens from your identity provider | [JWT validation](#jwt-validation) | [`jwt-validation`](/gateway/traffic-policy/actions/jwt-validation/) |
+| Accept webhooks only from the provider that sent them | [Webhook verification](#webhook-verification) | [`verify-webhook`](/gateway/traffic-policy/actions/verify-webhook/) |
+| Allow only requests from known networks, such as your office | [IP restrictions](#ip-restrictions) | [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips/) |
+| Let only machines with a trusted client certificate connect | [Mutual TLS (mTLS)](#mutual-tls-mtls) | Endpoint TLS settings |
+
+Signing in only proves who someone is.
+To decide who gets in, add a rule after the sign-in action, such as [restricting access by email domain](#restrict-access-by-email-domain).
+You can also [combine methods](#combine-methods) so that, for example, office traffic skips the sign-in prompt.
 
 ## Does HTTPS alone restrict who can access my endpoint?
 
 No.
 HTTPS encrypts the connection and authenticates the server; it doesn't decide which callers may use your application.
-Add an authentication method below and authorization rules that limit access to the intended users or services.
+Add an authentication method from this page and authorization rules that limit access to the intended users or services.
 For example, [restrict OAuth access by email domain](#restrict-access-by-email-domain), then test that an authorized caller succeeds and an unauthorized caller fails.
-
-## Authentication and access control methods
-
-| Method | Best for |
-| --- | --- |
-| [Basic Auth](#basic-auth) | Quick demos, internal tools |
-| [OAuth](#oauth) | User-facing apps with social login |
-| [OpenID Connect (OIDC)](#openid-connect-oidc) | Enterprise apps with corporate IdPs |
-| [JWT validation](#jwt-validation) | APIs with token-based auth |
-| [IP restrictions](#ip-restrictions) | Network-level access control |
-| [Mutual TLS (mTLS)](#mutual-tls-mtls) | Machine-to-machine, zero trust |
 
 ---
 
 ## Basic Auth
 
-HTTP Basic Auth is the simplest form of authentication—it prompts visitors for a username and password with zero setup.
+HTTP Basic Auth is the simplest form of authentication: the browser prompts visitors for a username and password, and you don't need an identity provider.
 Use it for one-off demos or sharing local development work.
+Everyone who has a credential pair gets in, and ngrok can't tell who is behind it, so use [OAuth](#oauth) or [OIDC](#openid-connect-oidc) when you need to know who each visitor is.
 
 <CodeGroup>
 
@@ -78,17 +85,12 @@ See [the `basic-auth` action docs](/gateway/traffic-policy/actions/basic-auth/) 
 
 ## OAuth
 
-OAuth lets you leverage existing identity providers like Google, GitHub, or Microsoft for authentication.
-Users sign in with their existing accounts—no password management required.
+OAuth lets visitors sign in with an account they already have, such as Google, GitHub, or Microsoft, so you don't manage passwords.
+For a step-by-step walkthrough, see [Protect an endpoint with OAuth](/gateway/traffic-policy/examples/oauth-protection/).
 
-ngrok supports these OAuth providers out of the box with managed applications:
-
-- Google
-- GitHub
-- GitLab
-- LinkedIn
-- Microsoft
-- Twitch
+ngrok has managed OAuth applications for Google, GitHub, GitLab, LinkedIn, Microsoft, and Twitch, so you can start without creating an app with the provider.
+Managed applications are for testing and development.
+In production, [use your own OAuth application](/gateway/traffic-policy/actions/oauth/#supported-providers).
 
 ### Simple OAuth setup
 
@@ -126,14 +128,64 @@ on_http_request:
 
 <RestrictByEmail />
 
-For more OAuth examples—including session controls, multiple email domains, custom OAuth apps, and login/logout flows—see the [`oauth` action docs](/gateway/traffic-policy/actions/oauth/) and the [OAuth protection guide](/gateway/traffic-policy/examples/oauth-protection/).
+### Allow only specific people
+
+To share an endpoint with a few named people, deny everyone whose email address isn't on your list.
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_request:
+  - actions:
+      - type: oauth
+        config:
+          provider: google
+  # Deny anyone who isn't on the list
+  - expressions:
+      - "!(actions.ngrok.oauth.identity.email in ['alice@example.com', 'bob@example.com'])"
+    actions:
+      - type: deny
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "actions": [
+        {
+          "type": "oauth",
+          "config": {
+            "provider": "google"
+          }
+        }
+      ]
+    },
+    {
+      "expressions": [
+        "!(actions.ngrok.oauth.identity.email in ['alice@example.com', 'bob@example.com'])"
+      ],
+      "actions": [
+        {
+          "type": "deny"
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+The same pattern works with OpenID Connect: check `actions.ngrok.oidc.identity.email` instead.
+
+For session lifetimes, login and logout links, and custom OAuth applications, see [Protect an endpoint with OAuth](/gateway/traffic-policy/examples/oauth-protection/) and the [`oauth` action docs](/gateway/traffic-policy/actions/oauth/).
 
 ---
 
 ## OpenID Connect (OIDC)
 
 OIDC connects to managed corporate identity providers like Okta, Azure AD, or any OIDC-compliant IdP.
-This gives you fine-grained control over authentication while leveraging your existing identity infrastructure.
+This gives you fine-grained control over authentication while using your existing identity infrastructure.
 
 ### Basic OIDC setup
 
@@ -248,6 +300,14 @@ on_http_request:
 </CodeGroup>
 
 See [the `openid-connect` action docs](/gateway/traffic-policy/actions/openid-connect/) for more information.
+
+---
+
+## SAML
+
+If your identity provider only supports SAML, use the [`saml` action](/gateway/traffic-policy/actions/saml/).
+The `saml` action is in early access and isn't generally available yet.
+Most corporate identity providers also support OIDC, which is generally available today.
 
 ---
 
@@ -452,6 +512,47 @@ See [the `jwt-validation` action docs](/gateway/traffic-policy/actions/jwt-valid
 
 ---
 
+## Webhook verification
+
+Webhook providers sign each request with a secret you share with them.
+The `verify-webhook` action checks that signature and rejects requests that a different sender forged or that someone replayed later.
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_request:
+  # Reject requests without a valid GitHub signature
+  - actions:
+      - type: verify-webhook
+        config:
+          provider: github
+          secret: "<your-webhook-secret>"
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "actions": [
+        {
+          "type": "verify-webhook",
+          "config": {
+            "provider": "github",
+            "secret": "<your-webhook-secret>"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+See [the `verify-webhook` action docs](/gateway/traffic-policy/actions/verify-webhook/) for the list of supported providers.
+
+---
+
 ## IP restrictions
 
 Restrict access to specific IP addresses or CIDR ranges.
@@ -492,9 +593,6 @@ on_http_request:
 
 </CodeGroup>
 
-You can also combine IP restrictions with other authentication methods.
-See [the IP restrictions + Basic Auth example](/gateway/examples/ip-restrictions-basic-auth/) for a pattern that allows users to authenticate with one method OR another.
-
 See [the `restrict-ips` action docs](/gateway/traffic-policy/actions/restrict-ips/) for more information.
 
 ---
@@ -504,11 +602,21 @@ See [the `restrict-ips` action docs](/gateway/traffic-policy/actions/restrict-ip
 Mutual TLS requires clients to present a valid certificate, enabling strong machine-to-machine authentication.
 Use this for zero-trust architectures or when you need to verify client identity at the transport layer.
 
-mTLS is configured at the endpoint level rather than through Traffic Policy actions.
+You configure mTLS at the endpoint level rather than through Traffic Policy actions.
 See the [Mutual TLS documentation](/gateway/domains/tls-termination/#mutual-tls-mtls) for setup instructions.
 
 Once mTLS is enabled, you can use Traffic Policy to make routing or access decisions based on client certificate details.
 See the [routing by client certificate](/gateway/traffic-policy/examples/route-requests/#by-client-certificate) example.
+
+---
+
+## Combine methods
+
+Rules run in order, so you can layer methods on a single endpoint:
+
+- **One method, then another:** require IP restrictions and OAuth, so only people on your network who also sign in get through.
+- **Either method:** let traffic from trusted IPs through without a prompt, and require Basic Auth from everywhere else.
+  See [Support multiple authentication methods](/gateway/examples/ip-restrictions-basic-auth/) for this pattern.
 
 ---
 
@@ -564,7 +672,12 @@ on_http_request:
 
 ### Tiered rate limits
 
-Create different rate limits based on authentication status—unauthenticated users get a lower limit while authenticated users get higher capacity.
+Give requests with an `Authorization` header a higher rate limit than anonymous requests.
+
+<Warning>
+This policy only checks whether the header is present, not whether the token is valid.
+Pair it with [JWT validation](#jwt-validation) or another check so that callers can't get the higher limit by sending any header value.
+</Warning>
 
 <CodeGroup>
 
@@ -649,7 +762,10 @@ on_http_request:
 
 - [Traffic Policy overview](/gateway/traffic-policy/)
 - [`oauth` action reference](/gateway/traffic-policy/actions/oauth/)
-- [OAuth protection guide](/gateway/traffic-policy/examples/oauth-protection/)
+- [Protect an endpoint with OAuth](/gateway/traffic-policy/examples/oauth-protection/)
 - [Block unwanted requests](/gateway/traffic-policy/examples/block-unwanted-requests/)
 - [Rate limit requests](/gateway/traffic-policy/examples/rate-limit-requests/)
-- [IP restrictions + Basic Auth example](/gateway/examples/ip-restrictions-basic-auth/)
+- [Support multiple authentication methods](/gateway/examples/ip-restrictions-basic-auth/)
+- [Add authentication to your local app](/share-localhost/auth/)
+- [Secure admin dashboards](/gateway/examples/lock-admin-dashboards/)
+- [Validate requests against your identity service](/gateway/examples/validate-requests-identity/)
