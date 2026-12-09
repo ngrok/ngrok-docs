@@ -4,6 +4,7 @@ sidebarTitle: Get Started
 description: Connect Claude Code, Codex, Cursor, and other AI agents to the ngrok MCP server to inspect and manage your endpoints, traffic, and account.
 ---
 
+import McpClientSetup from "/snippets/shared/mcp-client-setup.mdx";
 import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
 
 The ngrok MCP server lets your AI agent read and manage your ngrok account.
@@ -34,150 +35,9 @@ Most clients sign in with OAuth.
 You add the server, then sign in to ngrok in your browser and approve the consent screen.
 You never paste a token into your AI agent.
 
-<Tabs>
-	<Tab title="Claude Code">
-		Run:
+<McpClientSetup />
 
-		```bash
-		claude mcp add --transport http --scope user ngrok https://mcp.ngrok.com/mcp
-		claude mcp login ngrok
-		```
-
-		Don't pass `--client-id` or `--callback-port`.
-		Claude Code finds its client through server discovery.
-	</Tab>
-	<Tab title="Codex">
-		Use Codex 0.157.0 or later.
-		Run:
-
-		```bash
-		codex mcp add ngrok --url https://mcp.ngrok.com/mcp
-		codex mcp login ngrok
-		```
-
-		If `codex mcp add` starts a sign-in, cancel it and run `codex mcp login ngrok`.
-		Don't pass `--oauth-client-id` or `--oauth-resource`.
-	</Tab>
-	<Tab title="Cursor">
-		Add this to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
-
-		```json
-		{
-		  "mcpServers": {
-		    "ngrok": {
-		      "url": "https://mcp.ngrok.com/mcp",
-		      "auth": {
-		        "CLIENT_ID": "iamcli_3KeK8d8sO4d9RArARx7RFzcTVtO"
-		      }
-		    }
-		  }
-		}
-		```
-
-		Don't set `CLIENT_SECRET`.
-		Then connect the server from Cursor's MCP settings.
-	</Tab>
-	<Tab title="Gemini CLI">
-		Add this to `~/.gemini/settings.json`:
-
-		```json
-		{
-		  "mcpServers": {
-		    "ngrok": {
-		      "httpUrl": "https://mcp.ngrok.com/mcp",
-		      "oauth": {
-		        "enabled": true,
-		        "clientId": "iamcli_3KeK8docLctYxdqmXkXUIBSFhMo"
-		      }
-		    }
-		  }
-		}
-		```
-
-		Don't set `clientSecret` or `redirectUri`.
-		Then run `/mcp auth ngrok` in Gemini CLI.
-	</Tab>
-	<Tab title="Amp">
-		Run these on the machine that runs Amp:
-
-		```bash
-		amp mcp add ngrok https://mcp.ngrok.com/mcp
-		amp mcp oauth login ngrok \
-		  --server-url https://mcp.ngrok.com/mcp \
-		  --client-id iamcli_3KeO0uXWr4mqAa5QKHWzGNdqtv0
-		```
-
-		Don't set `--client-secret`.
-		Then start Amp to finish signing in.
-	</Tab>
-	<Tab title="Cline">
-		Add this through Cline's MCP settings (`cline_mcp_settings.json`):
-
-		```json
-		{
-		  "mcpServers": {
-		    "ngrok": {
-		      "type": "streamableHttp",
-		      "url": "https://mcp.ngrok.com/mcp",
-		      "oauthClient": {
-		        "clientId": "iamcli_3KeO0voSIkw55lArUFbxy1fUnqM"
-		      }
-		    }
-		  }
-		}
-		```
-
-		Leave `clientSecret` unset.
-		Then use Cline's authorize action.
-	</Tab>
-	<Tab title="Pi">
-		Add this to `~/.pi/agent/mcp.json`:
-
-		```json
-		{
-		  "mcpServers": {
-		    "ngrok": {
-		      "url": "https://mcp.ngrok.com/mcp",
-		      "oauth": {
-		        "clientRegistration": "cimd"
-		      }
-		    }
-		  }
-		}
-		```
-
-		Then run:
-
-		```bash
-		pi mcp login ngrok
-		```
-
-		Pi doesn't use client ID metadata documents (CIMD) by default yet, so the `clientRegistration` setting is required.
-		Without it, `pi mcp login ngrok` fails with "Authorization server does not support dynamic client registration."
-		`pi mcp add` can't set this option, so edit the file instead of running it.
-	</Tab>
-	<Tab title="VS Code">
-		Add this to `.vscode/mcp.json` (workspace) or your user MCP configuration:
-
-		```json
-		{
-		  "servers": {
-		    "ngrok": {
-		      "type": "http",
-		      "url": "https://mcp.ngrok.com/mcp"
-		    }
-		  }
-		}
-		```
-
-		Then start the server from that file and sign in.
-	</Tab>
-</Tabs>
-
-### Other clients
-
-If your client supports OAuth client ID metadata documents, add `https://mcp.ngrok.com/mcp` as a remote HTTP server.
-Zed, Goose, and OpenCode work this way.
+### Claude on the web and desktop
 
 In Claude on the web, Claude Desktop, and Cowork, go to **Customize > Connectors** and add a custom connector with `https://mcp.ngrok.com/mcp`.
 Then connect it to sign in.
@@ -323,7 +183,12 @@ See [Clients without OAuth](#clients-without-oauth).
 - **"Got new credentials, but ngrok rejected them":** Your account doesn't have access to the MCP server.
   Contact [ngrok support](mailto:support@ngrok.com).
 - **Sign-in fails or the server isn't found:** Check that the URL ends in `/mcp`.
+- **Codex sign-in fails:** Use Codex 0.157.0 or later.
+  If `codex mcp add` starts a sign-in, cancel it and run `codex mcp login ngrok`.
+- **Sign-in rejects the client:** Use the configuration above as is.
+  Don't set a client secret or redirect URI, and don't pass `--client-id` or `--callback-port` to Claude Code or `--oauth-client-id` or `--oauth-resource` to Codex.
 - **Pi fails with "Authorization server does not support dynamic client registration":** Set `oauth.clientRegistration` to `cimd` for the server in `~/.pi/agent/mcp.json`, then run `pi mcp login ngrok` again.
+  `pi mcp add` can't set this option, so edit the file instead.
 - **Claude Code uses an old callback port:** Run `claude mcp remove ngrok --scope user`, then add the server again.
 - **An access token is rejected:** The token is invalid, expired, or revoked.
   Create a new one and update the `Authorization` header.
