@@ -1,0 +1,70 @@
+---
+title: Use Fireworks with the AI Gateway
+sidebarTitle: Fireworks
+description: Connect your Fireworks account to the AI Gateway to call its serverless models and your own deployments with your Fireworks API key.
+---
+
+{/* DRAFT: describes the end state of the Provider Integrations project. Check against what shipped before this PR leaves draft. */}
+
+[Fireworks](https://fireworks.ai/) serves open-weight models on shared serverless capacity and on deployments you create in your Fireworks account.
+
+Fireworks supports Chat Completions requests, streaming and not streaming.
+
+<Note>
+Fireworks is a **connected provider**.
+ngrok has no shared Fireworks key, so you [connect](/ai-gateway/guides/connect-a-provider) your Fireworks account and pay Fireworks for inference.
+</Note>
+
+## Create a credential
+
+Create a **service account API key** with the **Inference User** role in your Fireworks account.
+Only a Fireworks account Admin can create one.
+
+Fire Pass keys, which start with `fpk_`, don't work.
+
+## Connect
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "vendor": "fireworks", "credential": { "token": "'"$FIREWORKS_API_KEY"'" } }'
+```
+
+ngrok checks the key against Fireworks' key verification API.
+See [Connect a provider](/ai-gateway/guides/connect-a-provider) for the rest of the flow.
+
+## What ngrok detects
+
+ngrok lists one endpoint, Fireworks' shared URL `https://api.fireworks.ai/inference/v1`, with these models:
+
+- Serverless base models that your key can call.
+- Your account's deployments, unless Fireworks is deleting them. A deployment that scaled to zero stays listed.
+
+ngrok skips these, and shows why:
+
+| Skipped | Reason |
+|---------|--------|
+| Router models | They route between models instead of serving one. |
+| Embedding models | They don't accept Chat Completions. |
+| Uploaded models with no deployment | Nothing serves them. LoRA add-ons also show here, because Fireworks links them to a deployment only through a separate call. |
+| Uploaded models that aren't ready | Fireworks hasn't finished preparing them. |
+
+{/* OPEN: the Fireworks ticket leaves routers as a product decision. The discovery code skips them. LoRA add-ons on a deployment read as "no deployment". */}
+
+## Model IDs
+
+A model's ID is the last part of its Fireworks name.
+For example, `accounts/fireworks/models/llama-v3p1-8b-instruct` becomes `fireworks:llama-v3p1-8b-instruct`, and a deployment `accounts/my-team/deployments/abc123` becomes `fireworks:abc123`.
+
+## Cold starts
+
+A deployment that scaled to zero returns a 503 with `Retry-After: 60` at once while it wakes up, which takes about 2 minutes.
+The request isn't held, and the gateway passes the 503 through.
+Add a [fallback model](/ai-gateway/guides/configure-fallback-models), retry with backoff, or keep a minimum of one replica at Fireworks.
+
+## Next steps
+
+- [Connect a provider](/ai-gateway/guides/connect-a-provider)
+- [Provider endpoints](/ai-gateway/guides/provider-endpoints)
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models)

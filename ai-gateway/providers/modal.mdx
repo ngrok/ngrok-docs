@@ -1,0 +1,70 @@
+---
+title: Use Modal with the AI Gateway
+sidebarTitle: Modal
+description: Connect your Modal workspace to the AI Gateway with a proxy token to call your Modal Endpoints, and add the endpoints ngrok can't detect.
+---
+
+{/* DRAFT: describes the end state of the Provider Integrations project. Check against what shipped before this PR leaves draft. */}
+
+[Modal](https://modal.com/) runs inference endpoints in your own Modal workspace and serves them through an OpenAI-compatible inference API.
+
+Modal supports Chat Completions requests, streaming and not streaming.
+
+<Note>
+Modal is a **connected provider**.
+ngrok has no shared Modal key, so you [connect](/ai-gateway/guides/connect-a-provider) your Modal workspace and pay Modal for inference.
+</Note>
+
+## Create a credential
+
+Create a **proxy token** in your Modal workspace.
+A proxy token has two parts: a token ID that starts with `wk-`, and a token secret that starts with `ws-`.
+
+## Connect
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "vendor": "modal",
+    "credential": { "token_id": "'"$MODAL_TOKEN_ID"'", "token_secret": "'"$MODAL_TOKEN_SECRET"'" }
+  }'
+```
+
+ngrok checks the token by listing models on Modal's inference API.
+See [Connect a provider](/ai-gateway/guides/connect-a-provider) for the rest of the flow.
+
+## What ngrok detects
+
+ngrok lists one endpoint, Modal's shared inference URL `https://inference.us-west.modal.direct/v1`, with every model that Modal's `/v1/models` returns for the token.
+ngrok skips a model whose output doesn't include text.
+
+Modal Dedicated Endpoints don't appear in that list.
+To call one, [add it as an endpoint](/ai-gateway/guides/provider-endpoints#add-an-endpoint-to-a-connected-vendor) with its `service_url` from `modal endpoint info`.
+Reading its models returns a 503 while the endpoint is cold, so type the model in, or wake the endpoint first.
+Do the same for a web server you deploy on Modal yourself.
+
+{/* OPEN: only the us-west inference URL is supported today. Confirm whether other regions ship at launch. */}
+
+## Model IDs
+
+A model's ID is the endpoint name from its Modal hostname.
+For example, `my-team--ep-summarizer-server.us-west.modal.direct` becomes `modal:summarizer`.
+
+## Billing
+
+Modal bills Shared Endpoints per token.
+Modal plan credits don't apply to them.
+
+## Cold starts
+
+A cold Dedicated Endpoint returns a 503 at once while it starts, which takes about 2 minutes.
+The request isn't held.
+Add a [fallback model](/ai-gateway/guides/configure-fallback-models), retry with backoff, or keep a minimum of one container at Modal.
+
+## Next steps
+
+- [Connect a provider](/ai-gateway/guides/connect-a-provider)
+- [Provider endpoints](/ai-gateway/guides/provider-endpoints)
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models)

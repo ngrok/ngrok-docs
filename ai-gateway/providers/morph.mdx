@@ -59,6 +59,33 @@ The **Needs BYOK?** column in the [model catalog](/ai-gateway/reference/model-ca
 
 The gateway removes `service_tier` from Morph requests, so every request runs on Morph's standard tier.
 
+## Connect your Morph account
+
+To call your Morph dedicated endpoints, [connect](/ai-gateway/guides/connect-a-provider) your Morph account with a Morph API key:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "vendor": "morph", "credential": { "token": "'"$MORPH_API_KEY"'" } }'
+```
+
+A Morph key reaches only its own account's dedicated endpoints.
+
+ngrok then lists:
+
+- Morph's shared URL `https://api.morphllm.com/v1`, with the shared models your key can call, including Fast Apply.
+- One endpoint for each dedicated endpoint that is ready, suspended, or failed, with the model it serves.
+
+ngrok skips `reflex`, which doesn't accept Chat Completions, and dedicated endpoints that aren't ready or that Morph reports as failing.
+It also skips an endpoint whose URL isn't on `morphllm.com`, so your key never leaves Morph.
+Canceled and refunded endpoints don't appear.
+
+A dedicated endpoint's model ID is the model name it serves, such as `morph:morph-dsv4flash`.
+A dedicated endpoint often serves a model that Morph's shared URL also lists, so it gets a short hex suffix, such as `morph:morph-dsv4flash-3f2a1c`.
+
+{/* OPEN: the dedicated endpoints API is not in Morph's public API spec, and Morph hasn't answered whether ngrok can rely on it. Morph shared models can also be paid with credits. Confirm which key a request uses once an account connects Morph. */}
+
 ## Available models
 
 See the [model catalog](/ai-gateway/reference/model-catalog#morph).
