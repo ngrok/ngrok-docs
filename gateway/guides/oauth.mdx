@@ -106,49 +106,11 @@ Authenticating users is often only half of what you want: a common next step is 
 
 <RestrictByEmail />
 
-## Explore more and fine-tune with Traffic Policy
+## Control session length
 
-[Traffic Policy](/gateway/traffic-policy/) is a composable CEL-based configuration language that lets you match, filter, and control traffic to your endpoints without touching your app code.
-[Learn more about the building blocks of Traffic Policy](/gateway/traffic-policy/#traffic-policy-building-blocks).
+To make users sign in again more often, set session lifetimes on the `oauth` action.
 
-Now that you've added auth to your endpoint, here are some optional ways to fine-tune other parts of your auth setup aside from strictly how to handle logins.
-Depending on your goal, you'll either configure session behavior in your Traffic Policy YAML, or trigger runtime behavior in your app using special `/ngrok/*` URLs.
-See the following tables for details.
-
-### Configurable properties (traffic_policy settings)
-
-| Behavior                      | Traffic Policy Config to Add                                                                                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Shorten session timeout       | `idle_session_timeout: "15m"`                                                                                    |
-| Limit total session time      | `max_session_duration: "1h"`                                                                                     |
-| Periodically recheck identity | `userinfo_refresh_interval: "10m"`                                                                               |
-| Use your own OAuth app        | Set `client_id`, `client_secret`, `scopes` + register `https://idp.ngrok.com/oauth2/callback` with your provider |
-| Namespace sessions            | `auth_id: "my-login"` (used in cookies & login/logout routing)                                                   |
-
-<Note>
-When configuring a custom OAuth app, while specifying `client_id` and `client_secret`, ensure that the redirect URI https://idp.ngrok.com/oauth2/callback is registered with your OAuth provider.
-This is essential for the OAuth flow to function correctly.
-</Note>
-
-### Runtime interactions (handled in your app logic via URL routes)
-
-| Action                     | What to do in your app                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Force a user to re-login   | Redirect to `/ngrok/login?auth_id=my-login`                                                                 |
-| Log a user out             | Redirect to `/ngrok/logout?auth_id=my-login`                                                                |
-| Start session from scratch | Chain logout → login: redirect to `/ngrok/logout?auth_id=my-login`, then to `/ngrok/login?auth_id=my-login` |
-
-### Traffic Policy example
-
-This example sets session lifetimes on the `oauth` action.
-
-**What this example does:**
-
-- Any session inactive for 15 minutes or longer auto-expires and triggers a re-login flow when the user returns.
-- After an hour (regardless of activity), users are forced to re-authenticate (`max_session_duration`).
-
-To log users out or force a new login, link to the `/ngrok/logout` and `/ngrok/login` URLs from the preceding table in your app.
-These URLs are built in, so they don't need a Traffic Policy rule.
+This policy expires any session that's inactive for 15 minutes, and makes every user sign in again after an hour regardless of activity:
 
 <CodeGroup>
 
@@ -185,30 +147,12 @@ on_http_request:
 
 </CodeGroup>
 
-Now you can restart your endpoint with the updated Traffic Policy file or config.
+Restart your endpoint with the updated policy, the same way you did in the previous section.
 
-<Tabs>
-<Tab title="Using a local file">
+To add **Log in** and **Log out** links to your app, point them at the built-in `/ngrok/login` and `/ngrok/logout` paths.
+They don't need a Traffic Policy rule.
 
-If you saved your Traffic Policy in a local file like `oauth.yml`, add the `--traffic-policy-file` flag to your ngrok command when starting your agent as shown in the following example.
-
-```bash
-ngrok http 3000 --traffic-policy-file oauth.yml
-```
-
-</Tab>
-<Tab title="Using an Agent Config file">
-
-If you've added the Traffic Policy to your agent config, run the following command in your terminal.
-
-```bash
-ngrok start endpoint-name-here
-```
-
-</Tab>
-</Tabs>
-
-If you need assistance with specific configurations or further customization, contact Support at [support@ngrok.com](mailto:support@ngrok.com).
+For every setting, including `userinfo_refresh_interval` and `auth_cookie_domain`, see the [`oauth` action configuration reference](/gateway/traffic-policy/actions/oauth/#configuration-fields) and its [special paths](/gateway/traffic-policy/actions/oauth/#special-paths).
 
 ## Bring your own OAuth application
 
