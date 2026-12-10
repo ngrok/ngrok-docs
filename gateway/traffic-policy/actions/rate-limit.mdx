@@ -13,7 +13,18 @@ import { ConfigChildren } from "/snippets/ConfigChildren.jsx";
 
 The **Rate Limit** Traffic Policy action enables you to configure thresholds that restrict the throughput of traffic that successfully reaches your endpoint.
 
-You can limit traffic overall or by attributes of the incoming requests.
+You can limit traffic per service, per route, per client, or overall.
+What a limit covers depends on where the action runs and on its `bucket_key`:
+
+| To limit | Do this |
+| --- | --- |
+| Each service | Attach the policy to that service's own endpoint. On an endpoint that several services share, put the action in a rule whose expression matches the service, such as `req.url.path.startsWith('/orders')`. |
+| Each route | Put the action in a rule whose expression matches the route. |
+| Each client | Use `conn.client_ip` as the `bucket_key`. |
+| Each API consumer | Use a `bucket_key` that identifies the consumer, such as a header value or a JWT claim. |
+| All requests together | Use a `bucket_key` that's the same for every request, such as `req.host`. |
+
+Each ngrok ingress server keeps its own count, as described in [Capacity per ingress server](#capacity-per-ingress-server).
 
 ## Configuration reference
 
@@ -103,6 +114,75 @@ This means that each server independently tracks the number of requests and enfo
 <NonTerminatingExplanation />
 
 ## Examples
+### Rate limit each service behind one endpoint
+
+Each rule limits one service, and requests to other paths aren't limited.
+
+<CodeGroup>
+```yaml policy.yml
+on_http_request:
+  - expressions:
+      - req.url.path.startsWith('/orders')
+    actions:
+      - type: rate-limit
+        config:
+          name: orders service limit
+          algorithm: sliding_window
+          capacity: 100
+          rate: 60s
+          bucket_key:
+            - req.host
+  - expressions:
+      - req.url.path.startsWith('/payments')
+    actions:
+      - type: rate-limit
+        config:
+          name: payments service limit
+          algorithm: sliding_window
+          capacity: 20
+          rate: 60s
+          bucket_key:
+            - req.host
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "expressions": ["req.url.path.startsWith('/orders')"],
+      "actions": [
+        {
+          "type": "rate-limit",
+          "config": {
+            "name": "orders service limit",
+            "algorithm": "sliding_window",
+            "capacity": 100,
+            "rate": "60s",
+            "bucket_key": ["req.host"]
+          }
+        }
+      ]
+    },
+    {
+      "expressions": ["req.url.path.startsWith('/payments')"],
+      "actions": [
+        {
+          "type": "rate-limit",
+          "config": {
+            "name": "payments service limit",
+            "algorithm": "sliding_window",
+            "capacity": 20,
+            "rate": "60s",
+            "bucket_key": ["req.host"]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+</CodeGroup>
+
 ### Rate limit by host header
 
 <RateLimitByHostHeader />
