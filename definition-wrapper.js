@@ -25,7 +25,7 @@ const terms = [
 		titles: ["API Gateway"],
 		meaning:
 			"An API Gateway is a single entry point that sits in front of one or more backend services, handling routing, authentication, rate limiting, and traffic transformation before requests reach the upstream application.",
-		link: "/docs/gateway/use-cases/api-gateway/quickstart/",
+		link: "/docs/gateway/use-cases/api-gateway/overview/",
 		pluralEnding: "s",
 	},
 	{
