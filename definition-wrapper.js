@@ -25,7 +25,7 @@ const terms = [
 		titles: ["API Gateway"],
 		meaning:
 			"An API Gateway is a single entry point that sits in front of one or more backend services, handling routing, authentication, rate limiting, and traffic transformation before requests reach the upstream application.",
-		link: "/docs/gateway/api-gateway/get-started/",
+		link: "/docs/gateway/use-cases/api-gateway/quickstart/",
 		pluralEnding: "s",
 	},
 	{
@@ -75,7 +75,7 @@ const terms = [
 		titles: ["Device Gateway"],
 		meaning:
 			"A Device Gateway is a managed connectivity layer for reaching a fleet of remote devices—kiosks, IoT hardware, edge servers—without opening inbound ports or managing a VPN per device. ngrok's Device Gateway gives each device a secure outbound tunnel and a stable way to reach it.",
-		link: "/docs/gateway/device-gateway/overview/",
+		link: "/docs/gateway/use-cases/device-gateway/overview/",
 	},
 	{
 		titles: ["Endpoint Pooling", "Endpoint pool"],
@@ -305,7 +305,7 @@ const terms = [
 		titles: ["Site-to-Site VPN"],
 		meaning:
 			"A site-to-site VPN is an encrypted tunnel connecting two private networks—for example, a company's data center and a customer's on-prem network—so devices on either side can reach each other as if on the same LAN. It typically requires matching VPN appliances and firewall changes on both ends; ngrok's site-to-site connectivity reaches the same outcome without inbound firewall rules on either side.",
-		link: "/docs/gateway/site-to-site-connectivity/overview/",
+		link: "/docs/gateway/use-cases/site-to-site-connectivity/overview/",
 	},
 	{
 		titles: ["SSO"],
@@ -379,7 +379,7 @@ const terms = [
 		titles: ["Webhook Gateway"],
 		meaning:
 			"A Webhook Gateway is a managed entry point for receiving webhooks from third-party services and routing them to internal or on-prem systems, typically adding verification, retries, and observability in front of the receiving application.",
-		link: "/docs/gateway/webhooks-to-on-prem/overview/",
+		link: "/docs/gateway/use-cases/webhooks-to-on-prem/overview/",
 	},
 	{
 		titles: ["WebSocket"],
