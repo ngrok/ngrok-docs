@@ -1,0 +1,102 @@
+---
+title: Filter Requests by User Agent
+sidebarTitle: Filter by User Agent
+description: Match on the browser, device, or bot in a request's User-Agent header to serve different content or block unwanted crawlers, using Traffic Policy.
+---
+
+ngrok parses each request's `User-Agent` header and makes the browser name, version, operating system, and device type [available as Traffic Policy variables](/gateway/traffic-policy/variables/req/#requser-agentname).
+This guide shows you how to use those variables to block bots and to serve a different response to a specific browser.
+
+<Steps titleSize="h2">
+  <Step title="Create the policy">
+
+    Save this policy as `policy.yml`.
+    The first rule uses the `req.user_agent.is_bot` variable to deny bots with a `403` response.
+    The second rule matches Microsoft Edge with `req.user_agent.name` and returns a custom response.
+
+    <CodeGroup>
+
+    ```yaml policy.yml
+    on_http_request:
+      - expressions:
+          - req.user_agent.is_bot
+        actions:
+          - type: deny
+            config:
+              status_code: 403
+      - expressions:
+          - req.user_agent.name == 'Edge'
+        actions:
+          - type: custom-response
+            config:
+              status_code: 200
+              body: Hello Edge User!
+    ```
+
+    ```json policy.json
+    {
+      "on_http_request": [
+        {
+          "expressions": [
+            "req.user_agent.is_bot"
+          ],
+          "actions": [
+            {
+              "type": "deny",
+              "config": {
+                "status_code": 403
+              }
+            }
+          ]
+        },
+        {
+          "expressions": [
+            "req.user_agent.name == 'Edge'"
+          ],
+          "actions": [
+            {
+              "type": "custom-response",
+              "config": {
+                "status_code": 200,
+                "body": "Hello Edge User!"
+              }
+            }
+          ]
+        }
+      ]
+    }
+    ```
+
+    </CodeGroup>
+
+    In practice, you'd replace the `custom-response` action with one that serves Edge users differently, such as [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) to another service.
+  </Step>
+
+  <Step title="Apply the policy">
+
+    Start an Agent Endpoint with the policy, replacing `$PORT` with the port your service listens on:
+
+    ```bash
+    ngrok http $PORT --url https://$NGROK_DOMAIN --traffic-policy-file policy.yml
+    ```
+
+    To use the policy on a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) instead, paste it into the endpoint's Traffic Policy editor in the [dashboard](https://dashboard.ngrok.com/endpoints).
+  </Step>
+
+  <Step title="Test the policy">
+
+    Send a request with a crawler's user agent:
+
+    ```bash
+    curl -i -A "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" https://$NGROK_DOMAIN
+    ```
+
+    You get a `403` response.
+    Opening the URL in Microsoft Edge shows `Hello Edge User!`, and other browsers reach your service.
+  </Step>
+</Steps>
+
+## What's next?
+
+- See the [`req.user_agent` variables](/gateway/traffic-policy/variables/req/#requser-agent) for every value you can match on.
+- To block crawlers by IP address range instead, see [Filter Traffic by IP Category](/gateway/guides/filter-by-ip-category/).

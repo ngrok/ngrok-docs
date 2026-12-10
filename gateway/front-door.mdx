@@ -1,0 +1,45 @@
+---
+title: The Front Door Pattern
+description: Learn how a public Cloud Endpoint in front of private internal Agent Endpoints separates your gateway from your services, and when to use this pattern.
+---
+
+import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
+
+The front door pattern is the way most ngrok gateways are built.
+One public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) receives all traffic for a hostname, and its Traffic Policy decides which private [internal Agent Endpoint](/gateway/endpoints/internal-endpoints/) gets each request.
+Your services never get a public URL of their own.
+
+<YouTubeEmbed videoId="SNIM9usC_Wo" title="How ngrok's front door pattern protects developer localhost tunnels." />
+
+## How it works
+
+The pattern has three parts:
+
+- **The front door:** a Cloud Endpoint on a public URL, such as `https://api.example.com`.
+  It exists independently of any agent, so it stays online while services restart, move, or scale.
+- **The services:** each service runs an ngrok agent, SDK, or the Kubernetes Operator with an internal endpoint, such as `https://orders.internal`.
+  Internal endpoints have no public address and only receive traffic that another endpoint in your account forwards to them.
+- **The routing:** the Cloud Endpoint's Traffic Policy matches each request on its path, subdomain, header, or any other [Traffic Policy variable](/gateway/traffic-policy/variables), then sends it on with the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) action.
+
+Policies like authentication, rate limiting, and IP restrictions go on the Cloud Endpoint, so they apply to every service behind it.
+Individual services can still add their own policies on their internal endpoints.
+
+## Why use it
+
+- **One place for gateway-wide policy:** security and platform teams manage authentication and traffic rules on the Cloud Endpoint, without touching each service.
+- **No public exposure for services:** services and their hosts aren't reachable from the internet except through the rules you set.
+- **Independent changes:** you can change routing or policy on the front door without restarting services, and developers can redeploy services without changing the gateway.
+- **Many services, one hostname:** host any number of services under a single domain and route between them, which is how [multiplexing](/gateway/guides/multiplex/) works.
+
+## When you don't need it
+
+If you're sharing a single local service, a public Agent Endpoint, like the one `ngrok http 8080` creates, is simpler.
+You can still attach a Traffic Policy to it.
+Move to the front door pattern when you need a stable URL that outlives the agent, more than one service behind a hostname, or policy that a different team controls.
+
+## Guides that use this pattern
+
+- [Implement the front door pattern](/gateway/guides/front-door-pattern/) step by step.
+- [Multiplex to internal services](/gateway/guides/multiplex/) from a single domain.
+- [Create secure public developer environments](/gateway/guides/secure-developer-environments/) behind one wildcard Cloud Endpoint.
+- [Build a webhook gateway](/gateway/use-cases/webhooks-to-on-prem/webhook-gateway) that verifies and routes webhooks to private services.

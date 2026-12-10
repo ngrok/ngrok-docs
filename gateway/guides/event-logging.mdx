@@ -1,0 +1,91 @@
+---
+title: Log Unsuccessful Requests
+sidebarTitle: Event Logging
+description: Add custom metadata to ngrok's request logs for every response outside the 200 range, and export it to services like Datadog for monitoring and troubleshooting.
+---
+
+ngrok can export a log event for every request to services like Datadog.
+This guide shows you how to use Traffic Policy to tag unsuccessful requests with your own metadata, so you can find and alert on them in your logging service.
+
+## What you'll need
+
+- A [log export](https://dashboard.ngrok.com/log-exporting) that sends `http_request_complete.v0` events to a destination such as [Datadog](/integrations/event-destinations/datadog-event-destination).
+  See [Log Exporting](/obs/events/) to set one up.
+
+<Steps titleSize="h2">
+  <Step title="Create the policy">
+
+    Save this policy as `policy.yml`.
+    It checks whether the response status code is outside the 200 range, and if so, uses the [`log`](/gateway/traffic-policy/actions/log/) action to add a message and metadata to the request's log event.
+
+    <CodeGroup>
+
+    ```yaml policy.yml
+    on_http_response:
+      - name: Log unsuccessful requests
+        expressions:
+          - res.status_code < 200 || res.status_code >= 300
+        actions:
+          - type: log
+            config:
+              metadata:
+                message: Unsuccessful request
+                endpoint: ${endpoint.url}
+    ```
+
+    ```json policy.json
+    {
+      "on_http_response": [
+        {
+          "name": "Log unsuccessful requests",
+          "expressions": [
+            "res.status_code < 200 || res.status_code >= 300"
+          ],
+          "actions": [
+            {
+              "type": "log",
+              "config": {
+                "metadata": {
+                  "message": "Unsuccessful request",
+                  "endpoint": "${endpoint.url}"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Apply the policy">
+
+    Start an Agent Endpoint with the policy, replacing `$PORT` with the port your service listens on:
+
+    ```bash
+    ngrok http $PORT --url https://$NGROK_DOMAIN --traffic-policy-file policy.yml
+    ```
+
+    To use the policy on a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) instead, paste it into the endpoint's Traffic Policy editor in the [dashboard](https://dashboard.ngrok.com/endpoints).
+  </Step>
+
+  <Step title="Test the policy">
+
+    Request a path that your service doesn't serve, so it returns an error such as a `404`:
+
+    ```bash
+    curl https://$NGROK_DOMAIN/does-not-exist
+    ```
+
+    In your logging service, find the `http_request_complete.v0` event for that request.
+    Your metadata appears under the `traffic_policy.logs` key.
+    Successful requests don't include it.
+  </Step>
+</Steps>
+
+## What's next?
+
+- See the [`log` action reference](/gateway/traffic-policy/actions/log/) for an example event payload.
+- Browse the [event reference](/obs/events/reference/) for every field ngrok includes in request events.

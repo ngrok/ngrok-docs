@@ -1,0 +1,167 @@
+---
+title: Using OAuth Traffic Policy on Endpoints
+sidebarTitle: OAuth Protection
+description: Make visitors sign in with Google, GitHub, or another provider before they reach your endpoint, and allow only certain email addresses.
+---
+
+import RestrictByEmail from "/snippets/traffic-policy/actions/oauth/examples/restrict-by-email.mdx";
+
+Sometimes you don't want everyone to be able to access the app at your [Endpoints](/endpoints).
+
+This guide walks you through protecting your apps with OAuth authentication via [Traffic Policy](/traffic-policy).
+All you need is [the ngrok CLI](/gateway/agent/cli).
+
+<Steps titleSize="h2">
+  <Step title="Pick your provider">
+
+    Decide which OAuth identity provider you want to use.
+    If you don't have an OAuth application configured yet, you can use any of the following providers out of the box:
+
+    - Google
+    - GitHub
+    - GitLab
+    - LinkedIn
+    - Microsoft
+    - Twitch
+
+    This guide uses Google OAuth.
+
+    <Note>
+    If you use any of the above providers without configuring your own OAuth application, your endpoint will use ngrok's managed OAuth application.
+    This means you won't be able to customize the provider's authentication behavior.
+    </Note>
+  </Step>
+
+  <Step title="Create a Traffic Policy file">
+
+    The following is an example Traffic Policy file that executes the ['oauth' Traffic Policy action](/gateway/traffic-policy/actions/oauth/) on every request to your endpoint.
+
+    Create this Traffic Policy file in the same directory where you run your ngrok agent, or add its contents to your `ngrok.yml` agent config file as shown below.
+
+    <CodeGroup>
+
+    ```yaml policy.yml
+    on_http_request:
+    - actions:
+      - type: oauth
+        config:
+          provider: google
+    ```
+
+    ```json policy.json
+    {
+      "on_http_request": [
+        {
+          "actions": [
+            {
+              "type": "oauth",
+              "config": {
+                "provider": "google"
+              }
+            }
+          ]
+        }
+      ]
+    }
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Restart your endpoint with the policy attached">
+
+    <Tabs>
+    <Tab title="Using a local file">
+
+    If you saved your Traffic Policy in a local file like `oauth.yml`, add the `--traffic-policy-file` flag to your ngrok command when starting your agent as shown in the following example.
+
+    ```bash
+    ngrok http 3000 --traffic-policy-file oauth.yml
+    ```
+
+    </Tab>
+    <Tab title="Using an Agent Config file">
+
+    If you've added the Traffic Policy to your agent config, run the following command in your terminal.
+
+    ```bash
+    ngrok start endpoint-name-here
+    ```
+
+    </Tab>
+    </Tabs>
+  </Step>
+
+  <Step title="Verify in a browser">
+
+    Open your app's URL (for example `https://myapp.ngrok.app`).
+
+    You should be immediately redirected to the Google sign-in page, and after authenticating you'll land back on your app.
+  </Step>
+</Steps>
+
+## Restrict access by email
+
+Authenticating users is often only half of what you want: a common next step is to allow only users from your own organization, so that anyone with a Google account can't get in.
+
+<RestrictByEmail />
+
+## Control session length
+
+To make users sign in again more often, set session lifetimes on the `oauth` action.
+
+This policy expires any session that's inactive for 15 minutes, and makes every user sign in again after an hour regardless of activity:
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_request:
+- actions:
+  - type: oauth
+    config:
+      provider: google
+      auth_id: my-login
+      idle_session_timeout: 15m
+      max_session_duration: 1h
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "actions": [
+        {
+          "type": "oauth",
+          "config": {
+            "provider": "google",
+            "auth_id": "my-login",
+            "idle_session_timeout": "15m",
+            "max_session_duration": "1h"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+Restart your endpoint with the updated policy, the same way you did in the previous section.
+
+To add **Log in** and **Log out** links to your app, point them at the built-in `/ngrok/login` and `/ngrok/logout` paths.
+They don't need a Traffic Policy rule.
+
+For every setting, including `userinfo_refresh_interval` and `auth_cookie_domain`, see the [`oauth` action configuration reference](/gateway/traffic-policy/actions/oauth/#configuration-fields) and its [special paths](/gateway/traffic-policy/actions/oauth/#special-paths).
+
+## Bring your own OAuth application
+
+Though this guide uses ngrok's managed Google OAuth application, you can also use your own OAuth application.
+See the following guides to get started with your preferred provider:
+
+- [Google](/integrations/oauth/google-oauth)
+- [GitHub](/integrations/oauth/github-oauth)
+- [GitLab](/integrations/oauth/gitlab-oauth)
+- [LinkedIn](/integrations/oauth/linkedin-oauth)
+- [Microsoft](/integrations/oauth/microsoft-oauth)
+- [Twitch](/integrations/oauth/twitch-oauth)
