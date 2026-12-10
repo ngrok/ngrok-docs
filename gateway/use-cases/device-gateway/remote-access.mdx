@@ -44,6 +44,11 @@ The agent acts as a central gateway that can reach any service on the local netw
     Next, create an authtoken assigned to this specific service user.
 
     <img src="./img/secure-remote-access/new-authtoken-service-user-dialog.png" alt="Authtokens page showing a new authtoken assigned to a service user" width="1068" height="424" />
+
+    <Tip>
+    To keep one network's authtoken from creating endpoints for another, name each network's internal endpoints with a shared suffix, such as `device1.site1.internal`.
+    Then add an [ACL rule](/gateway/agent/authtokens) like `bind:*.site1.internal` to that network's authtoken.
+    </Tip>
   </Step>
 
   <Step title="Install the ngrok agent within your remote network and configure internal Agent Endpoints in ngrok.yml">
@@ -81,6 +86,8 @@ The agent acts as a central gateway that can reach any service on the local netw
         upstream:
           url: tcp://192.168.1.20:3389
     ```
+
+    If the remote network has no server that can reach every device, install an agent on each device and define an internal endpoint for that device only.
   </Step>
 
   <Step title="Reserve a TCP address for each device and server">
@@ -136,7 +143,14 @@ The agent acts as a central gateway that can reach any service on the local netw
 
   <Step title="Use your ngrok TCP endpoints with your SSH and RDP clients">
 
-    Now that you've created and secured your TCP Cloud Endpoints, you can use them in your existing SSH and RDP client setups to test your remote connectivity.
+    Now that you've created and secured your TCP Cloud Endpoints, use their reserved TCP addresses in your existing SSH and RDP clients.
+    For example, if the reserved address for Device 1 is `1.tcp.ngrok.io:12345`, connect with:
+
+    ```bash
+    ssh -p 12345 user@1.tcp.ngrok.io
+    ```
+
+    For the RDP server, enter its reserved address, such as `1.tcp.ngrok.io:23456`, as the computer name in your RDP client.
   </Step>
 </Steps>
 
@@ -144,3 +158,6 @@ The agent acts as a central gateway that can reach any service on the local netw
 
 - [Install ngrok as a background service](/gateway/use-cases/site-to-site-connectivity/background-service) to ensure the agent starts on boot and recovers from failures.
 - [Eliminate single points of failure with redundant agents](/gateway/use-cases/site-to-site-connectivity/redundant-agents) to achieve high availability.
+- [Pool internal endpoints](/gateway/endpoints/endpoint-pooling) across two agents in the same network for failover.
+- [Set up a custom connect URL](/gateway/use-cases/site-to-site-connectivity/custom-connect-url) so agents connect to a hostname you own instead of the ngrok default.
+- Automate these steps with the [ngrok API](/api/), which can create service users, authtokens, reserved addresses, and Cloud Endpoints.

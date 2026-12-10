@@ -1,55 +1,85 @@
 ---
 title: Create Secure Public Developer Environments
 sidebarTitle: Secure Developer Environments
-description: Give each developer a public URL through one wildcard Cloud Endpoint, with shared policies like IP restrictions applied to all of them.
+description: Give each developer a public URL through one wildcard Cloud Endpoint that your security team controls, with scoped authtokens and shared policies like IP restrictions, JWT validation, or mTLS.
 ---
 
-import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
-import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
 import TryOut from "/snippets/gateway/_try-out.mdx";
 
-
-
 Developers often need to expose local services—whether for testing webhooks, integrating with a SaaS, or demoing in-progress features—but you don't want them poking holes in your firewall or deploying shadow IT to get the job done.
-ngrok lets you define exactly how your peers can create these public developer environments, then apply policies like authentication across them consistently.
+With ngrok, your security or DevOps team controls one public Cloud Endpoint, and each developer's local environment stays behind it on a private internal endpoint.
 
 With this setup, you can:
 
 - Give each developer their own public URL like `bob.devtest.example.com` to route public traffic or webhooks into their local development environment.
-- Route requests to the right internal service using domain-based matching.
-- Apply consistent policies like IP restrictions or mTLS to every developer endpoint from a single gateway.
+- Limit each developer's authtoken so it can only create their own internal endpoint.
+- Apply consistent policies like IP restrictions, JWT validation, or mTLS to every developer endpoint from a single gateway.
+
+This setup follows the [front door pattern](/gateway/front-door/).
+
+<img src="./img/secure-dev-productivity-architecture.png" alt="Architecture diagram showing a centralized Cloud Endpoint with Traffic Policy routing traffic via wildcard domains to developer internal endpoints on individual machines" width="5775" height="1763" />
 
 ## What you'll need
 
-- A [production pay-as-you-go](/pricing-limits/) account for creating [wildcard endpoints](/pricing-limits/#wildcard-endpoints)
+- A [pay-as-you-go](/pricing-limits/) account for creating [wildcard endpoints](/pricing-limits/#wildcard-endpoints).
+- One ngrok account that your security or DevOps team manages.
 
 <Steps titleSize="h2">
-  <Step title="Let developers create endpoints for their services">
+  <Step title="Add developers to your ngrok account">
 
-    Each developer can start their own [Agent Endpoint](/gateway/endpoints/agent-endpoints) using an internal URL that's namespaced to your shared ngrok account, like `bob.internal`, replacing `$PORT` based on where their service listens.
-    They can also use one of the [SDKs](/agent-sdks) or the [Kubernetes Operator](/k8s).
+    Invite each developer to your ngrok account from the [**Team Members**](https://dashboard.ngrok.com/team-members) section of the dashboard.
+    With RBAC, available on the pay-as-you-go plan, you can limit developers to read-only access.
+
+    <img src="./img/invite-team-member-rbac-dialog.png" alt="ngrok dashboard Invite Team Member dialog showing RBAC permission options for Developer, Team, Billing, and Admin roles" width="978" height="1106" />
+
+    Each developer accepts the email invite and signs up under your account.
+  </Step>
+
+  <Step title="Create a scoped authtoken for each developer">
+
+    Navigate to the [**Authtokens**](https://dashboard.ngrok.com/authtokens) section of the dashboard and click **New Authtoken**.
+    Set the owner to the developer's email, then add an [ACL rule](/gateway/agent/authtokens) that binds the authtoken to that developer's internal URL, such as `bind:bob.internal`.
+    With this rule, the authtoken can only create that one internal endpoint.
+
+    <img src="./img/authtoken-acl-rule-bind-internal.png" alt="ngrok authtoken ACL Rules field showing a bind:alias1.internal rule that restricts the token to a specific internal endpoint" width="1184" height="236" />
+  </Step>
+
+  <Step title="Have developers start internal endpoints">
+
+    Each developer [installs the ngrok agent](/gateway/agent/install) and adds the authtoken you created for them:
 
     ```bash
-    ngrok http $PORT --url http://bob.internal
+    ngrok config add-authtoken $AUTHTOKEN
     ```
+
+    Then they start an [internal Agent Endpoint](/gateway/endpoints/internal-endpoints/) on their own URL, replacing `$PORT` based on where their service listens:
+
+    ```bash
+    ngrok http $PORT --url https://bob.internal
+    ```
+
+    Internal endpoints only receive traffic that a Cloud Endpoint forwards to them, so developers never handle public endpoints.
+    They can also define the endpoint in their [agent configuration file](/gateway/agent/config/v3) or use one of the [SDKs](/agent-sdks).
   </Step>
 
-  <Step title="Reserve a domain">
+  <Step title="Reserve a wildcard domain">
 
-    Navigate to the [**Domains** section](https://dashboard.ngrok.com/domains) of the ngrok dashboard and click **New +** to reserve a [wildcard domain](/gateway/domains/custom-domains/) like `*.devtest.example.com`.
-    You'll then need to set up CNAME records with your DNS provider.
+    Navigate to the [**Domains**](https://dashboard.ngrok.com/domains) section of the dashboard and click **New +** to reserve a [wildcard domain](/gateway/domains/custom-domains/) like `*.devtest.example.com`.
+    Then create the CNAME records that ngrok shows you with your DNS provider.
+    The TLS certificate can take 5-10 minutes to be issued.
+
+    <img src="./img/new-wildcard-domain-dialog.png" alt="ngrok New Domain dialog with a wildcard domain *.devtest.example.com entered for reserving a custom subdomain for the developer Cloud Endpoint" width="1234" height="586" />
   </Step>
 
-  <Step title="Create a Cloud Endpoint">
+  <Step title="Create a wildcard Cloud Endpoint">
 
-    Navigate to the [**Endpoints** section](https://dashboard.ngrok.com/endpoints?sortBy=updatedAt&orderBy=desc) of the ngrok dashboard, then click **New +** and **Cloud Endpoint**.
-
-    In the **URL** field, enter the wildcard endpoint pattern (using the domain you just reserved) to finish creating your [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/).
+    Navigate to the [**Endpoints**](https://dashboard.ngrok.com/endpoints) section of the dashboard, then click **New +** and **Cloud Endpoint**.
+    In the **URL** field, enter the wildcard domain you reserved, such as `https://*.devtest.example.com`, to create your [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/).
   </Step>
 
   <Step title="Route traffic to developer environments with Traffic Policy">
 
-    While viewing your new Cloud Endpoint in the dashboard, copy the policy below and paste it into the Traffic Policy editor.
+    While viewing your new Cloud Endpoint in the dashboard, replace the default policy in the Traffic Policy editor with:
 
     ```yaml
     on_http_request:
@@ -59,12 +89,89 @@ With this setup, you can:
               url: https://${req.host.split(".devtest.example.com")[0]}.internal
     ```
 
-    <Info title="What's happening here?">
-    This policy dynamically forwards every request to a specific internal endpoint based on the hostname of the request.
+    This policy forwards each request to the internal endpoint named after the request's subdomain.
+    For example, a request to `bob.devtest.example.com` goes to `https://bob.internal`, which connects to Bob's local environment.
+    New developers get a URL as soon as they start an internal endpoint, without any change to this policy.
+  </Step>
 
-    For example, if someone sends a request to `bob.devtest.example.com`, this policy extracts `bob` from the hostname string and forwards it to `bob.internal`, which in turn connects to that developer's local environment.
-    You can extend this to any number of developer environments by having them create new Agent Endpoints on internal URLs such as `https://alice.internal`.
-    </Info>
+  <Step title="Secure your Cloud Endpoint">
+
+    Add one or more security actions before the `forward-internal` action.
+    Every developer environment behind the Cloud Endpoint gets the same protection.
+
+    <Tabs>
+      <Tab title="IP restrictions">
+        Allow only trusted source IP addresses with the [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips/) action:
+
+        ```yaml
+        on_http_request:
+          - actions:
+              - type: restrict-ips
+                config:
+                  enforce: true
+                  allow:
+                    - e680:5791:be4c:5739:d959:7b94:6d54:d4b4/128
+                    - 203.0.113.42/32
+              - type: forward-internal
+                config:
+                  url: https://${req.host.split(".devtest.example.com")[0]}.internal
+        ```
+      </Tab>
+      <Tab title="JWT validation">
+        Require a valid JWT from your identity provider with the [`jwt-validation`](/gateway/traffic-policy/actions/jwt-validation/) action:
+
+        ```yaml
+        on_http_request:
+          - actions:
+              - type: jwt-validation
+                config:
+                  issuer:
+                    allow_list:
+                      - value: https://example.com/issuer
+                  audience:
+                    allow_list:
+                      - value: urn:example:api
+                  http:
+                    tokens:
+                      - type: access_token
+                        method: header
+                        name: Authorization
+                        prefix: "Bearer "
+                  jws:
+                    allowed_algorithms:
+                      - RS256
+                      - ES256
+                    keys:
+                      sources:
+                        additional_jkus:
+                          - https://example.com/issuer/jku
+              - type: forward-internal
+                config:
+                  url: https://${req.host.split(".devtest.example.com")[0]}.internal
+        ```
+      </Tab>
+      <Tab title="mTLS">
+        Require client certificates signed by your CA with the [`terminate-tls`](/gateway/traffic-policy/actions/terminate-tls/) action:
+
+        ```yaml
+        on_tcp_connect:
+          - actions:
+              - type: terminate-tls
+                config:
+                  min_version: "1.2"
+                  mutual_tls_certificate_authorities:
+                    - |-
+                      -----BEGIN CERTIFICATE-----
+                      ...your CA certificate PEM...
+                      -----END CERTIFICATE-----
+        on_http_request:
+          - actions:
+              - type: forward-internal
+                config:
+                  url: https://${req.host.split(".devtest.example.com")[0]}.internal
+        ```
+      </Tab>
+    </Tabs>
   </Step>
 </Steps>
 
@@ -72,8 +179,21 @@ With this setup, you can:
 
 <TryOut />
 
+## Optional: Use a custom connect URL
+
+With a [custom connect URL](/gateway/use-cases/site-to-site-connectivity/custom-connect-url), developer agents connect to a hostname you own, like `connect.example.com`, instead of the ngrok default.
+That makes agent traffic easy to recognize in your network logs, and you can allowlist only your own connect URL in your egress rules.
+Custom connect URLs are a paid add-on on the pay-as-you-go plan.
+
+After you create one, add it to each developer's agent configuration file:
+
+```yaml
+version: 3
+agent:
+  connect_url: connect.example.com:443
+```
+
 ## What's next?
 
-- Read the [best practices for developer productivity](/gateway/guides/secure-developer-environments/) guide for ways to improve this example with developer-specific authtokens and custom connect URLs.
-- Explore other examples of using the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/#examples) Traffic Policy actions.
-
+- Explore other uses of the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/#examples) Traffic Policy action.
+- [Add authentication](/gateway/guides/add-authentication/) like OAuth or OIDC so developers sign in before reaching their environments.
