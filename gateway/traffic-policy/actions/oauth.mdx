@@ -75,16 +75,18 @@ The [Traffic Policy](/gateway/traffic-policy) configuration reference for this a
 	A map of additional URL parameters to apply to the authorization endpoint URL.
 </ConfigField>
 
-<ConfigField title="max_session_duration" type="duration" required={false}>
+<ConfigField title="max_session_duration" type="duration" required={false} defaultValue="72h">
 	Defines the maximum lifetime of a session regardless of activity.
+	The maximum is 30 days (`720h`).
 </ConfigField>
 
-<ConfigField title="idle_session_timeout" type="duration" required={false}>
+<ConfigField title="idle_session_timeout" type="duration" required={false} defaultValue="24h">
 	Defines the period of inactivity after which a user's session is automatically ended, requiring re-authentication.
 </ConfigField>
 
-<ConfigField title="userinfo_refresh_interval" type="duration" required={false}>
+<ConfigField title="userinfo_refresh_interval" type="duration" required={false} defaultValue="24h">
 	How often ngrok refreshes data about the authenticated user from the identity provider.
+	The maximum is 30 days (`720h`).
 </ConfigField>
 
 <ConfigField title="allow_cors_preflight" type="boolean" required={false} defaultValue={false}>
@@ -211,13 +213,34 @@ The original URI path is saved so that users can be redirected to it if they suc
 When an authenticated user makes a request, ngrok sometimes refreshes a user's data from the identity provider, such as their email address and name, and re-evaluate authorization constraints.
 This refresh is executed as a back channel request to the identity provider; it is transparent to the user and they do not go through a re-authentication flow.
 
-The following circumstances trigger refresh and authorization re-evaluation:
+ngrok runs this refresh on the interval set by the [`userinfo_refresh_interval`](#configuration-fields) parameter.
 
-- On a periodic interval defined by the [`userinfo_refresh_interval`](/gateway/traffic-policy/actions/oauth#configuration-fields) parameter.
-- If you update the OAuth configuration of the endpoint either in the agent or through the dashboard.
-- If you update the OAuth configuration of the endpoint.
+If a previously authenticated user becomes unauthorized because their identity provider information changed, they are presented an error and are prompted to try logging in again.
 
-If a previously authenticated user becomes unauthorized because their identity provider information changed or because the OAuth action configuration changed, they are presented an error and are prompted to try logging in again.
+### Sessions and reauthentication
+
+After a user authenticates, ngrok tracks their session with the `session` [cookie](#cookies).
+The following settings control how long a session lasts and how often ngrok checks back with the identity provider:
+
+- **`max_session_duration`:** Ends the session a fixed time after the user signs in, regardless of activity, and defaults to 3 days (`72h`) with a maximum of 30 days.
+- **`idle_session_timeout`:** Ends the session after the user makes no requests for this long, and defaults to 1 day (`24h`).
+- **`userinfo_refresh_interval`:** Sets how often ngrok refreshes the user's data in a back-channel request, and defaults to 1 day (`24h`) with a maximum of 30 days.
+
+ngrok also stores the access token and refresh token the identity provider issues at sign-in.
+The provider, not ngrok, sets how long the access token is valid.
+When the access token expires, ngrok uses the refresh token to get a new one in a back-channel request, without interrupting the user.
+
+ngrok sends the user back to the identity provider to sign in again when any of the following happens:
+
+- The session reaches `max_session_duration` or `idle_session_timeout`.
+- The access token expires and ngrok can't refresh it, for example because the provider didn't issue a refresh token or rejected it.
+- A user data refresh fails.
+- You change the action's configuration, which ends all existing sessions for that action.
+
+Being sent back to the provider doesn't always mean entering credentials again.
+If the user still has an active session with the identity provider, the provider may complete the sign-in without prompting them.
+
+If users are prompted to sign in more often than these settings suggest, check how long your provider's access tokens are valid and whether your OAuth app issues refresh tokens.
 
 ### Managed applications
 
