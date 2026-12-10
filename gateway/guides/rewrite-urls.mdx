@@ -1,48 +1,81 @@
 ---
-title: URL Rewrites Examples
-sidebarTitle: URL Rewrites
-description: Learn how to rewrite URLs using Traffic Policy to map user-friendly URLs to backend permalinks for better SEO and user experience.
+title: Rewrite URLs
+description: Map readable URLs like /blog/11/example-title to the paths and query strings your CMS or backend expects, using Traffic Policy.
 ---
 
-With Traffic Policy, you can map permalinks to "pretty" alternatives that are easier for both humans and [SEO bots](https://developers.google.com/search/docs/crawling-indexing/googlebot) to understand. This is especially useful for blogs that use a CMS, since the generated permalinks might be affecting your SEO performance.
+Many CMSs generate permalinks like `/blog/index.php?p=11&title=example-title`, which are hard for people to read and for [search engine crawlers](https://developers.google.com/search/docs/crawling-indexing/googlebot) to understand.
+This guide shows you how to publish readable URLs like `/blog/11/example-title` and have ngrok rewrite them to the path your CMS expects before requests reach it.
 
-This rule rewrites a user-friendly URL like
-`/blog/11/example-title` to `/blog/index.php?p=11&title=example-title`, which is readable by your CMS.
+<Steps titleSize="h2">
+  <Step title="Create the policy">
 
-<CodeGroup>
+    Save this policy as `policy.yml`.
+    For requests whose path starts with `/blog`, it uses the [`url-rewrite`](/gateway/traffic-policy/actions/url-rewrite/) action to capture the post ID and title from the URL and move them into the query string.
 
-```yaml policy.yml
-on_http_request:
-- expressions:
-  - req.url.path.startsWith('/blog')
-  actions:
-  - type: url-rewrite
-    config:
-      from: "/blog/([0-9]+)/([a-zA-Z]+)/"
-      to: "/blog/index.php?p=$1&title=$2"
-```
+    <CodeGroup>
 
-```json policy.json
-{
-  "on_http_request": [
+    ```yaml policy.yml
+    on_http_request:
+      - expressions:
+          - req.url.path.startsWith('/blog')
+        actions:
+          - type: url-rewrite
+            config:
+              from: "/blog/([0-9]+)/([a-zA-Z0-9-]+)/?$"
+              to: "/blog/index.php?p=$1&title=$2"
+    ```
+
+    ```json policy.json
     {
-      "expressions": [
-        "req.url.path.startsWith('/blog')"
-      ],
-      "actions": [
+      "on_http_request": [
         {
-          "type": "url-rewrite",
-          "config": {
-            "from": "/blog/([0-9]+)/([a-zA-Z]+)/",
-            "to": "/blog/index.php?p=$1&title=$2"
-          }
+          "expressions": [
+            "req.url.path.startsWith('/blog')"
+          ],
+          "actions": [
+            {
+              "type": "url-rewrite",
+              "config": {
+                "from": "/blog/([0-9]+)/([a-zA-Z0-9-]+)/?$",
+                "to": "/blog/index.php?p=$1&title=$2"
+              }
+            }
+          ]
         }
       ]
     }
-  ]
-}
-```
+    ```
 
-</CodeGroup>
+    </CodeGroup>
 
-See [the `url-rewrite` Traffic Policy action docs](/gateway/traffic-policy/actions/url-rewrite/) for more information.
+    The `from` pattern matches against the whole URL, including the scheme and host, so it matches the end of the URL rather than the start.
+  </Step>
+
+  <Step title="Apply the policy">
+
+    Start an Agent Endpoint with the policy, replacing `$PORT` with the port your CMS listens on:
+
+    ```bash
+    ngrok http $PORT --url https://$NGROK_DOMAIN --traffic-policy-file policy.yml
+    ```
+
+    To use the policy on a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) instead, paste it into the endpoint's Traffic Policy editor in the [dashboard](https://dashboard.ngrok.com/endpoints).
+  </Step>
+
+  <Step title="Test the policy">
+
+    Request a readable URL:
+
+    ```bash
+    curl https://$NGROK_DOMAIN/blog/11/example-title
+    ```
+
+    Your CMS receives the request as `/blog/index.php?p=11&title=example-title`, and the client's URL doesn't change.
+    You can confirm the rewritten path in your CMS's access log.
+  </Step>
+</Steps>
+
+## What's next?
+
+- To send the client to a different URL instead of rewriting it behind the scenes, use the [`redirect`](/gateway/traffic-policy/actions/redirect/) action.
+- See the [`url-rewrite` action reference](/gateway/traffic-policy/actions/url-rewrite/) for more matching examples.

@@ -1,57 +1,86 @@
 ---
-title: Compress JSON Responses Example
-sidebarTitle: Compress JSON Responses
-description: This example shows how to compress JSON responses from your upstream service with Traffic Policy, and what happens if they're already compressed.
+title: Compress JSON Responses
+description: Compress responses from your upstream service at the ngrok gateway with Traffic Policy, so API clients download less data without changes to your service.
 ---
 
+Large JSON responses take longer to download, especially for API clients on slow networks.
+This guide shows you how to compress responses at the ngrok gateway with Traffic Policy, so you don't need to add compression to your upstream service.
 
+<Steps titleSize="h2">
+  <Step title="Create the policy">
 
-With Traffic Policy, you can ensure all JSON responses returned by your upstream services are [compressed](/gateway/traffic-policy/actions/compress-response) en route to the API consumer.
+    Save this policy as `policy.yml`.
+    It uses the [`compress-response`](/gateway/traffic-policy/actions/compress-response/) action to compress responses with whichever of the `gzip`, `br`, `deflate`, or `compress` algorithms the client asks for in its `Accept-Encoding` header.
 
-This rule compresses JSON responses using the `gzip`, `br`, `deflate`, and `compress` algorithms.
+    <CodeGroup>
 
-<Note>
-If your upstream service already handles compression, ngrok skips this step.
-</Note>
+    ```yaml policy.yml
+    on_http_response:
+      - name: Add compression
+        actions:
+          - type: compress-response
+            config:
+              algorithms:
+                - gzip
+                - br
+                - deflate
+                - compress
+    ```
 
-<CodeGroup>
-
-```yaml policy.yml
-on_http_response:
-- name: Add compression
-  actions:
-  - type: compress-response
-    config:
-      algorithms:
-      - gzip
-      - br
-      - deflate
-      - compress
-```
-
-```json policy.json
-{
-  "on_http_response": [
+    ```json policy.json
     {
-      "name": "Add compression",
-      "actions": [
+      "on_http_response": [
         {
-          "type": "compress-response",
-          "config": {
-            "algorithms": [
-              "gzip",
-              "br",
-              "deflate",
-              "compress"
-            ]
-          }
+          "name": "Add compression",
+          "actions": [
+            {
+              "type": "compress-response",
+              "config": {
+                "algorithms": [
+                  "gzip",
+                  "br",
+                  "deflate",
+                  "compress"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
-  ]
-}
-```
+    ```
 
-</CodeGroup>
+    </CodeGroup>
 
-See [the `compress-response` Traffic Policy action docs](/gateway/traffic-policy/actions/compress-response/) for more information.
+    <Note>
+    If your upstream service already compresses a response, ngrok leaves it as is.
+    </Note>
+  </Step>
+
+  <Step title="Apply the policy">
+
+    Start an Agent Endpoint with the policy, replacing `$PORT` with the port your service listens on:
+
+    ```bash
+    ngrok http $PORT --url https://$NGROK_DOMAIN --traffic-policy-file policy.yml
+    ```
+
+    To use the policy on a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) instead, paste it into the endpoint's Traffic Policy editor in the [dashboard](https://dashboard.ngrok.com/endpoints).
+  </Step>
+
+  <Step title="Test the policy">
+
+    Request a JSON response and ask for `gzip`:
+
+    ```bash
+    curl -s -o /dev/null -D - -H "Accept-Encoding: gzip" https://$NGROK_DOMAIN/api/items
+    ```
+
+    The response headers include `Content-Encoding: gzip` and `Vary: Accept-Encoding`.
+    A request without an `Accept-Encoding` header gets an uncompressed response.
+  </Step>
+</Steps>
+
+## What's next?
+
+See the [`compress-response` action reference](/gateway/traffic-policy/actions/compress-response/) for how ngrok negotiates the algorithm when a client accepts more than one.
