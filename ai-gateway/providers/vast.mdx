@@ -1,0 +1,72 @@
+---
+title: Use Vast.ai with the AI Gateway
+sidebarTitle: Vast.ai
+description: Connect your Vast.ai account to the AI Gateway to call the vLLM models your serverless endpoints serve, and set timeouts for cold starts.
+---
+
+{/* DRAFT: describes the end state of the Provider Integrations project. Check against what shipped before this PR leaves draft. */}
+
+[Vast.ai](https://vast.ai/) runs serverless endpoints on rented GPUs in your Vast.ai account.
+
+Vast.ai supports Chat Completions requests, streaming and not streaming.
+
+<Note>
+Vast.ai is a **connected provider**.
+You [connect](/ai-gateway/guides/connect-a-provider) your Vast.ai account and pay Vast.ai for inference.
+</Note>
+
+## Create a credential
+
+Create an API key in your Vast.ai account with the `user_read` and `misc` permissions.
+A key with only `misc` fails the credential check.
+
+## Connect
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "vendor": "vast", "credential": { "token": "'"$VAST_API_KEY"'" } }'
+```
+
+## What ngrok detects
+
+ngrok lists one endpoint for each serverless endpoint whose worker groups use a template that sets `BACKEND=openai` and `MODEL_NAME`.
+The endpoint's URL is `https://openai.vast.ai/<name>`, and it serves the one model that `MODEL_NAME` names.
+
+ngrok skips these, and shows why:
+
+| Skipped | Reason |
+|---------|--------|
+| Endpoints with no name | Vast.ai hasn't finished creating them. |
+| Endpoints with no worker group | Nothing serves them. |
+| Templates without `MODEL_NAME` | ngrok can't tell which model the endpoint serves. |
+| Templates without `BACKEND=openai` | They don't accept Chat Completions. |
+| Worker groups that serve different models | One endpoint must serve one model. |
+
+## Model IDs
+
+A model's ID is the endpoint's name, such as `vast:llama-8b`.
+The Vast.ai dashboard shows endpoint names as `Endpoint-<name>`; the model ID uses only `<name>`.
+
+The endpoint picks the model, so the gateway replaces the request's `model` with the endpoint's `MODEL_NAME`.
+The gateway also asks for usage on streamed requests, which Vast.ai sends only when the request asks.
+
+## Cold starts
+
+A request to a stopped worker waits, with no bytes, while the worker starts.
+That takes about 55 seconds, or 15 minutes or more on a new machine.
+
+Set `perRequestTimeout` above 60 seconds in your [account settings](/ai-gateway/guides/account-settings#timeouts), or set **Minimum Workers** to 1 or more at Vast.ai.
+The API calls **Minimum Workers** `cold_workers`.
+
+## Gated models
+
+A gated Hugging Face model needs `HF_TOKEN` in your Vast.ai account's environment variables.
+The vLLM template sets `HF_TOKEN` to `1` when it's unset, and the download fails.
+
+## Next steps
+
+- [Connect a provider](/ai-gateway/guides/connect-a-provider)
+- [Account settings](/ai-gateway/guides/account-settings#timeouts)
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models)

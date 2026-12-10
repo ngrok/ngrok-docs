@@ -29,6 +29,8 @@ tags:
     description: Read-only listing of AI Gateway models available to the authenticated account.
   - name: AI Gateway Provider Keys
     description: Manage the provider keys your account stores for AI Gateway. Access key configurations reference them in routing rule steps.
+  - name: AI Gateway Provider Connections
+    description: Connect vendors to the AI Gateway with your own credential.
   - name: AI Gateway Usage
     description: Read-only AI Gateway usage events and aggregated usage overview for the authenticated account.
   - name: AI Gateway Virtual Models
@@ -656,6 +658,114 @@ paths:
                 $ref: '#/components/schemas/AIGatewayProviderAPIKeyDetail'
         default:
           $ref: '#/components/responses/Error'
+  /provider-connections:
+    get:
+      tags:
+        - AI Gateway Provider Connections
+      summary: List AI Gateway Provider Connections
+      description: List the vendors connected to the AI Gateway on the authenticated account.
+      operationId: ListAIGatewayProviderConnections
+      responses:
+        '200':
+          description: The AI Gateway provider connections.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderConnectionList'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+        - AI Gateway Provider Connections
+      summary: Connect a Vendor to the AI Gateway
+      description: Connect a vendor to the AI Gateway with your own credential. ngrok checks the credential with the vendor before it saves the connection.
+      operationId: CreateAIGatewayProviderConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIGatewayProviderConnectionCreate'
+      responses:
+        '201':
+          description: The created AI Gateway provider connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderConnection'
+        default:
+          $ref: '#/components/responses/Error'
+  /provider-connections/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AIGatewayProviderConnectionID'
+    get:
+      tags:
+        - AI Gateway Provider Connections
+      summary: Get an AI Gateway Provider Connection
+      description: Get a single AI Gateway provider connection by ID.
+      operationId: GetAIGatewayProviderConnection
+      responses:
+        '200':
+          description: The AI Gateway provider connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderConnection'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+        - AI Gateway Provider Connections
+      summary: Disconnect a Vendor from the AI Gateway
+      description: Delete an AI Gateway provider connection and the credential it holds.
+      operationId: DeleteAIGatewayProviderConnection
+      responses:
+        '204':
+          description: The AI Gateway provider connection was deleted.
+        default:
+          $ref: '#/components/responses/Error'
+  /provider-connections/{id}/rotate:
+    parameters:
+      - $ref: '#/components/parameters/AIGatewayProviderConnectionID'
+    post:
+      tags:
+        - AI Gateway Provider Connections
+      summary: Rotate the Credential of an AI Gateway Provider Connection
+      description: Replace the credential of an AI Gateway provider connection. ngrok checks the new credential with the vendor before it saves it.
+      operationId: RotateAIGatewayProviderConnection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIGatewayProviderConnectionRotate'
+      responses:
+        '200':
+          description: The updated AI Gateway provider connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderConnection'
+        default:
+          $ref: '#/components/responses/Error'
+  /provider-connections/{id}/refresh:
+    parameters:
+      - $ref: '#/components/parameters/AIGatewayProviderConnectionID'
+    post:
+      tags:
+        - AI Gateway Provider Connections
+      summary: Check the Credential of an AI Gateway Provider Connection Again
+      description: Ask the vendor again whether the stored credential works, and return the new status.
+      operationId: RefreshAIGatewayProviderConnection
+      responses:
+        '200':
+          description: The AI Gateway provider connection with its new status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderConnection'
+        default:
+          $ref: '#/components/responses/Error'
   /providers:
     get:
       tags:
@@ -750,9 +860,12 @@ paths:
       summary: Update an AI Gateway Provider
       description: |
         Apply a partial update to an AI Gateway provider. The providerId is immutable after
-        creation. Models follow REST PATCH-array semantics: omit the field to leave existing
-        models alone, send an empty array to clear all models, or send a full list to replace
-        the existing set.
+        creation. Models follow REST PATCH-array semantics: omit the field to leave the first
+        endpoint's models alone, send an empty array to clear them, or send a full list to
+        replace them.
+        Endpoints is a full replacement list: omit the field to leave the endpoints alone. The
+        list must keep the provider's first endpoint, so it cannot be empty. A stored endpoint
+        that the list leaves out is deleted with its models.
       operationId: UpdateAIGatewayProvider
       requestBody:
         required: true
@@ -1312,6 +1425,13 @@ components:
       in: path
       required: true
       description: Unique identifier for an AI Gateway provider key.
+      schema:
+        type: string
+    AIGatewayProviderConnectionID:
+      name: id
+      in: path
+      required: true
+      description: Unique identifier for an AI Gateway provider connection.
       schema:
         type: string
     AIGatewayProviderID:
@@ -2279,6 +2399,80 @@ components:
             can enforce up to 96, and a request can add up to 48 of its own.
           items:
             $ref: '#/components/schemas/AIGatewayFirewallRule'
+    AIGatewayProviderConnection:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - uri
+        - vendor
+        - connected
+        - status
+      properties:
+        id:
+          type: string
+          description: Unique identifier for this provider connection.
+        uri:
+          type: string
+          description: URI of this AI Gateway provider connection API resource.
+        vendor:
+          type: string
+          description: The connected vendor, for example `fireworks`.
+        connected:
+          type: boolean
+          description: True when the vendor accepted the credential and the AI Gateway can send requests with it.
+        status:
+          type: string
+          description: The result of the last credential check, for example `ok`, `error`, or `pending_auth`.
+        statusReason:
+          type: string
+          description: Why the last credential check failed. Empty when the check passed.
+    AIGatewayProviderConnectionList:
+      type: object
+      additionalProperties: false
+      required:
+        - aiGatewayProviderConnections
+        - uri
+      properties:
+        aiGatewayProviderConnections:
+          type: array
+          description: The AI Gateway provider connections for this account.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderConnection'
+        uri:
+          type: string
+          description: URI of this list resource.
+    AIGatewayProviderConnectionCredential:
+      type: object
+      additionalProperties:
+        type: string
+      description: The vendor credential, keyed by field name. Fireworks, Morph, and Vast.ai take `token`. Modal takes `token_id` and `token_secret`. Write-only; never returned in responses.
+    AIGatewayProviderConnectionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - vendor
+        - credential
+      properties:
+        vendor:
+          type: string
+          description: The vendor to connect, `fireworks`, `modal`, `morph`, or `vast`.
+        credential:
+          $ref: '#/components/schemas/AIGatewayProviderConnectionCredential'
+    AIGatewayProviderConnectionRotate:
+      type: object
+      additionalProperties: false
+      required:
+        - credential
+      properties:
+        credential:
+          $ref: '#/components/schemas/AIGatewayProviderConnectionCredential'
+    AIGatewayProviderKeyType:
+      type: string
+      enum:
+        - user
+        - integration
+      description: Where the key comes from. `user` is a key that you create and manage on this resource. `integration` is a key that ngrok copies from a provider connection. You cannot update, rotate, or delete an `integration` key here; change its connection instead.
     AIGatewayProviderAPIKeyDetail:
       type: object
       additionalProperties: false
@@ -2288,6 +2482,7 @@ components:
         - createdAt
         - updatedAt
         - providerId
+        - type
         - name
         - keyRedacted
         - createdBy
@@ -2296,6 +2491,10 @@ components:
         id:
           type: string
           description: Unique identifier for this provider key.
+        type:
+          $ref: '#/components/schemas/AIGatewayProviderKeyType'
+        connection:
+          $ref: '#/components/schemas/Ref'
         uri:
           type: string
           description: URI of this AI Gateway Provider Key API resource.
@@ -2492,6 +2691,7 @@ components:
         - providerId
         - name
         - baseUrl
+        - endpoints
         - createdAt
         - updatedAt
         - createdBy
@@ -2511,7 +2711,8 @@ components:
           description: User-friendly label for this provider.
         baseUrl:
           type: string
-          description: Base URL of the provider's API endpoint.
+          deprecated: true
+          description: URL of the provider's first endpoint. Use endpoints instead.
         metadata:
           type: string
           description: Arbitrary user-defined metadata for this provider.
@@ -2534,9 +2735,16 @@ components:
             $ref: '#/components/schemas/SupportedAPISurface'
         models:
           type: array
-          description: Models exposed by this provider.
+          description: Models of the provider's first endpoint. The endpoints field lists the models of every endpoint.
           items:
             $ref: '#/components/schemas/AIGatewayProviderModel'
+        endpoints:
+          type: array
+          description: |
+            Endpoints of this provider, each with its own models. All endpoints share the
+            provider's credentials. The first endpoint is the one that baseUrl names.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderEndpoint'
     AIGatewayProviderList:
       type: object
       additionalProperties: false
@@ -2582,13 +2790,81 @@ components:
             type: string
             minLength: 1
             maxLength: 255
+    AIGatewayProviderEndpointWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: |
+            ID of the stored endpoint to change. Omit it to add an endpoint. A create
+            request cannot set it.
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: Base URL of this endpoint.
+        supportedApiSurfaces:
+          type: array
+          description: |
+            API surfaces this endpoint supports. On an update of a stored endpoint, omit
+            the field to keep the stored surfaces, or send an empty array to clear them.
+          items:
+            $ref: '#/components/schemas/SupportedAPISurface'
+        models:
+          type: array
+          description: |
+            Models this endpoint serves. A model ID is unique within a provider, so two
+            endpoints cannot list the same one. On an update of a stored endpoint, omit
+            the field to keep the stored models, or send an empty array to clear them.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderModelCreate'
+    AIGatewayProviderEndpoint:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - url
+        - source
+        - status
+        - models
+      properties:
+        id:
+          type: string
+          description: Unique identifier for this endpoint.
+        url:
+          type: string
+          description: Base URL of this endpoint.
+        supportedApiSurfaces:
+          type: array
+          description: API surfaces this endpoint supports. Omitted when none are set.
+          items:
+            $ref: '#/components/schemas/SupportedAPISurface'
+        source:
+          type: string
+          enum:
+            - manual
+            - discovered
+          description: |
+            Where the endpoint came from. "manual" means the account set it. "discovered"
+            means ngrok found it through a provider connection.
+        status:
+          type: string
+          description: State of the endpoint, for display. "ready" means it can take requests.
+        models:
+          type: array
+          description: Models this endpoint serves. Empty when it has none.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderModel'
     AIGatewayProviderCreate:
       type: object
       additionalProperties: false
       required:
         - providerId
         - name
-        - baseUrl
       properties:
         providerId:
           type: string
@@ -2607,7 +2883,10 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: Base URL of the provider's API endpoint. Required — every provider has one.
+          deprecated: true
+          description: |
+            Shorthand for a provider with one endpoint: the URL of that endpoint. Use
+            endpoints instead. A request sets baseUrl or endpoints, not both.
         metadata:
           type: string
           maxLength: 4096
@@ -2619,9 +2898,20 @@ components:
             $ref: '#/components/schemas/SupportedAPISurface'
         models:
           type: array
-          description: Initial set of models exposed by this provider.
+          description: Initial set of models exposed by this provider. Only with baseUrl.
           items:
             $ref: '#/components/schemas/AIGatewayProviderModelCreate'
+        endpoints:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: |
+            Endpoints of this provider, each with its own models. All endpoints share the
+            provider's credentials. The first one becomes the endpoint that baseUrl names.
+            Do not set endpoints together with baseUrl, supportedApiSurfaces, or models.
+            A provider can have at most 100 endpoints.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderEndpointWrite'
     AIGatewayProviderUpdate:
       type: object
       additionalProperties: false
@@ -2636,7 +2926,10 @@ components:
           type: string
           minLength: 1
           maxLength: 2048
-          description: Base URL of the provider's API endpoint. Cannot be cleared (every provider has one).
+          deprecated: true
+          description: |
+            Shorthand for the URL of the provider's first endpoint. Use endpoints instead.
+            Cannot be cleared (every provider has one).
         metadata:
           type: string
           nullable: true
@@ -2652,11 +2945,25 @@ components:
           type: array
           nullable: true
           description: |
-            Full replacement set for the models attached to this provider. Omit the field to
-            leave existing models alone, send an empty array to clear all models, or send a
-            full list to replace the existing set.
+            Full replacement set for the models of the provider's first endpoint. Omit the
+            field to leave existing models alone, send an empty array to clear all models, or
+            send a full list to replace the existing set.
           items:
             $ref: '#/components/schemas/AIGatewayProviderModelCreate'
+        endpoints:
+          type: array
+          nullable: true
+          minItems: 1
+          maxItems: 100
+          description: |
+            Full replacement set for the endpoints of this provider. Omit the field to leave
+            the endpoints alone. An entry with an id changes that endpoint. An entry with no
+            id adds an endpoint. A stored endpoint that the list leaves out is deleted with
+            its models. The list must keep the provider's first endpoint. Do not set
+            endpoints together with baseUrl, supportedApiSurfaces, or models.
+            A provider can have at most 100 endpoints.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderEndpointWrite'
     AIGatewayModelPricingRateConditions:
       type: object
       additionalProperties: false
