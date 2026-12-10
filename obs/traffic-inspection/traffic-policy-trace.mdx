@@ -1,0 +1,172 @@
+---
+title: Traffic Policy Trace in Traffic Inspector
+sidebarTitle: Traffic Policy Trace
+description: See which Traffic Policy rules ran for a request or connection, what each expression and action did, and where evaluation stopped.
+---
+
+The **Trace** tab in [Traffic Inspector](/obs/traffic-inspection) shows what your [Traffic Policy](/gateway/traffic-policy) did to one HTTP request or TCP connection.
+It lists each rule that ran, the result of its expression, the outcome of each action, and the rule that stopped evaluation, if one did.
+
+Use it when a policy does something you didn't expect, such as a `403` you can't explain, a header that never arrives, or a request that reaches the wrong upstream.
+The same trace is available to AI agents through the [ngrok MCP server](#ask-an-ai-agent).
+
+## View your first trace
+
+This example uses a policy that blocks more than its author intended.
+
+1. Start an endpoint with this Traffic Policy.
+   The first rule is meant to keep traffic inside the United States.
+
+   ```yaml policy.yml
+   on_http_request:
+     - name: Block traffic from outside the US
+       expressions:
+         - "conn.geo.country_code != 'US'"
+       actions:
+         - type: deny
+           config:
+             status_code: 403
+     - name: Add API version header
+       expressions:
+         - "req.url.path.startsWith('/api')"
+       actions:
+         - type: add-headers
+           config:
+             headers:
+               x-api-version: "2"
+   ```
+
+   ```bash
+   ngrok http 8080 --traffic-policy-file policy.yml
+   ```
+
+1. Send a request to the endpoint from outside the United States, or change `'US'` to a country you aren't in.
+   The request returns `403`.
+
+1. Open [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector) in the dashboard and select the request.
+
+1. Select the **Trace** tab.
+
+The trace shows why the request failed:
+
+- The `on_http_request` panel lists **Block traffic from outside the US** with the **Blocked** status.
+  Expand the rule to see the expression as you wrote it, its result of `true`, and the `deny` action that returned `403`.
+- The alert on the rule reads "This rule blocked the request. Evaluation stopped here."
+- **Add API version header** shows as **Skipped**, because the policy stopped before it reached that rule.
+- The last row reads **Blocked by your policy**, with the note "Your upstream was not reached."
+
+The trace works the same way for a TCP connection.
+Open [Traffic Inspector → TCP](https://dashboard.ngrok.com/traffic-inspector/connections), select a closed connection, and select **Trace** to see the `on_tcp_connect` rules that ran.
+
+## How to read a trace
+
+A trace is a timeline that reads from top to bottom, in the order ngrok handled the request or connection.
+
+| Row | What it shows |
+| --- | --- |
+| Client | The client that sent the request, the method and URL, the endpoint ID, and the start time. For a connection, the protocol, the endpoint URL, and the client address. |
+| Phase panel | One [phase](/gateway/traffic-policy/how-it-works) of your policy, such as `on_tcp_connect`, `on_http_request`, or `on_http_response`, with the time ngrok spent on the rules in that phase. |
+| Rule | One rule inside a phase, with its name and status. |
+| Forward | The endpoint a [`forward-internal`](/gateway/traffic-policy/actions/forward-internal) action sent the request or connection to. The rules of that endpoint follow in their own panels. |
+| Upstream | The upstream ngrok delivered the request or connection to, the agent that served it, and how long the upstream took to respond. |
+| End | How the request or connection ended, with the response status, the response size, and the total duration. |
+
+An HTTP request shows its own HTTP phases.
+The `on_tcp_connect` rules belong to the connection, so open the request's **TCP Connection** tab to find the connection and its trace.
+
+### Rules
+
+Each rule has one status.
+
+| Status | Meaning |
+| --- | --- |
+| Matched | The expressions were true and the actions ran. |
+| Did not match | An expression was false, so the actions didn't run. |
+| Blocked | The rule denied the request or connection. Evaluation stopped here. |
+| Matched · sent the response | An action in the rule sent the response, such as [`custom-response`](/gateway/traffic-policy/actions/custom-response). Evaluation stopped here. |
+| Closed the connection | The rule closed the connection, so the client got no response. Evaluation stopped here. |
+| Forwarded | An action in the rule forwarded the request or connection to another endpoint. |
+| Stopped the request | An action in the rule failed and the policy stopped with an error. |
+| Action failed · policy continued | An action failed, but its `on_error` setting let the policy continue. |
+| Expression error · policy continued | ngrok couldn't evaluate the expression. The policy continued with the next rule. |
+| Skipped | An earlier rule ended the phase before ngrok reached this rule. |
+
+Rules that need your attention start expanded.
+Runs of rules that didn't match, and long runs of skipped rules, fold into one row such as "4 rules did not match."
+Select **Expand all** to open every rule.
+
+A rule with no `name` shows as "Unnamed rule" with its position in the phase.
+Name your rules to find them faster in the trace.
+
+### Expressions
+
+Expand a rule to see its [expression](/gateway/traffic-policy/concepts/expressions) as you wrote it in the policy, and its result: `true`, `false`, or `error` with an error code.
+A rule with no expression runs on every request or connection.
+
+### Actions
+
+Under the expression, the trace lists each [action](/gateway/traffic-policy/concepts/actions) the rule ran, in order.
+Each action shows its type, its configuration, and one outcome.
+
+| Outcome | Meaning |
+| --- | --- |
+| `completed` | The action ran and the policy continued. |
+| `terminated` | The action ended the policy, such as a `deny`. |
+| `returned <status>` | The action ended the policy with this HTTP status code. |
+| `closed` | The action closed the connection. |
+| `forwarded` | The action forwarded the request or connection to another endpoint. |
+| `failed` | The action failed and stopped the policy. |
+| `failed, continued` | The action failed and the policy continued. |
+
+When an action or expression fails, the trace shows the [ngrok error code](/errors/reference) with a link to its page.
+
+The configuration is the one stored on your policy, so values that use variables show the template, such as `${conn.client_ip}`, not the value for this request.
+The result of an action, which is what the action reported when it ran, appears for HTTP requests only when [full capture mode](/obs/traffic-inspection/http-requests#full-capture-mode) is on.
+Connections always show action results.
+
+### Rules managed by ngrok
+
+A row named **ngrok system rule** with the **Managed by ngrok** badge means a rule that ngrok applies, not one in your policy, stopped the request or connection.
+The trace shows the error code and status it returned, but doesn't name the rule.
+
+## Ask an AI agent
+
+The [ngrok MCP server](/mcp-server) returns the trace from two tools, [`gw_get_traffic_inspector_request`](/mcp-server/tools#endpoints-agents-and-traffic) and [`gw_get_connection`](/mcp-server/tools#endpoints-agents-and-traffic).
+Both need the `events:read` scope.
+
+Paste the request ID from Traffic Inspector into a prompt such as:
+
+```text
+Why did request req_2tKXyZ get a 403? Tell me which Traffic Policy rule stopped it.
+```
+
+The AI agent gets each rule's phase, name, position, and result, and each action's type and outcome.
+It doesn't get your expressions or action configuration from the trace, because the `events:read` scope doesn't grant access to your endpoints.
+To let the AI agent read the policy itself and suggest a fix, also grant `endpoints:read`.
+
+## Limits and availability
+
+- **Plans:** Every plan includes the trace.
+- **Permissions:** Anyone who can view requests in Traffic Inspector can view the trace, including the expressions and action configuration of the rules that ran.
+- **What has a trace:** ngrok records a trace only when at least one Traffic Policy rule is evaluated.
+  An endpoint with no Traffic Policy has no trace, and neither does a request or connection from before the trace was available on your account.
+- **Open connections:** A connection gets its trace when it closes.
+- **Size:** For each endpoint in a [`forward-internal`](/gateway/traffic-policy/actions/forward-internal) chain, a trace holds up to 200 rule evaluations, 128 action executions, and 200 skipped rules.
+  A trace holds up to 16 forwarded endpoints.
+  Past these limits, the tab shows **Trace incomplete** with a count of the missing steps.
+  ngrok doesn't store a trace that would make the event larger than about 1 MB.
+- **Secrets and payloads:** A trace never contains request or response bodies or header values.
+  ngrok removes the `verify-webhook` secret, `basic-auth` credentials, and `terminate-tls` private keys from the action configuration.
+- **API and CLI:** The trace is available in the dashboard and through the MCP server.
+  It isn't available through the ngrok API, the `ngrok` CLI, or [log exporting](/obs/events).
+
+## Related resources
+
+- [Traffic Inspector](/obs/traffic-inspection)
+- [HTTP requests in Traffic Inspector](/obs/traffic-inspection/http-requests)
+- [TCP connections in Traffic Inspector](/obs/traffic-inspection/tcp-connections)
+- [How Traffic Policy works](/gateway/traffic-policy/how-it-works)
+- [Traffic Policy expressions](/gateway/traffic-policy/concepts/expressions)
+- [Traffic Policy actions](/gateway/traffic-policy/concepts/actions)
+- [ngrok MCP server tools and scopes](/mcp-server/tools)
+- [ngrok error reference](/errors/reference)
