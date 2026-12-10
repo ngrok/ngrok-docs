@@ -44,7 +44,7 @@ The [Traffic Policy](/gateway/traffic-policy) configuration reference for this a
 ### Configuration fields
 
 <ConfigField title="provider" type="string" required={true}>
-	The name of the _OAuth_ identity provider to be used for authentication.
+	The name of the _OAuth_ identity provider to use for authentication.
 </ConfigField>
 
 <ConfigField title="auth_id" type="string" required={false}>
@@ -81,7 +81,7 @@ The [Traffic Policy](/gateway/traffic-policy) configuration reference for this a
 </ConfigField>
 
 <ConfigField title="idle_session_timeout" type="duration" required={false} defaultValue="24h">
-	Defines the period of inactivity after which a user's session is automatically ended, requiring re-authentication.
+	Defines the period of inactivity after which ngrok automatically ends a user's session, requiring re-authentication.
 </ConfigField>
 
 <ConfigField title="userinfo_refresh_interval" type="duration" required={false} defaultValue="24h">
@@ -131,7 +131,7 @@ If you've configured `auth_id`, include it in the URL to target the correct prov
 ```
 
 <Warning>
-When using the Google OAuth 2.0/OIDC provider in Chrome with a [managed profile](https://support.google.com/chrome/a/answer/188446), `/ngrok/logout` only clears the ngrok session cookie; it does not end the Google/IdP session maintained by the browser.
+When using the Google OAuth 2.0/OIDC provider in Chrome with a [managed profile](https://support.google.com/chrome/a/answer/188446), `/ngrok/logout` only clears the ngrok session cookie; it doesn't end the Google/IdP session maintained by the browser.
 Users may be silently re-authenticated on the next request.
 To fully sign out, sign out of Chrome or Google (or use a non-managed profile or Incognito) in addition to calling `/ngrok/logout`.
 </Warning>
@@ -166,7 +166,7 @@ This is useful for testing and development, but when you move into production, u
 
 This is a list of the minimum required scopes for each provider.
 You can use this when configuring your identity provider.
-These are not required when using the ngrok managed applications.
+These aren't required when using the ngrok managed applications.
 
 | Provider  | Scopes                                                                                               |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -197,25 +197,26 @@ https://idp.ngrok.com/oauth2/callback
 ### Authentication
 
 When an unauthenticated request is made to an OAuth-protected endpoint, it returns a redirect response that begins an authentication flow with the configured identity provider.
-The original URI path is saved so that users can be redirected to it if they successfully authenticate.
+ngrok saves the original URI path so it can redirect users to it if they successfully authenticate.
 
-**If the user fails to authenticate with the identity provider**, ngrok displays an error describing the failure returned by the identity provider and prompt them to try logging in again.
+**If the user fails to authenticate with the identity provider**, ngrok displays an error describing the failure returned by the identity provider and prompts them to try logging in again.
 
 **If the user successfully authenticates with the identity provider**, ngrok takes the following actions:
 
 - Sets a [session cookie](#cookies) to avoid repeating the authentication flow again.
 - Redirects the user to the original URI path they were attempting to access before the authentication flow began.
-  If no such URI path was captured, they are redirected to `/`.
+  If ngrok didn't capture a URI path, it redirects them to `/`.
 - Continues processing the rest of the Traffic Policy actions.
 
 ### Continuous authorization
 
-When an authenticated user makes a request, ngrok sometimes refreshes a user's data from the identity provider, such as their email address and name, and re-evaluate authorization constraints.
-This refresh is executed as a back channel request to the identity provider; it is transparent to the user and they do not go through a re-authentication flow.
+When an authenticated user makes a request, ngrok sometimes refreshes a user's data from the identity provider, such as their email address and name, and re-evaluates authorization constraints.
+ngrok runs this refresh as a back-channel request to the identity provider.
+It's transparent to the user, and they don't go through a re-authentication flow.
 
 ngrok runs this refresh on the interval set by the [`userinfo_refresh_interval`](#configuration-fields) parameter.
 
-If a previously authenticated user becomes unauthorized because their identity provider information changed, they are presented an error and are prompted to try logging in again.
+If a previously authenticated user becomes unauthorized because their identity provider information changed, ngrok shows them an error and prompts them to try logging in again.
 
 ### Sessions and reauthentication
 
@@ -245,13 +246,13 @@ If users are prompted to sign in more often than these settings suggest, check h
 ### Managed applications
 
 Managed applications allow you to use ngrok's OAuth action without setting up your own OAuth apps with the identity providers.
-More practically, this means you can use the OAuth action without configuring a client id and client secret.
+More practically, this means you can use the OAuth action without configuring a client ID and client secret.
 
-Managed applications are great for getting started but they have some limitations.
+Managed applications are great for getting started, but they have some limitations.
 
 - They are [only available for some identity providers](#supported-providers).
-- You may not pass custom scopes when using a managed application.
-- The [upstream headers](/gateway/endpoints/http#upstream-headers) `ngrok-auth-oauth-access-token` and `ngrok-auth-oauth-refresh-token` are not sent to your application.
+- You can't pass custom scopes when using a managed application.
+- The [upstream headers](/gateway/endpoints/http#upstream-headers) `ngrok-auth-oauth-access-token` and `ngrok-auth-oauth-refresh-token` aren't sent to your application.
 
 ### Traffic identities
 
@@ -260,7 +261,7 @@ Managed applications are great for getting started but they have some limitation
 ### Cookies
 
 This action sets two cookies in its operation.
-Cookie values are opaque to the upstream service and must not be modified.
+Cookie values are opaque to the upstream service, and you must not modify them.
 
 | Cookie    | Description                             |
 | --------- | --------------------------------------- |
