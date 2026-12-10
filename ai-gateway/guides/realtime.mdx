@@ -13,9 +13,14 @@ OpenAI names `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` as their replacement
 If you move voice work to them, you can route it through the gateway from the start.
 See [OpenAI's deprecations](https://developers.openai.com/api/docs/deprecations).
 
+<Warning>
+Realtime sessions are not available yet.
+Until they are, the gateway answers `/v1/realtime` with an unsupported-surface error.
+</Warning>
+
 <Note>
 Realtime sessions use your own OpenAI key (BYOK).
-Sessions on ngrok-managed keys are not available yet.
+The gateway never sends a session to an ngrok-managed key.
 </Note>
 
 ## Before you start
@@ -24,6 +29,7 @@ Sessions on ngrok-managed keys are not available yet.
 - An [OpenAI provider key](/ai-gateway/guides/attaching-provider-keys) attached to that access key.
 - [Credits](/ai-gateway/concepts/credits) for the gateway processing fee.
 - A server app. The gateway refuses WebSocket upgrades from another origin, so a browser page can't open a session.
+- Zero data retention off. The gateway refuses a session from an account with zero data retention on, with `400` and `ERR_NGROK_AI_GATEWAY_ENDPOINT_ZERO_DATA_RETENTION_UNSUPPORTED`.
 
 ## Install the SDK
 
@@ -106,6 +112,10 @@ Add an `error` listener. Without one, a gateway error such as a session limit en
 
 The `101` response carries `Ngrok-AIG-Session-Id`, the ID of the session.
 
+OpenAI accepts the upgrade of a key it refuses, and then sends an error.
+The gateway reads that first message before it answers your app, so a refused key [fails over](/ai-gateway/guides/key-selection-failover) to the next provider key as a request does.
+After the handshake, a session never fails over, because OpenAI holds its state.
+
 ## Find the session in activity
 
 Open [Activity](https://app.ngrok.ai/activity) on app.ngrok.ai.
@@ -114,7 +124,9 @@ Open it to see each response in the session with its time and cost, and the sess
 The session shows **Live** while it has written a response in the last 10 minutes.
 
 Each response counts as one request in Usage Overview.
-The gateway does not capture the content of realtime sessions yet, so the **Events** tab is empty even when data capture is on.
+
+With [request capture](/ai-gateway/guides/account-settings#request-capture) on, open a response to see the session's events up to that response on the **Conversation** tab.
+A capture holds no audio: each audio item shows as a placeholder with its size and SHA-256 hash.
 
 ## Supported models
 
@@ -137,10 +149,13 @@ If the access key has no OpenAI provider key, the handshake fails with `400` and
 
 When the gateway has no room for a new session, the handshake fails with `503` and [`ERR_NGROK_AI_GATEWAY_REQUEST_CAPACITY_UNAVAILABLE`](/errors/err_ngrok_ai_gateway_request_capacity_unavailable). Retry after a short wait.
 
+When the gateway has no room for a large message during a session, it sends an `error` event with `ERR_NGROK_AI_GATEWAY_REALTIME_FRAME_CAPACITY_UNAVAILABLE` and closes with code `1013`. Open a new session, or send the data in smaller messages.
+
 ## Deploys
 
 When ngrok deploys the gateway, an open session keeps running for up to 60 minutes.
 If it's still open after that, the gateway closes it with code `1001`.
+Before it closes, it cancels the responses still running and bills the tokens OpenAI reports for them.
 Reconnect to open a new session.
 Your app should reconnect after any `1001` close.
 
