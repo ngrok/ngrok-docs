@@ -1,0 +1,412 @@
+---
+title: Set Up a Private Link
+sidebarTitle: Private Link
+description: Connect AWS accounts to your public ngrok endpoints through a private link. Choose regions, grant consumer access, and configure private DNS.
+---
+
+A private link lets an AWS account reach your [public endpoints](/gateway/endpoints/public-endpoints) over the AWS backbone instead of the internet.
+It uses AWS PrivateLink to provide a private entry point into ngrok from an AWS virtual private cloud, or VPC.
+The AWS backbone path ends at ngrok.
+It doesn't change how ngrok reaches your upstream service or how your agent connects to ngrok.
+Your public endpoints keep their URLs and Traffic Policy.
+
+This guide is for you, the **link owner** with an ngrok account.
+The **consumer** is whoever owns the AWS account and VPC that connect to your public endpoints.
+That can be you, another team, or a customer.
+The consumer doesn't need an ngrok account.
+You'll make the ngrok API calls and share the AWS instructions with the consumer.
+If you own both accounts, you'll do both parts.
+
+<Info>
+Private links are in Early Access for evaluation and feedback.
+[Request Early Access](https://dashboard.ngrok.com/early-access) before using the API.
+ngrok doesn't charge for private links during Early Access.
+AWS charges separately for [interface VPC endpoints and data processing](https://aws.amazon.com/privatelink/pricing/).
+Support for AI Gateway and ngrok private endpoints is coming soon.
+</Info>
+
+## When to use a private link
+
+### Access your own public endpoints from AWS
+
+Use a private link when your AWS workloads need to call public endpoints in your own ngrok account.
+For example, an application in your VPC can call a public endpoint that routes to a service in your data center.
+If only your VPC endpoints should reach the application, [restrict each public endpoint's Traffic Policy to their IDs](#block-internet-traffic).
+
+### Let other AWS accounts access your public endpoints
+
+Give customers or partners an AWS backbone route to your public endpoints.
+You manage access through your ngrok account, and each consumer manages their VPC endpoint and private DNS.
+Use separate private links if different consumers need access to different sets of public endpoints.
+
+## How it works
+
+You choose which public endpoints to expose through a private link and where consumers can connect to ngrok.
+ngrok runs the AWS endpoint services and Network Load Balancers that receive those connections.
+The consumer creates an **interface VPC endpoint** in their AWS account.
+This gives their workloads private IP addresses to connect to inside their VPC.
+You then approve that VPC endpoint by creating a grant.
+
+| Resource | Purpose |
+| --- | --- |
+| Private link | Defines the public endpoints to expose and the AWS service regions where consumers can connect to ngrok. |
+| Allowed account | Lets an AWS account create a VPC endpoint for your private link. It doesn't grant traffic access. |
+| Grant | Authorizes one VPC endpoint to access the public endpoints exposed through your private link. |
+
+<Warning>
+A private link adds a private route to your public endpoints.
+Your public endpoints remain accessible from the internet unless you restrict access with Traffic Policy.
+Keep both routes if you serve clients inside and outside AWS.
+If you want requests to arrive only through a private link, [block requests from the internet](#block-internet-traffic).
+</Warning>
+
+## Before you start
+
+You'll need:
+
+- Early Access enabled on the ngrok account that owns your public endpoints.
+- An online public HTTPS endpoint, such as `https://api.example.com`, in that ngrok account.
+  Use a public [Agent Endpoint](/gateway/endpoints/agent-endpoints) or public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints).
+- An ngrok [API key or access token](/api#authentication) and `curl`.
+  Access tokens need `gateway:private-links:read` and `gateway:private-links:write`.
+
+Ask your consumer to prepare:
+
+- Their twelve-digit AWS account ID and a VPC in that same AWS account.
+- DNS resolution and DNS hostnames enabled on that VPC.
+- One or more subnets and a security group in that VPC.
+  The security group must allow inbound TCP port 443 from the calling workloads.
+  The workloads' security groups and network ACLs must also allow the connection and its return traffic.
+- The AWS CLI and the [IAM permissions below](#consumer-aws-permissions).
+
+## Choose where consumers connect
+
+There are two AWS regions to keep track of:
+
+- The **service region** is where ngrok receives the private connection.
+  Add this region to your private link's `regions` list so consumers can connect through the ngrok endpoint service there.
+- The **VPC region** is where the consumer's VPC and VPC endpoint live.
+  It can differ from the service region if the table below lists it.
+
+| Service region | VPC regions |
+| --- | --- |
+| `us-east-2` | `us-east-1`<br />`us-east-2` |
+| `us-west-1` | `us-west-1`<br />`us-west-2` |
+| `eu-central-1` | `eu-central-1`<br />`eu-west-1`<br />`eu-west-2`<br />`eu-west-3`<br />`eu-north-1` |
+
+For example, a consumer with a VPC in `us-east-1` connects through the service in `us-east-2`.
+You put `us-east-2` in the private link's `regions` list and use it for the grant's `aws_region`.
+The consumer creates their VPC endpoint in `us-east-1`.
+Choosing a service region doesn't move your public endpoints or upstream services into that region.
+
+## Block internet traffic
+
+If your public endpoints should accept requests only through private links, add this rule to each public endpoint's existing [Traffic Policy](/gateway/traffic-policy).
+Do this before making the application available, so internet requests are blocked while you finish setup.
+Keep your application authentication and routing rules.
+
+```yaml
+on_tcp_connect:
+  - expressions:
+      - "!has(conn.aws.vpce.id)"
+    actions:
+      - type: deny
+```
+
+[`conn.aws.vpce.id`](/gateway/traffic-policy/variables/connection#conn-aws-vpce-id) identifies the consumer's VPC endpoint on private link connections.
+Internet connections don't have that value, so the rule denies them.
+Your grants still control which VPC endpoints can connect, and your public endpoints keep their existing URLs.
+Apply the restriction to every public endpoint that serves the application, including any separate public HTTP endpoint.
+
+To restrict a public endpoint to specific VPC endpoints, use this rule instead.
+Replace the example IDs with the VPC endpoint IDs you want to allow.
+It denies internet connections and connections from any other VPC endpoint, even if that VPC endpoint has a grant on the private link.
+
+```yaml
+on_tcp_connect:
+  - expressions:
+      - "!(conn.aws.vpce.id in ['vpce-0123456789abcdef0', 'vpce-0fedcba9876543210'])"
+    actions:
+      - type: deny
+```
+
+<Warning>
+For private link traffic, `conn.client_ip` is the client's IP address in the consumer's network.
+Consumers control their own address ranges, which can overlap across AWS accounts.
+Don't use `conn.client_ip` or `restrict-ips` to identify a trusted consumer.
+Use grants and, for public endpoint-specific restrictions, `conn.aws.vpce.id`.
+Review existing IP restrictions too.
+An allowlist of public client IPs may block private link traffic.
+</Warning>
+
+## Consumer AWS permissions
+
+Ask the consumer to grant their IAM user or role only the permissions for the setup tasks they need to perform.
+For example, a consumer using an existing security group doesn't need permission to create one.
+
+| Task | IAM actions |
+| --- | --- |
+| Find the endpoint service and check the VPC endpoint's state | `ec2:DescribeVpcEndpointServices`, `ec2:DescribeVpcEndpoints` |
+| Create the interface VPC endpoint | `ec2:CreateVpcEndpoint` |
+| Connect to a service in another AWS region | `vpce:AllowMultiRegion` |
+| Create or adjust the security group, if needed | `ec2:CreateSecurityGroup`, `ec2:AuthorizeSecurityGroupIngress` |
+| Enable VPC DNS settings, if needed | `ec2:ModifyVpcAttribute` |
+| Create the Route 53 private hosted zone and DNS record described below | `route53:CreateHostedZone`, `route53:AssociateVPCWithHostedZone`, `route53:ChangeResourceRecordSets`, `ec2:DescribeVpcs` |
+
+When the consumer's VPC region differs from the ngrok service region, AWS also requires `vpce:AllowMultiRegion` to create the connection.
+For example, a consumer creating a VPC endpoint in `us-east-1` to connect to the endpoint service in `us-east-2` needs this permission in addition to `ec2:CreateVpcEndpoint`.
+The EC2 permission alone doesn't authorize cross-region access.
+Same-region connections don't need `vpce:AllowMultiRegion`.
+
+For `ec2:CreateVpcEndpoint`, grant access to the consumer's VPC, subnet, security group, and new VPC endpoint resources.
+The describe actions require `Resource: "*"`.
+See the [AWS IAM policy examples](https://docs.aws.amazon.com/vpc/latest/privatelink/security_iam_id-based-policy-examples.html) for resource ARN formats and policy examples.
+The consumer's permission boundaries and organization policies must also permit these actions.
+
+## Set up the private link
+
+<Steps titleSize="h3">
+  <Step title="Create your private link">
+    Set `NGROK_API_KEY` in your shell to your ngrok API key or access token.
+    Choose `SERVICE_REGION` from the service-region column above and set `PUBLIC_HOSTNAME` to the hostname of your public endpoint.
+    Use just the hostname, such as `api.example.com`, without `https://`, a port, or a path.
+
+    ```bash
+    SERVICE_REGION="<SERVICE_REGION>"
+    PUBLIC_HOSTNAME="<PUBLIC_ENDPOINT_HOSTNAME>"
+
+    curl --fail-with-body https://api.ngrok.com/aws_private_links \
+      -H "Authorization: Bearer $NGROK_API_KEY" \
+      -H "Ngrok-Version: 2" \
+      -H "Content-Type: application/json" \
+      --data "{
+        \"name\": \"customer-api\",
+        \"regions\": [\"$SERVICE_REGION\"],
+        \"hostnames\": [\"$PUBLIC_HOSTNAME\"]
+      }"
+    ```
+
+    Save the response's `id` as `PRIVATE_LINK_ID` in your shell.
+    The `service_names` object maps each service region to its AWS endpoint service name.
+    Copy the value for your chosen `SERVICE_REGION` to share with the consumer.
+    Always use the returned value rather than constructing a service name.
+
+    Your private link doesn't create public endpoints or configure DNS.
+    To expose more public endpoints through this private link, add their hostnames to its `hostnames` list.
+    See the [API reference](/api/aws-private-links#private-links) for all fields and wildcard matching rules.
+  </Step>
+
+  <Step title="Allow the consumer's AWS account">
+    Set `CONSUMER_AWS_ACCOUNT_ID` to the twelve-digit AWS account ID your consumer supplied.
+    If you're connecting your own VPC, use your own AWS account ID.
+
+    ```bash
+    CONSUMER_AWS_ACCOUNT_ID="<CONSUMER_AWS_ACCOUNT_ID>"
+
+    curl --fail-with-body https://api.ngrok.com/aws_private_link_allowed_accounts \
+      -H "Authorization: Bearer $NGROK_API_KEY" \
+      -H "Ngrok-Version: 2" \
+      -H "Content-Type: application/json" \
+      --data "{
+        \"private_link_id\": \"$PRIVATE_LINK_ID\",
+        \"consumer_aws_account_id\": \"$CONSUMER_AWS_ACCOUNT_ID\",
+        \"name\": \"Consumer production\"
+      }"
+    ```
+
+    ngrok applies the permission to AWS in the background.
+    AWS may not recognize the permission immediately after this API call succeeds.
+  </Step>
+
+  <Step title="Have the consumer create their VPC endpoint">
+    Share the service name from step 1, its service region, and the public hostname with your consumer.
+    Ask them to create an interface VPC endpoint using the following commands in their AWS account.
+    If you're also the consumer, run them with your AWS credentials.
+
+    Have the consumer replace all three values below.
+    `SERVICE_NAME` must be the exact value you supplied, and `VPC_REGION` must be the region of their VPC.
+
+    ```bash
+    SERVICE_NAME="<SERVICE_NAME>"
+    SERVICE_REGION="<SERVICE_REGION>"
+    VPC_REGION="<VPC_REGION>"
+
+    aws ec2 describe-vpc-endpoint-services \
+      --region "$VPC_REGION" \
+      --service-regions "$SERVICE_REGION" \
+      --service-names "$SERVICE_NAME" \
+      --query 'ServiceDetails[0].{ServiceRegion:ServiceRegion,AvailabilityZones:AvailabilityZones}'
+    ```
+
+    If AWS can't find the service, confirm the account ID, both regions, and the service name.
+    If you just added the allowed account, wait for the permission to reach AWS and try again.
+
+    Ask the consumer to choose subnets and a security group in their VPC.
+    For a same-region connection, use the supported Availability Zones returned above.
+    A cross-region connection doesn't require matching Availability Zones between the VPC and the service.
+    For cross-region connections, avoid subnets in `use1-az3` and `usw1-az2`.
+    AWS excludes those Availability Zone IDs from cross-region access.
+    See [AWS cross-region considerations](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html#endpoint-service-cross-region) for the full list of excluded zones.
+    Use at most one subnet per Availability Zone.
+    To use multiple subnets, list their IDs after `--subnet-ids`.
+
+    ```bash
+    aws ec2 create-vpc-endpoint \
+      --region "$VPC_REGION" \
+      --vpc-endpoint-type Interface \
+      --vpc-id "<VPC_ID>" \
+      --service-name "$SERVICE_NAME" \
+      --service-region "$SERVICE_REGION" \
+      --subnet-ids "<SUBNET_ID>" \
+      --security-group-ids "<SECURITY_GROUP_ID>" \
+      --no-private-dns-enabled
+    ```
+
+    Ask the consumer to send you the response's `VpcEndpoint.VpcEndpointId`.
+    AWS creates the VPC endpoint in the `pendingAcceptance` state until you grant access.
+  </Step>
+
+  <Step title="Grant access to the consumer's VPC endpoint">
+    In your shell, set `VPC_ENDPOINT_ID` to the ID the consumer sent you.
+    Keep `SERVICE_REGION` set to the service region from step 1, even if the consumer's VPC is in another region.
+
+    ```bash
+    VPC_ENDPOINT_ID="<VPC_ENDPOINT_ID>"
+
+    curl --fail-with-body https://api.ngrok.com/aws_private_link_grants \
+      -H "Authorization: Bearer $NGROK_API_KEY" \
+      -H "Ngrok-Version: 2" \
+      -H "Content-Type: application/json" \
+      --data "{
+        \"private_link_id\": \"$PRIVATE_LINK_ID\",
+        \"aws_region\": \"$SERVICE_REGION\",
+        \"vpc_endpoint_id\": \"$VPC_ENDPOINT_ID\"
+      }"
+    ```
+
+    ngrok checks the VPC endpoint's owning AWS account and accepts its connection in the background.
+    A VPC endpoint can belong to only one private link in a service region.
+    To expose several public endpoints through the same VPC endpoint, include them on that private link.
+
+    Ask the consumer to set `VPC_ENDPOINT_ID` to their VPC endpoint ID and `VPC_REGION` to their VPC's region.
+    Have them run this in their AWS account until its state is `available`.
+
+    ```bash
+    VPC_ENDPOINT_ID="<VPC_ENDPOINT_ID>"
+    VPC_REGION="<VPC_REGION>"
+
+    aws ec2 describe-vpc-endpoints \
+      --region "$VPC_REGION" \
+      --vpc-endpoint-ids "$VPC_ENDPOINT_ID" \
+      --query 'VpcEndpoints[0].{State:State,DNS:DnsEntries}' \
+      --output json
+    ```
+
+    Have the consumer wait for `available` before looking up the VPC endpoint's DNS name.
+    An earlier failed DNS lookup can stay cached after the VPC endpoint becomes ready.
+  </Step>
+
+  <Step title="Help the consumer test and configure DNS">
+    Ask the consumer to test from a workload inside their VPC before changing application DNS.
+    They'll need your public hostname and the regional DNS name from the AWS command in the previous step.
+    In that command's output, look under `DNS` for the `DnsName` values.
+    AWS provides a regional name and names for individual Availability Zones.
+    Choose the regional name, which doesn't contain an Availability Zone name such as `us-east-2a`.
+
+    This example output shows a regional name first and a zonal name second.
+
+    ```json
+    {
+      "State": "available",
+      "DNS": [
+        {
+          "DnsName": "vpce-0123456789abcdef0.vpce-svc-0123456789abcdef0.us-east-2.vpce.amazonaws.com",
+          "HostedZoneId": "<HOSTED_ZONE_ID>"
+        },
+        {
+          "DnsName": "vpce-0123456789abcdef0-us-east-2a.vpce-svc-0123456789abcdef0.us-east-2.vpce.amazonaws.com",
+          "HostedZoneId": "<HOSTED_ZONE_ID>"
+        }
+      ]
+    }
+    ```
+
+    Have the consumer copy the regional `DnsName` from their own output into `VPC_ENDPOINT_DNS` below.
+    This is different from the endpoint service name used to create the VPC endpoint.
+    Save the `HostedZoneId` from the same entry for the DNS record later in this step.
+
+    ```bash
+    PUBLIC_HOSTNAME="<PUBLIC_ENDPOINT_HOSTNAME>"
+    VPC_ENDPOINT_DNS="<REGIONAL_VPC_ENDPOINT_DNS_NAME>"
+
+    curl --verbose --connect-timeout 10 --max-time 30 \
+      --connect-to "$PUBLIC_HOSTNAME:443:$VPC_ENDPOINT_DNS:443" \
+      "https://$PUBLIC_HOSTNAME"
+    ```
+
+    Have the consumer confirm that curl connects to a private IP from their VPC endpoint and returns your application's expected response.
+    `--connect-to` changes where curl connects while keeping your public hostname for TLS and HTTP.
+    They should keep certificate verification enabled and use your public hostname in the URL, not the AWS DNS name.
+
+    Once the test works, ask the consumer to configure private DNS for each exposed public hostname.
+
+    Have them create a Route 53 private hosted zone named after the public hostname, such as `api.example.com`, and associate it with their VPC.
+    In that zone, create an alias A record at the zone's root that targets the VPC endpoint's regional DNS name.
+    Use the target `HostedZoneId` from the VPC endpoint's `DnsEntries` and disable target health evaluation.
+    This target ID differs from the ID of the private hosted zone they just created.
+    Their workloads must use the VPC DNS resolver or a resolver that forwards queries to it.
+
+    See [AWS guidance on routing traffic to a VPC endpoint](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-vpc-interface-endpoint.html).
+    Creating a private zone for the exact public hostname leaves other names in the parent domain unchanged.
+
+    Ask the consumer to run `curl "https://$PUBLIC_HOSTNAME"` from their VPC after configuring DNS.
+    It should reach the same application through their VPC endpoint.
+    If you added the deny rule, also check that a request over the internet using public DNS can't reach the application.
+  </Step>
+</Steps>
+
+## Change or revoke access
+
+Use the [REST API reference](/api/aws-private-links) to manage your private link after setup.
+
+| Change | Effect |
+| --- | --- |
+| Replace a private link's `hostnames` | Changes which public endpoints it exposes. An empty list exposes none. |
+| Remove a region from `regions` | Deletes the private link's grants for that service region. Adding the region back doesn't restore them. |
+| Delete a grant | Removes that VPC endpoint's access. |
+| Delete an allowed account | Deletes its grants on that private link too. |
+| Delete a private link | Deletes all its allowed accounts and grants. |
+
+Before removing a region or deleting a resource, list the grants if you need a record of the consumers the change affects.
+
+Access changes take effect in the background.
+After a grant removal reaches ngrok's traffic-serving infrastructure, ngrok refuses new connections from that VPC endpoint.
+ngrok also rejects the VPC endpoint connection in AWS if ngrok accepted it through this setup flow.
+The deletion response can arrive before these changes take effect.
+
+<Warning>
+`rejected` is an AWS VPC endpoint lifecycle state.
+Recreating an ngrok grant doesn't automatically return a VPC endpoint in that state to `available`.
+Ask the consumer to create a new VPC endpoint, then grant it access and have them update their private DNS.
+Contact support before trying to reuse a rejected VPC endpoint.
+</Warning>
+
+The consumer owns the AWS VPC endpoint and should delete it when they no longer need it.
+Deleting your ngrok private link doesn't delete their AWS resources.
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| The ngrok API refuses access | Confirm Early Access is enabled and your access token has the required scopes. |
+| AWS can't find the endpoint service | Confirm you allowed the consumer's AWS account. Check the service name, service region, and VPC region. If you just added the account, allow time for AWS permissions to update. |
+| AWS returns `UnauthorizedOperation` | Have the consumer check their IAM permissions. Cross-region connections also need `vpce:AllowMultiRegion`. |
+| Grant creation can't find the VPC endpoint | Check the VPC endpoint ID and use the service region for `aws_region`, not the consumer's VPC region. Confirm the consumer used the service name you supplied. |
+| The VPC endpoint stays in `pendingAcceptance` | Confirm you created its grant and allow time for ngrok to accept the connection in AWS. |
+| TLS fails or the connection closes | Have the consumer use your public hostname in the URL. Confirm the private link exposes that hostname and it belongs to a public endpoint in your ngrok account. |
+| ngrok returns an offline page | Bring the public endpoint online. A reserved domain in your account can return ngrok's offline page when it has no online public endpoint. |
+| The connection times out | Have the consumer check that their VPC endpoint is `available`, its security group allows TCP port 443 from the workload, and network ACLs permit return traffic. |
+| Requests still use the internet | Have the consumer check private DNS, zone association, both VPC DNS settings, and the workload's resolver. Retry the `--connect-to` test to check the private path separately. |
+
+For Early Access feedback or setup help, [contact ngrok support](https://ngrok.com/support) with your private link ID, service region, consumer VPC region, and VPC endpoint ID.
+Don't include API keys or access tokens.

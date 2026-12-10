@@ -1,0 +1,272 @@
+---
+title: Private Link API Reference
+sidebarTitle: AWS Private Links
+description: Manage private links with the ngrok REST API. Configure links, allow AWS accounts, and grant VPC endpoints access to your public endpoints.
+---
+
+Use these resources to let AWS VPCs reach public endpoints in your ngrok account through a private link.
+For the owner and consumer setup, DNS configuration, and a rule that blocks internet traffic, see [Set Up a Private Link](/gateway/endpoints/aws-private-link).
+
+<Info>
+These operations require private link Early Access on your ngrok account.
+[Request Early Access](https://dashboard.ngrok.com/early-access) before using them.
+</Info>
+
+## Authentication and scopes
+
+Send requests to `https://api.ngrok.com` with these headers.
+
+```http
+Authorization: Bearer <API_KEY_OR_ACCESS_TOKEN>
+Ngrok-Version: 2
+Content-Type: application/json
+```
+
+`Content-Type` is required for requests with a JSON body.
+An [access token](/iam/access-tokens) needs `gateway:private-links:read` for GET operations and `gateway:private-links:write` for POST, PATCH, and DELETE operations.
+All operations act on resources owned by the authenticated ngrok account.
+
+## Private links
+
+A private link defines the public endpoints to expose and the AWS service regions where consumers can connect to ngrok.
+It doesn't create public endpoints, change their bindings, or configure DNS.
+See [Choose where consumers connect](/gateway/endpoints/aws-private-link#choose-where-consumers-connect) for service region selection and cross-region examples.
+
+| Method | Path | Operation |
+| --- | --- | --- |
+| `POST` | `/aws_private_links` | Create a link. |
+| `GET` | `/aws_private_links` | List links in your account. |
+| `GET` | `/aws_private_links/{id}` | Get a link. |
+| `PATCH` | `/aws_private_links/{id}` | Update a link. |
+| `DELETE` | `/aws_private_links/{id}` | Delete a link and all its allowed accounts and grants. |
+
+### Create and update fields
+
+| Field | Type | Behavior |
+| --- | --- | --- |
+| `name` | string | Required on create. Nonempty and unique within your ngrok account. Maximum 255 characters. |
+| `description` | string | Optional description. Maximum 255 characters. |
+| `metadata` | object | Optional string-to-string map. Maximum 4,096 bytes when JSON-encoded. |
+| `regions` | array of strings | Endpoint service regions where this private link accepts connections. See the [supported regions](/gateway/endpoints/aws-private-link#choose-where-consumers-connect). Duplicates are rejected. |
+| `hostnames` | array of strings | Hostnames such as `api.example.com` or leading wildcards such as `*.example.com`. Stored lowercase. Duplicates are rejected after lowercasing. |
+
+Hostnames can't include a URL scheme, port, or path.
+Each hostname has a maximum length of 255 characters and must have valid hostname labels.
+A wildcard covers nested subdomains up to five labels deep.
+For example, `*.example.com` includes `api.example.com` and `admin.internal.example.com`, but not the bare domain `example.com`.
+Adding a hostname doesn't verify that a public endpoint exists.
+Traffic succeeds only when a matching public endpoint belongs to the link's ngrok account.
+
+You can create a link with empty region or hostname lists, but it can't carry traffic until both are configured.
+Allowed accounts and grants are separate resources and aren't accepted in the link's create or update body.
+
+Example create request body.
+
+```json
+{
+  "name": "customer-api",
+  "description": "Private access to the customer API",
+  "metadata": {"environment": "production"},
+  "regions": ["us-east-2"],
+  "hostnames": ["api.example.com"]
+}
+```
+
+On PATCH, omitted fields remain unchanged.
+Provided `regions`, `hostnames`, and `metadata` values replace their whole stored collection.
+Use `[]` to clear either list or `{}` to clear metadata.
+Use `""` to clear the description.
+The name can't be cleared.
+
+For example, this PATCH body leaves every other field unchanged and replaces the hostname list with these two entries.
+
+```json
+{
+  "hostnames": ["api.example.com", "status.example.com"]
+}
+```
+
+<Danger>
+Removing a region also deletes grants.
+Review [the effects of access changes](/gateway/endpoints/aws-private-link#change-or-revoke-access) before updating `regions` or deleting a resource.
+</Danger>
+
+### Link response fields
+
+Create, get, and update return the link object.
+Create returns `201 Created`.
+Get and update return `200 OK`.
+The object includes the fields above and the following read-only fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Resource ID with the `plinko_` prefix. |
+| `uri` | string | URL of the link resource. |
+| `created_at` | string | Creation time in RFC 3339 format. |
+| `updated_at` | string | Last update time in RFC 3339 format. |
+| `created_by` | string | User or bot ID that created the link. |
+| `last_updated_by` | string | User or bot ID that last updated the link. |
+| `service_names` | object | Map from each configured AWS service region to the ngrok endpoint service name consumers use in AWS. |
+
+Example response to the create request above.
+The IDs and service name are illustrative.
+Use the values returned by your API call.
+
+```json
+{
+  "id": "plinko_2xK7q9mN4pR6sT8uV1wX3yZ5aBc",
+  "uri": "https://api.ngrok.com/aws_private_links/plinko_2xK7q9mN4pR6sT8uV1wX3yZ5aBc",
+  "created_at": "2026-12-10T12:00:00Z",
+  "updated_at": "2026-12-10T12:00:00Z",
+  "name": "customer-api",
+  "description": "Private access to the customer API",
+  "metadata": {"environment": "production"},
+  "created_by": "usr_2xK7q9mN4pR6sT8uV1wX3yZ5aBd",
+  "last_updated_by": "usr_2xK7q9mN4pR6sT8uV1wX3yZ5aBd",
+  "regions": ["us-east-2"],
+  "service_names": {
+    "us-east-2": "com.amazonaws.vpce.us-east-2.vpce-svc-0123456789abcdef0"
+  },
+  "hostnames": ["api.example.com"]
+}
+```
+
+## Allowed accounts
+
+An allowed account lets a consumer AWS account create a VPC endpoint for your private link.
+It doesn't authorize traffic until you also create a grant for that VPC endpoint.
+
+| Method | Path | Operation |
+| --- | --- | --- |
+| `POST` | `/aws_private_link_allowed_accounts` | Allow an AWS account on a link. |
+| `GET` | `/aws_private_link_allowed_accounts` | List allowed accounts across all your links. |
+| `GET` | `/aws_private_link_allowed_accounts/{id}` | Get an allowed account. |
+| `PATCH` | `/aws_private_link_allowed_accounts/{id}` | Change its name. |
+| `DELETE` | `/aws_private_link_allowed_accounts/{id}` | Delete it and its grants on that link. |
+
+### Allowed account fields
+
+| Field | Type | Behavior |
+| --- | --- | --- |
+| `private_link_id` | string | Required on create. ID of the link that allows this account. Can't be updated. |
+| `consumer_aws_account_id` | string | Required on create. Twelve-digit AWS account ID, sent as a string. Can't be updated. |
+| `name` | string | Optional label. Maximum 255 characters. Doesn't need to be unique. This is the only editable field. |
+
+An AWS account can appear only once on a given link.
+It can be allowed on multiple links.
+To change the AWS account or link, delete the allowed account resource and create another.
+
+Example create request body.
+Replace the link ID with the ID returned when you created the link.
+
+```json
+{
+  "private_link_id": "<PRIVATE_LINK_ID>",
+  "consumer_aws_account_id": "123456789012",
+  "name": "Customer production"
+}
+```
+
+Create, get, and update return those fields plus `id`, `uri`, `created_at`, `updated_at`, `created_by`, and `last_updated_by`.
+The ID uses the `plaa_` prefix.
+Timestamp and principal fields follow the same format as the link resource.
+
+AWS permissions propagate asynchronously after creation or deletion.
+The response doesn't include permission propagation status.
+
+## Grants
+
+A grant authorizes one consumer VPC endpoint to access the public endpoints exposed through your private link.
+The VPC endpoint must already connect to an ngrok AWS endpoint service.
+Its owner must be an allowed account on the private link.
+
+| Method | Path | Operation |
+| --- | --- | --- |
+| `POST` | `/aws_private_link_grants` | Grant a VPC endpoint access. |
+| `GET` | `/aws_private_link_grants` | List grants across all your links. |
+| `GET` | `/aws_private_link_grants/{id}` | Get a grant. |
+| `DELETE` | `/aws_private_link_grants/{id}` | Revoke a grant. |
+
+Grants have no PATCH operation.
+A pair of service region `aws_region` and `vpc_endpoint_id` can have only one grant across ngrok, even across different ngrok accounts.
+
+### Grant fields
+
+| Field | Type | Behavior |
+| --- | --- | --- |
+| `private_link_id` | string | Required on create. ID of the link to grant access to. |
+| `aws_region` | string | Required on create. AWS service region where ngrok looks up the VPC endpoint connection. Must be in the private link's `regions` list. For cross-region connections, use the service region, not the consumer VPC region. |
+| `vpc_endpoint_id` | string | Required on create. Consumer VPC endpoint ID starting with `vpce-`, followed by lowercase hexadecimal characters. |
+
+This example grants access through ngrok's endpoint service in `us-east-2`.
+Replace the private link and VPC endpoint IDs with your own values, and choose the service region your consumer connects to.
+
+```json
+{
+  "private_link_id": "<PRIVATE_LINK_ID>",
+  "aws_region": "us-east-2",
+  "vpc_endpoint_id": "vpce-0123456789abcdef0"
+}
+```
+
+Create and get return those fields plus the following read-only fields.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | Resource ID with the `plgrt_` prefix. |
+| `uri` | string | URL of the grant resource. |
+| `created_at` | string | Creation time in RFC 3339 format. |
+| `created_by` | string | User or bot ID that created the grant. |
+| `allowed_account_id` | string | ID of the allowed account resource for the VPC endpoint's owner. |
+| `consumer_aws_account_id` | string | VPC endpoint owner's twelve-digit AWS account ID, read from AWS. Don't send this on create. |
+
+A successful grant response doesn't mean the AWS VPC endpoint is ready.
+Follow the setup guide to [check the VPC endpoint's state](/gateway/endpoints/aws-private-link#grant-access-to-the-consumers-vpc-endpoint).
+
+### Revocation
+
+Successful DELETE operations return `204 No Content` with an empty body.
+The response doesn't list affected grants or confirm that traffic access has changed.
+See [Change or revoke access](/gateway/endpoints/aws-private-link#change-or-revoke-access) for grant deletion, propagation, and handling rejected VPC endpoints.
+
+## Pagination
+
+All three list operations accept `limit` and `before_id`.
+The default and maximum page size are 100.
+Follow `next_page_uri` until it's `null` to read every page.
+Each response includes `uri` and the resource array below.
+
+| Collection | Response array |
+| --- | --- |
+| `/aws_private_links` | `aws_private_links` |
+| `/aws_private_link_allowed_accounts` | `aws_private_link_allowed_accounts` |
+| `/aws_private_link_grants` | `aws_private_link_grants` |
+
+Allowed account and grant lists span all links in your ngrok account.
+They don't accept a `private_link_id` query parameter or a [CEL filter](/api/api-filtering).
+Read every page and select matching `private_link_id` values in your client.
+
+## Limits
+
+| Resource | Limit | Error reference |
+| --- | --- | --- |
+| Private links per ngrok account | 10 | [Private link limit exceeded](/errors/err_ngrok_private_link_limit_exceeded) |
+| Hostnames per link | 25 | [Hostname limit exceeded](/errors/err_ngrok_private_link_hostname_limit_exceeded) |
+| Allowed AWS accounts per link | 50 | [Allowed account limit exceeded](/errors/err_ngrok_private_link_allowed_account_limit_exceeded) |
+| Grants per link | 100 | [Grant limit exceeded](/errors/err_ngrok_private_link_grant_limit_exceeded) |
+
+These limits apply during Early Access.
+
+## Errors
+
+The API also follows the general [rate limits](/api#rate-limits) and [error response format](/api#errors).
+Use these error references to troubleshoot rejected requests.
+
+| Problem | Error reference |
+| --- | --- |
+| The requested service region isn't supported | [Region unsupported](/errors/err_ngrok_private_link_region_unsupported) |
+| The link name is already in use | [Name already exists](/errors/err_ngrok_private_link_name_already_exists) |
+| The AWS account is already allowed on the link | [Allowed account already exists](/errors/err_ngrok_private_link_allowed_account_already_exists) |
+| The VPC endpoint already has a grant in this service region | [Grant already exists](/errors/err_ngrok_private_link_grant_already_exists) |
+| The VPC endpoint's owning AWS account isn't allowed on the link | [Grant owner not allowed](/errors/err_ngrok_private_link_grant_owner_not_allowed) |
+| The requested private link, allowed account, or grant doesn't exist | [Private link not found](/errors/err_ngrok_private_link_not_found), [allowed account not found](/errors/err_ngrok_private_link_allowed_account_not_found), or [grant not found](/errors/err_ngrok_private_link_grant_not_found) |
