@@ -37,8 +37,21 @@ Some accounts see more tools than this page lists, such as tools for products in
 | `platform_get_usage`<br />Shows what the account consumed in a window, next to what the plan includes. | Read-only | `ngrok:usage:read` |
 | `platform_get_endpoint_usage`<br />Ranks the endpoints that drove usage in a window. | Read-only | `ngrok:usage:read` |
 | `platform_get_limits`<br />Shows each plan limit, current usage, and when a limit last blocked the account. | Read-only | `ngrok:limits:read` |
+| `platform_get_limit_history`<br />Shows when the account reached or came close to each plan limit, over up to 31 days. | Read-only | `ngrok:limits:read` |
 
 To revoke an authtoken, API key, or SSH key, or to cancel an invitation, the AI agent uses [`delete_resource`](#get-and-delete-any-resource).
+
+## Notifications
+
+Only an admin can change where the account's notifications go.
+Every notification also shows in the dashboard, whatever these settings say.
+
+| Tool | Type | Scopes |
+| --- | --- | --- |
+| `platform_get_notification_preferences`<br />Shows which notifications the account gets by email and in Slack, and where each area's notifications go. | Read-only | `ngrok:notifications:read` |
+| `platform_set_notification_preset`<br />Picks which notifications go to email and Slack by importance, and removes every choice made for single notification types. | Destructive | `ngrok:notifications:write` |
+| `platform_set_notification_channels`<br />Turns email or Slack on or off for some notification types. | Changes | `ngrok:notifications:write` |
+| `platform_set_notification_route`<br />Sends one area's email to chosen addresses, or its Slack posts to chosen channels, in place of the default recipients. | Changes | `ngrok:notifications:write` |
 
 ## Endpoints, agents, and traffic
 
@@ -46,7 +59,7 @@ To revoke an authtoken, API key, or SSH key, or to cancel an invitation, the AI 
 | --- | --- | --- |
 | `gw_list_endpoints`<br />Lists endpoints with their URL, type, binding, upstream, and whether they have a Traffic Policy. | Read-only | `endpoints:read` |
 | `gw_create_cloud_endpoint`<br />Creates a Cloud Endpoint. | Changes | `endpoints:write` |
-| `gw_update_cloud_endpoint`<br />Updates a Cloud Endpoint's URL, bindings, pooling, or Traffic Policy. | Changes | `endpoints:read`, `endpoints:write` |
+| `gw_update_cloud_endpoint`<br />Updates a Cloud Endpoint's URL, bindings, pooling, or Traffic Policy. | Destructive | `endpoints:read`, `endpoints:write` |
 | `gw_validate_traffic_policy`<br />Checks a Traffic Policy document for errors without saving it. | Read-only | — |
 | `gw_list_agents`<br />Lists connected ngrok agents with their version, deprecation deadline, OS, and region. | Read-only | `tunnel-sessions:read` |
 | `gw_list_kubernetes_operators`<br />Lists Kubernetes Operators registered to the account. | Read-only | `kubernetes-operators:read` |
@@ -171,6 +184,25 @@ Access key tokens and provider API keys never go through the chat: `aigw_create_
 | `aigw_update_gateway_config`<br />Updates the account-wide AI Gateway settings. | Destructive | `ai-gateway:settings:write` |
 | `aigw_add_credits`<br />Gives you the AI dashboard billing page. It buys nothing. | Read-only | — |
 
+### MCP Gateway
+
+These tools manage the MCP servers that [MCP Gateway](/ai-gateway/mcp-gateway) puts behind your AI Gateway, and report how your agents call them.
+Upstream credentials never go through the chat: a server refers to a provider key instead, so binding one also needs `ai-gateway:providers:read`.
+
+| Tool | Type | Scopes |
+| --- | --- | --- |
+| `aigw_list_mcp_servers`<br />Lists registered MCP servers, never their credentials. | Read-only | `ai-gateway:mcp:read` |
+| `aigw_get_mcp_server`<br />Shows one MCP server, its route, and its tool catalog status. | Read-only | `ai-gateway:mcp:read` |
+| `aigw_get_mcp_server_status`<br />Shows whether the gateway has fetched an MCP server's tool catalog. | Read-only | `ai-gateway:mcp:read` |
+| `aigw_list_mcp_server_tools`<br />Lists the tools an MCP server offers, with their upstream names. | Read-only | `ai-gateway:mcp:read` |
+| `aigw_test_mcp_server`<br />Tests the connection to an MCP server and reports what failed, without changing anything. | Read-only | `ai-gateway:mcp:write` |
+| `aigw_create_mcp_server`<br />Registers an MCP server. | Changes | `ai-gateway:mcp:write` |
+| `aigw_update_mcp_server`<br />Updates an MCP server. Its route never changes. | Changes | `ai-gateway:mcp:write` |
+| `aigw_sync_mcp_server`<br />Fetches an MCP server's tool catalog again. | Changes | `ai-gateway:mcp:write` |
+| `aigw_delete_mcp_server`<br />Deletes an MCP server, so agents can no longer call it. | Destructive | `ai-gateway:mcp:write` |
+| `aigw_mcp_usage_overview`<br />Counts MCP calls by outcome and over time, with the busiest servers, tools, and access keys. | Read-only | `ai-gateway:usage:read` |
+| `aigw_list_mcp_requests`<br />Lists MCP calls, including denied ones, filtered by server, tool, or outcome. | Read-only | `ai-gateway:usage:read` |
+
 ## Feedback
 
 | Tool | Type | Scopes |
@@ -207,8 +239,10 @@ A tool runs only when the token has every scope the tool lists.
 | `credentials:read` | `platform_list_authtokens`, `platform_list_access_tokens` |
 | `ssh-credentials:read` | `platform_list_ssh_keys` |
 | `ngrok:usage:read` | `platform_get_usage`, `platform_get_endpoint_usage` |
-| `ngrok:limits:read` | `platform_get_limits` |
-| `ai-gateway:usage:read` | `aigw_usage_overview`, `aigw_list_usage`, and with `ai-gateway:captures:read`: `aigw_get_request`, `aigw_get_request_attempts`, `aigw_get_capture` |
+| `ngrok:limits:read` | `platform_get_limits`, `platform_get_limit_history` |
+| `ngrok:notifications:read` | `platform_get_notification_preferences` |
+| `ngrok:notifications:write` | `platform_set_notification_preset`, `platform_set_notification_channels`, `platform_set_notification_route` |
+| `ai-gateway:usage:read` | `aigw_usage_overview`, `aigw_list_usage`, `aigw_mcp_usage_overview`, `aigw_list_mcp_requests`, and with `ai-gateway:captures:read`: `aigw_get_request`, `aigw_get_request_attempts`, `aigw_get_capture` |
 | `ai-gateway:captures:read` | With `ai-gateway:usage:read`: `aigw_get_request`, `aigw_get_request_attempts`, `aigw_get_capture` |
 | `ai-gateway:providers:read` | `aigw_list_models`, `aigw_get_model`, `aigw_list_providers`, `aigw_get_provider`, `aigw_list_provider_keys`, `aigw_get_provider_key`, `aigw_create_provider_key`, `aigw_rotate_provider_key` |
 | `ai-gateway:providers:write` | `aigw_create_provider`, `aigw_update_provider`, `aigw_update_provider_key` |
@@ -218,6 +252,8 @@ A tool runs only when the token has every scope the tool lists.
 | `ai-gateway:virtual-models:write` | `aigw_create_virtual_model`, `aigw_update_virtual_model` |
 | `ai-gateway:settings:read` | `aigw_list_firewall_policies`, `aigw_get_firewall_policy`, `aigw_get_gateway_config` |
 | `ai-gateway:settings:write` | `aigw_create_firewall_policy`, `aigw_update_firewall_policy`, `aigw_update_gateway_config` |
+| `ai-gateway:mcp:read` | `aigw_list_mcp_servers`, `aigw_get_mcp_server`, `aigw_get_mcp_server_status`, `aigw_list_mcp_server_tools` |
+| `ai-gateway:mcp:write` | `aigw_test_mcp_server`, `aigw_create_mcp_server`, `aigw_update_mcp_server`, `aigw_sync_mcp_server`, `aigw_delete_mcp_server` |
 
 Some tools need no scope of their own, such as `platform_whoami`, `gw_validate_traffic_policy`, and the docs tools.
 `get_resource` and `delete_resource` need none either, but the ngrok API checks the token's scopes for the type of object they read or delete.
@@ -228,4 +264,4 @@ Some tools need no scope of their own, such as `platform_whoami`, `gw_validate_t
 - [AI Gateway tools](/mcp-server/ai-gateway): Ask about AI Gateway models, costs, and requests.
 - [Example prompts](/mcp-server/prompts): Prompts you can copy, grouped by job.
 - [Role-based access control](/iam/rbac): What your role allows the AI agent to do.
-- [Let your coding agent set up AI Gateway for your next feature](https://ngrok.com/changelog/ai-gateway-mcp-write-tools): Announced in the changelog on November 17, 2026
+- [Let your coding agent set up AI Gateway for your next feature](https://ngrok.com/changelog/ai-gateway-mcp-write-tools): Announced in the changelog on November 17, 2026.
