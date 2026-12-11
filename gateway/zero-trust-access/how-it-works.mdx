@@ -1,0 +1,134 @@
+---
+title: How Zero Trust Access Works
+sidebarTitle: How It Works
+description: Follow a request from the caller to your service through ngrok, and see what ngrok checks at each hop along the way.
+---
+
+Zero trust access with ngrok has one way in: a public Cloud Endpoint that checks each request against your Traffic Policy, then forwards it to an internal endpoint that only your account can reach.
+A browser, a service with a certificate, and an SSH client all take that path.
+The check at the Cloud Endpoint is the part that changes.
+
+## The request path
+
+This example follows a person in a browser to an internal wiki on port `8080`, behind a sign-in at `https://wiki.example.com`.
+Steps 1, 5, and 6 are the same for every caller.
+For a service with a certificate or a TCP client, see [what changes for certificates and TCP](#what-changes-for-certificates-and-tcp).
+
+```mermaid
+sequenceDiagram
+    accTitle: Request path for an internal wiki behind a sign-in
+    accDescr: The ngrok agent in your network connects out to the Cloud Endpoint at ngrok's cloud service. A caller requests the public URL, signs in with the identity provider, and returns with a session. The Cloud Endpoint runs Traffic Policy and forwards the request through the agent to the wiki, and the response returns the same way.
+    participant IdP as Identity provider
+    participant Caller
+    box ngrok cloud service
+    participant Cloud as Cloud Endpoint
+    end
+    box Your network
+    participant Agent as ngrok agent
+    participant Service as Wiki
+    end
+
+    Agent->>Cloud: Connect out on port 443
+    Caller->>Cloud: Request the public URL
+    Cloud-->>Caller: Redirect to sign in
+    Caller->>IdP: Sign in
+    IdP-->>Caller: Redirect back to ngrok
+    Caller->>Cloud: Request with a session
+    Cloud->>Cloud: Run Traffic Policy
+    Cloud->>Agent: forward-internal
+    Agent->>Service: Request
+    Service-->>Agent: Response
+    Agent-->>Cloud: Response
+    Cloud-->>Caller: Response
+```
+
+1. The ngrok agent starts next to your service and opens TLS connections out to ngrok's cloud service on port 443.
+   It creates an [internal endpoint](/gateway/endpoints/internal-endpoints/), such as `https://wiki.internal`, that nothing on the internet can address.
+2. A caller requests the public URL of your [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/).
+   ngrok terminates TLS and runs the endpoint's [Traffic Policy](/gateway/traffic-policy/).
+3. An authentication action checks the caller.
+   With [OAuth](/gateway/traffic-policy/actions/oauth/) or [OpenID Connect](/gateway/traffic-policy/actions/openid-connect/), ngrok redirects a caller who has no session to your identity provider to sign in.
+4. Expressions in the policy decide whether that identity is allowed, for example by checking the domain of the caller's email address.
+   ngrok answers a denied request itself, and the request never reaches your network.
+5. The [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) action sends an allowed request to the internal endpoint.
+   ngrok carries it over the connection the agent already opened.
+6. The agent forwards the request to your service, and the response returns the same way.
+
+After sign-in, ngrok keeps a session cookie, so later requests skip the redirect in step 3.
+They don't skip the policy.
+ngrok runs it on every request.
+Saving a change to the policy also ends existing sessions, so signed-in callers sign in again and the new rules apply to them.
+A change at your identity provider, such as a removed user, applies when ngrok next refreshes that user's data or the session ends.
+To end a session now, [revoke it](/gateway/traffic-policy/identities/#revoke-sessions).
+
+Your firewall needs no inbound rule for any of this.
+The agent's connections to ngrok are outbound on port 443, and by default it also fetches a certificate revocation list over HTTP on port 80.
+See [agent connectivity](/gateway/agent/connectivity) if your network restricts outbound traffic.
+
+## What changes for certificates and TCP
+
+A service with a client certificate and a TCP client such as `ssh` reach your network the same way: through the Cloud Endpoint, `forward-internal`, and the agent's connection.
+They differ in when ngrok checks the caller and what a rejected caller sees.
+
+| | Sign-in | Client certificate | TCP |
+| --- | --- | --- | --- |
+| Endpoint protocol | HTTPS | HTTPS or TLS | TCP |
+| When ngrok checks the caller | On each HTTP request, after it terminates TLS | During the TLS handshake, before any request | When the connection opens |
+| What a rejected caller sees | A redirect to sign in, or a 403 response | A TLS error, or a 403 response on an HTTPS endpoint when a rule denies the certificate | A closed connection |
+| What identifies the caller | Your identity provider | The certificate | The service's own authentication |
+
+On TCP, ngrok knows which network a connection came from and nothing about the person, so the service's own authentication, such as SSH keys, has to identify them.
+
+[Authenticate services with mutual TLS](/gateway/zero-trust-access/mutual-tls) builds the certificate path, and [reach SSH or a database](/gateway/zero-trust-access/ssh-database) builds the TCP path.
+
+## What ngrok checks at each hop
+
+| Hop | What ngrok checks | Where you configure it |
+| --- | -------------- | ---------------------- |
+| Agent to ngrok | The agent's authtoken. An [ACL](/gateway/site-to-site-connectivity/authtoken-acls) can limit the authtoken to specific endpoint URLs, and [IP restrictions](/gateway/agent/ip-restrictions) can limit where agents connect from. | Your ngrok account |
+| Caller to Cloud Endpoint | Whatever your Traffic Policy requires: a sign-in, a signed token, a client certificate, or a source IP range. | Traffic Policy on the Cloud Endpoint |
+| Cloud Endpoint to internal endpoint | The account. `forward-internal` only reaches internal endpoints on the same account as the endpoint that forwards. | Nothing to configure |
+| Agent to your service | Nothing. The agent forwards to the upstream address you gave it, and your service's own authentication still applies. | Your service |
+
+## Ways to authenticate a caller
+
+Pick the action that matches who's calling.
+
+| Caller | Action | What it proves | Traffic |
+| ------ | ------ | -------------- | ------- |
+| A person in a browser | [`oauth`](/gateway/traffic-policy/actions/oauth/) | They signed in with a provider such as Google, GitHub, or Microsoft. | HTTP |
+| A person in a browser | [`openid-connect`](/gateway/traffic-policy/actions/openid-connect/) | They signed in with your own identity provider. | HTTP |
+| A service or script | [`jwt-validation`](/gateway/traffic-policy/actions/jwt-validation/) | It holds a token signed by an issuer you trust. | HTTP |
+| A service or device | [`terminate-tls`](/gateway/traffic-policy/actions/terminate-tls/) with mutual TLS | It holds a certificate signed by your certificate authority. | HTTPS and TLS |
+| Any caller | [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips/) | The connection comes from a network you listed. | HTTP, TCP, and TLS |
+
+Authentication on its own doesn't decide who's allowed.
+ngrok's managed OAuth apps accept any account at the provider, so follow the action with a rule that checks the identity, such as denying every email address outside your domain.
+
+<Warning>
+Rules run in order, and `forward-internal` hands the request to your service, so the rules below it never see that request.
+Put authentication and deny rules above the rule that forwards, or the request reaches your service unchecked.
+</Warning>
+
+## What ngrok can read
+
+On an HTTPS Cloud Endpoint, ngrok's cloud service terminates TLS, decrypts each request to run your Traffic Policy, and re-encrypts it before sending it to your agent.
+Sign-in, JWT validation, and rules that read the path or headers all depend on this.
+
+To keep ngrok from reading the traffic, use a TLS endpoint and terminate TLS at the agent or at your service.
+ngrok then forwards encrypted bytes and sees only connection metadata, such as the client IP address and the hostname the client asked for.
+In exchange, only checks that work without the decrypted request still apply, such as `restrict-ips`.
+
+See [what data ngrok can see](/gateway/security-dev-productivity/what-data-ngrok-can-see) for the full list of what ngrok reads and stores for each endpoint type.
+
+## Layer policy on the internal endpoint
+
+An internal endpoint can carry its own Traffic Policy.
+Put the rules that apply to every service, such as sign-in, on the Cloud Endpoint, and put rules for one service, such as a rate limit, on that service's internal endpoint.
+The team that runs the service can then change its rules without touching the policy that guards the way in.
+
+## What's next
+
+- [Require sign-in for an internal app](/gateway/zero-trust-access/identity-provider) to build the example in the diagram.
+- [Compare ngrok to VPNs and mesh VPNs](/gateway/zero-trust-access/compare-vpns) to check that this model fits your use case.
+- [Run a second agent](/gateway/site-to-site-connectivity/redundant-agents) so the service stays reachable when one agent goes down.

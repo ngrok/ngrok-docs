@@ -1,0 +1,195 @@
+---
+title: Require Sign-In for an Internal App
+sidebarTitle: Require Sign-In
+description: Put an internal web app behind a sign-in with your identity provider, so only people in your organization reach it through ngrok.
+---
+
+import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
+import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
+
+This guide puts an internal web app, such as a wiki or an admin dashboard, behind a sign-in with your identity provider.
+People open a URL, sign in, and reach the app.
+Everyone else gets a `403` from ngrok, and their request never reaches your network.
+
+You'll create an internal endpoint for the app, a public Cloud Endpoint as the way in, and a Traffic Policy that requires sign-in before it forwards anything.
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+  The [free plan](/pricing-limits/free-plan-limits/) works for this guide.
+- The [ngrok agent](/gateway/endpoints/agent-cli-quickstart/) installed on a machine that can reach your app.
+- A web app to protect.
+  This guide uses an app on port `8080`.
+- A Google account for the quickest path, or an app registration with your own OpenID Connect (OIDC) provider, such as Okta or Microsoft Entra ID.
+
+<Steps titleSize="h2">
+  <Step title="Start an internal endpoint for your app">
+
+    On the machine that can reach your app, start an internal Agent Endpoint.
+    Replace `8080` with the port your app listens on.
+
+    ```bash
+    ngrok http 8080 --url https://wiki.internal
+    ```
+
+    The agent connects out to ngrok on port 443, so your firewall stays closed to inbound traffic.
+    Nothing can reach `https://wiki.internal` until a Cloud Endpoint forwards to it.
+  </Step>
+
+  <Step title="Reserve a domain">
+
+    <ReserveDomain />
+
+    You can't reserve a domain on the free plan, so use your account's [dev domain](/gateway/domains/#dev-domains) as `$NGROK_DOMAIN` instead.
+    ngrok shows an [interstitial page](/pricing-limits/free-plan-limits/#removing-the-interstitial-page) in front of browser traffic on that plan, so visitors click **Visit** on it before they reach your app.
+  </Step>
+
+  <Step title="Create a Cloud Endpoint">
+
+    <CloudEndpoint />
+  </Step>
+
+  <Step title="Require sign-in with Traffic Policy">
+
+    While viewing your new Cloud Endpoint in the dashboard, replace the default policy in the Traffic Policy editor with one of the following.
+
+    <Tabs>
+      <Tab title="Google">
+
+        This policy uses ngrok's managed Google OAuth app instead of one you register yourself.
+        Replace `@example.com` with your organization's email domain.
+
+        ```yaml
+        on_http_request:
+          - name: RequireSignIn
+            actions:
+              - type: oauth
+                config:
+                  provider: google
+          - name: DenyOutsideOrganization
+            expressions:
+              - "!actions.ngrok.oauth.identity.email.endsWith('@example.com')"
+            actions:
+              - type: deny
+                config:
+                  status_code: 403
+          - name: ForwardToWiki
+            actions:
+              - type: forward-internal
+                config:
+                  url: https://wiki.internal
+        ```
+      </Tab>
+      <Tab title="Your OIDC provider">
+
+        Register an app with your identity provider and set its callback URL to `https://idp.ngrok.com/oauth2/callback`.
+        Then replace `<ISSUER_URL>`, `<CLIENT_ID>`, and `<CLIENT_SECRET>` with the values from that app, and `@example.com` with your organization's email domain.
+
+        ```yaml
+        on_http_request:
+          - name: RequireSignIn
+            actions:
+              - type: openid-connect
+                config:
+                  issuer_url: "<ISSUER_URL>"
+                  client_id: "<CLIENT_ID>"
+                  client_secret: "<CLIENT_SECRET>"
+                  scopes:
+                    - openid
+                    - profile
+                    - email
+          - name: DenyOutsideOrganization
+            expressions:
+              - "!actions.ngrok.oidc.identity.email.endsWith('@example.com')"
+            actions:
+              - type: deny
+                config:
+                  status_code: 403
+          - name: ForwardToWiki
+            actions:
+              - type: forward-internal
+                config:
+                  url: https://wiki.internal
+        ```
+
+        Store the client secret in a [Traffic Policy secret](/gateway/traffic-policy/secrets) instead of pasting it into the policy.
+      </Tab>
+    </Tabs>
+
+    <Info title="What's happening here?">
+    Every caller has to sign in first.
+    ngrok then denies anyone whose email address is outside your domain, and forwards everyone who's left to the internal endpoint you created in step 1.
+    </Info>
+
+    <Warning>
+    The sign-in rule only proves that the caller has an account with the provider.
+    With Google, that's anyone with a Google account, so the deny rule is what limits access to your organization.
+    Keep both rules above the rule that forwards.
+    </Warning>
+  </Step>
+
+  <Step title="Try it out">
+
+    Open `https://$NGROK_DOMAIN` in a private browser window.
+    ngrok redirects you to your identity provider.
+
+    Sign in with an account in your domain to see your app.
+    Sign in with any other account, and ngrok returns a `403`.
+
+    To switch accounts while you test, visit `https://$NGROK_DOMAIN/ngrok/logout` to clear your session.
+  </Step>
+</Steps>
+
+## Limit how long a session lasts
+
+ngrok keeps a session cookie after sign-in, so callers don't sign in again on every request.
+ngrok still runs the deny rule on each one.
+To make callers sign in again sooner, set a maximum session length and an idle timeout on the action.
+
+<Tabs>
+  <Tab title="Google">
+
+    ```yaml
+    on_http_request:
+      - name: RequireSignIn
+        actions:
+          - type: oauth
+            config:
+              provider: google
+              max_session_duration: "8h"
+              idle_session_timeout: "30m"
+    ```
+  </Tab>
+  <Tab title="Your OIDC provider">
+
+    ```yaml
+    on_http_request:
+      - name: RequireSignIn
+        actions:
+          - type: openid-connect
+            config:
+              issuer_url: "<ISSUER_URL>"
+              client_id: "<CLIENT_ID>"
+              client_secret: "<CLIENT_SECRET>"
+              max_session_duration: "8h"
+              idle_session_timeout: "30m"
+    ```
+  </Tab>
+</Tabs>
+
+## See who has access and revoke it
+
+Open [Traffic Identities](https://dashboard.ngrok.com/traffic-identities) in the dashboard to see everyone who has signed in, the endpoints they used, and where they connected from.
+Delete a user there to end all of their sessions immediately.
+
+Deleting a user doesn't stop them from signing in again.
+To remove someone for good, remove them from your identity provider or change the deny rule.
+
+[Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector) shows each request to the Cloud Endpoint and its response status, so a `403` there is a caller your policy turned away.
+
+## What's next
+
+- [Route signed-in users to different services](/gateway/examples/route-by-oidc) based on the identity your provider returns.
+- [Add more services](/gateway/examples/front-door-pattern) behind the same Cloud Endpoint and sign-in.
+- [Authenticate services with mutual TLS](/gateway/zero-trust-access/mutual-tls) when the caller is a program instead of a person.
+- [Read how zero trust access works](/gateway/zero-trust-access/how-it-works) to see what ngrok checks at each hop.

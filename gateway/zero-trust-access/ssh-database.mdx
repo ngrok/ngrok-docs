@@ -1,0 +1,164 @@
+---
+title: Reach SSH or a Database Without a VPN
+sidebarTitle: Reach SSH or a Database
+description: Give an SSH server or a database a fixed TCP address at ngrok that accepts connections only from the networks you list in a Traffic Policy.
+---
+
+This guide gives a TCP service in a private network, such as an SSH server or a Postgres database, a fixed address that only the networks you list can connect to.
+Callers use their usual client, such as `ssh` or `psql`.
+
+This setup fits callers with stable addresses: an office, a cloud network, or a CI system with fixed egress IPs.
+It doesn't fit laptops that roam between networks, because ngrok can't require a sign-in with your identity provider on TCP traffic.
+For those callers, use a [VPN or mesh VPN](/gateway/zero-trust-access/compare-vpns), or put a web interface for the service [behind a sign-in](/gateway/zero-trust-access/identity-provider).
+
+Two checks protect the service: ngrok closes connections from any IP address you haven't allowed, and the service's own authentication, such as SSH keys or database credentials, verifies the person.
+
+<Info>
+This guide needs a reserved TCP address, which the free plan doesn't offer.
+The Hobbyist and Pay-as-you-go plans each include one.
+</Info>
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup) on the Hobbyist or Pay-as-you-go plan.
+- The [ngrok agent](/gateway/endpoints/agent-cli-quickstart/) installed on a machine that can reach the service.
+- An [API key](/gateway/agent/api-keys) added to the agent with `ngrok config add-api-key <API_KEY>`.
+  You only need this on the machine where you create the Cloud Endpoint.
+- The public IPv4 and IPv6 ranges of the networks that callers connect from.
+
+<Steps titleSize="h2">
+  <Step title="Start an internal endpoint for the service">
+
+    On the machine that can reach the service, start an internal TCP endpoint.
+
+    <Tabs>
+      <Tab title="SSH">
+
+        ```bash
+        ngrok tcp 22 --url tcp://bastion.internal:22
+        ```
+      </Tab>
+      <Tab title="Postgres">
+
+        ```bash
+        ngrok tcp 5432 --url tcp://postgres.internal:5432
+        ```
+      </Tab>
+    </Tabs>
+
+    The agent connects out to ngrok on port 443, so your firewall stays closed to inbound traffic.
+    Nothing can reach the internal endpoint until a Cloud Endpoint forwards to it.
+  </Step>
+
+  <Step title="Reserve a TCP address">
+
+    Go to [**TCP Addresses**](https://dashboard.ngrok.com/tcp-addresses) in the ngrok dashboard and reserve an address.
+    ngrok assigns a hostname and port, such as `1.tcp.ngrok.io:12345`.
+
+    This guide refers to the hostname as `<TCP_HOST>` and the port as `<TCP_PORT>`.
+  </Step>
+
+  <Step title="Write a Traffic Policy">
+
+    Save the following as `policy.yml`.
+    Replace the CIDRs with your own ranges, and replace the `forward-internal` URL with the internal endpoint from step 1.
+
+    ```yaml
+    on_tcp_connect:
+      - name: AllowKnownNetworks
+        actions:
+          - type: restrict-ips
+            config:
+              enforce: true
+              allow:
+                - 203.0.113.0/24
+                - 2001:db8:1234::/48
+      - name: ForwardToService
+        actions:
+          - type: forward-internal
+            config:
+              url: tcp://bastion.internal:22
+    ```
+
+    <Info title="What's happening here?">
+    The first rule closes any connection that doesn't come from an address in the `allow` list.
+    The second rule forwards the connections that remain to your internal endpoint.
+    </Info>
+
+    <Warning>
+    List both the IPv4 and IPv6 ranges for each network.
+    The same client can arrive over either protocol, so allowing only one causes connections that fail some of the time.
+    </Warning>
+  </Step>
+
+  <Step title="Create a TCP Cloud Endpoint">
+
+    Create a Cloud Endpoint on the address you reserved and attach the policy.
+
+    ```bash
+    ngrok api endpoints create \
+      --url tcp://<TCP_HOST>:<TCP_PORT> \
+      --traffic-policy-file policy.yml
+    ```
+  </Step>
+
+  <Step title="Connect">
+
+    From a network on your allow list, connect with your usual client.
+
+    <Tabs>
+      <Tab title="SSH">
+
+        ```bash
+        ssh -p <TCP_PORT> <USER>@<TCP_HOST>
+        ```
+      </Tab>
+      <Tab title="Postgres">
+
+        ```bash
+        psql "host=<TCP_HOST> port=<TCP_PORT> dbname=<DATABASE> user=<USER> sslmode=require"
+        ```
+      </Tab>
+    </Tabs>
+
+    From any other network, ngrok closes the connection before it reaches your agent.
+    [Traffic Inspector](/obs/traffic-inspection/tcp-connections) lists that connection as failed, with the error `ERR_NGROK_3205`.
+  </Step>
+</Steps>
+
+## What this setup does and doesn't verify
+
+A source IP address identifies a network, not a person.
+Anyone on an allowed network can open a connection, so the service's own authentication carries the rest:
+
+- For SSH, turn off password authentication and require keys.
+- For a database, require TLS and give each person or service its own credentials.
+
+SSH and database TLS encrypt the session between the client and your service, and ngrok forwards it without decrypting it.
+
+## Manage the allow list in one place
+
+To reuse one list across endpoints, create an [IP Policy](/gateway/traffic-policy/concepts/ip-policies) and reference its ID instead of listing CIDRs in each policy.
+
+```yaml
+on_tcp_connect:
+  - name: AllowKnownNetworks
+    actions:
+      - type: restrict-ips
+        config:
+          enforce: true
+          ip_policies:
+            - <IP_POLICY_ID>
+  - name: ForwardToService
+    actions:
+      - type: forward-internal
+        config:
+          url: tcp://bastion.internal:22
+```
+
+## What's next
+
+- [Set up SSH and RDP for many devices](/gateway/ssh-rdp) behind one agent, with a Service User and a scoped authtoken for each site.
+- [Review the `restrict-ips` action](/gateway/traffic-policy/actions/restrict-ips/) for deny lists and IPv6 details.
+- [See TCP connections in Traffic Inspector](/obs/traffic-inspection/tcp-connections) to find out who connected, for how long, and how many bytes moved.
+- [Compare the TCP path to a sign-in](/gateway/zero-trust-access/how-it-works#what-changes-for-certificates-and-tcp) to see when ngrok checks the caller and what a rejected caller sees.

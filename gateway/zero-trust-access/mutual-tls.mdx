@@ -1,0 +1,195 @@
+---
+title: Authenticate Services with Mutual TLS
+sidebarTitle: Authenticate with Mutual TLS
+description: Require a client certificate from your own certificate authority before a service or device reaches a private API through ngrok.
+---
+
+import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
+import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
+
+A program can't sign in through a browser, so it needs a different way to prove who it is.
+With mutual TLS (mTLS), the caller presents a certificate during the TLS handshake, and ngrok rejects the connection unless your certificate authority (CA) signed it.
+
+This guide puts a private API behind mTLS and then limits it to one named caller.
+Use it for service-to-service calls, scheduled jobs, and devices you can install a certificate on.
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup) on the Pay-as-you-go plan, which includes mutual TLS.
+- The [ngrok agent](/gateway/endpoints/agent-cli-quickstart/) installed on a machine that can reach your API.
+- An API to protect.
+  This guide uses one on port `8080`.
+- `openssl`, or a CA and client certificate you already have.
+
+<Steps titleSize="h2">
+  <Step title="Create a CA and a client certificate">
+
+    Skip this step if your organization already issues certificates.
+
+    Create a CA, then use it to sign a certificate for the calling service.
+    The common name (`CN`) identifies the caller, and you'll use it in a rule later.
+
+    ```bash
+    # Create the CA key and certificate
+    openssl genpkey -algorithm RSA -out ca.key -pkeyopt rsa_keygen_bits:2048
+    openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=ExampleCA"
+
+    # Create the client key and signing request
+    openssl genpkey -algorithm RSA -out client.key -pkeyopt rsa_keygen_bits:2048
+    openssl req -new -key client.key -out client.csr -subj "/CN=reporting-service"
+
+    # Sign the client certificate with the CA
+    openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 30 -sha256
+    ```
+
+    The client certificate expires after 30 days.
+    Issue a new one before then, because ngrok rejects the TLS connection from an expired certificate.
+    ngrok needs `ca.crt` to verify callers.
+    The calling service needs `client.crt` and `client.key`.
+    Keep `ca.key` somewhere neither of them can read it.
+  </Step>
+
+  <Step title="Start an internal endpoint for your API">
+
+    On the machine that can reach your API, start an internal Agent Endpoint.
+    Replace `8080` with the port your API listens on.
+
+    ```bash
+    ngrok http 8080 --url https://billing-api.internal
+    ```
+  </Step>
+
+  <Step title="Reserve a domain">
+
+    <ReserveDomain />
+  </Step>
+
+  <Step title="Create a Cloud Endpoint">
+
+    <CloudEndpoint />
+  </Step>
+
+  <Step title="Require a client certificate with Traffic Policy">
+
+    While viewing your new Cloud Endpoint in the dashboard, replace the default policy in the Traffic Policy editor with the following.
+    Paste the contents of `ca.crt` in place of the example certificate.
+
+    ```yaml
+    on_tcp_connect:
+      - name: RequireClientCertificate
+        actions:
+          - type: terminate-tls
+            config:
+              min_version: "1.2"
+              mutual_tls_certificate_authorities:
+                - |-
+                  -----BEGIN CERTIFICATE-----
+                  ... certificate ...
+                  -----END CERTIFICATE-----
+
+    on_http_request:
+      - name: DenyUnknownCallers
+        expressions:
+          - "conn.tls.client.subject.common_name != 'reporting-service'"
+        actions:
+          - type: deny
+            config:
+              status_code: 403
+      - name: ForwardToBillingApi
+        actions:
+          - type: forward-internal
+            config:
+              url: https://billing-api.internal
+    ```
+
+    <Info title="What's happening here?">
+    The `terminate-tls` action rejects any TLS handshake that doesn't include a certificate signed by your CA.
+    On the connections that get through, the first HTTP rule denies every caller except the one whose certificate has the common name `reporting-service`, and the last rule forwards that caller's requests to the internal endpoint.
+    </Info>
+
+    <Tip>
+    Instead of pasting the certificate, [upload your CA](https://dashboard.ngrok.com/tls-cert-authorities) in the dashboard and put its ID in `mutual_tls_certificate_authorities`.
+    </Tip>
+  </Step>
+
+  <Step title="Try it out">
+
+    Send a request with the client certificate.
+
+    ```bash
+    curl --cert client.crt --key client.key https://$NGROK_DOMAIN
+    ```
+
+    You see the response from your API.
+
+    Send the same request without a certificate.
+
+    ```bash
+    curl https://$NGROK_DOMAIN
+    ```
+
+    ngrok rejects the TLS connection, and `curl` reports a TLS error instead of an HTTP status.
+
+    To test the name rule, sign a second certificate with a different common name and send the request with it.
+    ngrok completes the TLS connection and returns a `403`.
+  </Step>
+</Steps>
+
+## Issue one certificate per caller
+
+Give each calling service its own certificate with its own common name.
+Then allow callers by name, and remove one while the others keep working.
+
+```yaml
+on_http_request:
+  - name: DenyUnknownCallers
+    expressions:
+      - "!(conn.tls.client.subject.common_name in ['reporting-service', 'invoice-worker'])"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+  - name: ForwardToBillingApi
+    actions:
+      - type: forward-internal
+        config:
+          url: https://billing-api.internal
+```
+
+## Revoke a certificate
+
+ngrok checks that your CA signed the client certificate and that the certificate hasn't expired.
+It doesn't check a certificate revocation list (CRL) or OCSP, so revoking a certificate at your CA doesn't stop ngrok from accepting it.
+
+To cut off a certificate before it expires, change the policy in one of these ways:
+
+- Remove the caller's name from the list to retire that caller.
+- Deny the certificate's serial number when the caller keeps its name and gets a new certificate.
+- Remove the CA from `mutual_tls_certificate_authorities` to cut off every certificate it issued.
+
+To deny by serial number, print it with `openssl x509 -in client.crt -noout -serial`.
+Write it in lowercase with any leading zeros removed, and add a rule above the one that forwards:
+
+```yaml
+on_http_request:
+  - name: DenyRevokedCertificates
+    expressions:
+      - "conn.tls.client.serial_number in ['<SERIAL_NUMBER>']"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+```
+
+## What a certificate does and doesn't prove
+
+A client certificate proves that the caller holds the private key for a certificate your CA signed.
+It doesn't prove anything about the machine's health, and anyone who copies the key can use it.
+Keep certificate lifetimes short, because expiry is the only revocation ngrok applies for you, and store the key where only the calling service can read it.
+
+## What's next
+
+- [Read the `terminate-tls` reference](/gateway/traffic-policy/actions/terminate-tls/) for every mTLS option and the certificate variables you can use in expressions.
+- [Terminate TLS at the agent](/gateway/agent/agent-tls-termination/) to verify client certificates in your own network, so ngrok can't read the traffic.
+- [Require sign-in for an internal app](/gateway/zero-trust-access/identity-provider) when the caller is a person instead of a program.
+- [Compare the certificate path to a sign-in](/gateway/zero-trust-access/how-it-works#what-changes-for-certificates-and-tcp) to see when ngrok checks the caller and what a rejected caller sees.
