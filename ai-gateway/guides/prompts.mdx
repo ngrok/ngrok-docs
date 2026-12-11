@@ -1,0 +1,426 @@
+---
+title: Manage Prompts in ngrok.ai
+sidebarTitle: Prompts
+description: Store versioned prompt templates in ngrok.ai, call them by name from your apps, and ship or roll back a change by pointing a label at a different version.
+---
+
+Prompts let you keep your prompts in ngrok.ai instead of in your code.
+Your team can change a prompt, try it, and roll it back without waiting on a release.
+
+## How prompts work
+
+A prompt is the set of messages you send to a model, such as a system message with your instructions, saved in ngrok.ai instead of in your code.
+When part of a message changes with each request, like the text of a support ticket, you write a variable such as `{{ticket}}` in its place.
+A prompt can also save the model to use and generation settings, such as `temperature`.
+
+Your app sends the prompt's name and the variable values.
+ngrok.ai puts the values into the messages and sends the full request to the model.
+
+Every time you change a prompt, ngrok.ai saves it as a new version.
+Labels are like environments or tags you can use to reference specific versions.
+The `production` label is what gets selected by default when no label is provided.
+To ship a change or roll one back, point a label at a different version.
+This way, you don't need to change or redeploy your apps to make changes to your prompts.
+
+## What you'll need
+
+- An ngrok.ai account with an [access key](/ai-gateway/concepts/access-keys).
+- Access to the models your prompts use, either with [credits](/ai-gateway/guides/pay-with-credits) or with [your own provider keys](/ai-gateway/guides/attaching-provider-keys).
+- An [ngrok.ai API key](/ai-gateway/concepts/access-keys#credentials-overview) with the [prompt scopes](#api-scopes), if you want to use the API instead of the dashboard.
+
+<Steps titleSize="h2">
+  <Step title="Create a prompt">
+
+    ### In the dashboard
+
+    1. Open [**Prompts**](https://app.ngrok.ai/prompts) in app.ngrok.ai and click **Create prompt**.
+    2. Enter a **Name**, such as `support-triage`, and an optional **Description**.
+    3. Add your messages.
+       Pick a role for each one, and type `{{name}}` wherever a request should fill in a value.
+       The dashboard lists the variables it finds as you type.
+    4. Optionally, set a **Model**, and click **Add settings** to set generation settings, such as `temperature`.
+    5. Click **Create prompt**.
+
+    ### With the API
+
+    Send the name, the messages, and the variables the messages use:
+
+    ```bash
+    curl -X POST https://api.ngrok.ai/prompts \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "name": "support-triage",
+        "description": "Sorts support tickets by urgency",
+        "model": "openai/gpt-5-mini",
+        "variables": ["ticket"],
+        "messages": [
+          {"role": "system", "content": "You sort support tickets. Reply with low, medium, or high."},
+          {"role": "user", "content": "Ticket: {{ticket}}"}
+        ],
+        "params": {"temperature": 0}
+      }'
+    ```
+
+    The response is the new prompt, with an ID that starts with `aigpt_`.
+
+    Either way, what you saved is version 1, and the `production` and `latest` labels both point to it.
+  </Step>
+
+  <Step title="Use the prompt in a request">
+
+    Add a `prompt` field to your request with the prompt's name and the values for its variables.
+    The example below uses the OpenAI Responses API, which has a `prompt` field built in.
+
+    <CodeGroup>
+    ```python Python highlight={9-12}
+    from openai import OpenAI
+
+    client = OpenAI(
+        base_url="https://gateway.ngrok.ai/v1",
+        api_key="ng-xxxxx-g1-xxxxx",  # Your access key
+    )
+
+    response = client.responses.create(
+        prompt={
+            "id": "support-triage",
+            "variables": {"ticket": "My password reset email never arrived."},
+        },
+    )
+
+    print(response.output_text)
+    ```
+
+    ```bash curl
+    curl https://gateway.ngrok.ai/v1/responses \
+      -H "Authorization: Bearer ng-xxxxx-g1-xxxxx" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "prompt": {
+          "id": "support-triage",
+          "variables": {"ticket": "My password reset email never arrived."}
+        }
+      }'
+    ```
+    </CodeGroup>
+
+    This request doesn't set a label or version, so it gets the version `production` points to.
+    The request doesn't set a model either, so it uses the one saved in the prompt.
+
+    <Tip>
+    The prompt's page in the dashboard shows this request for curl, the OpenAI and Anthropic SDKs, and the Vercel AI SDK, with your prompt's name and variables already filled in.
+    </Tip>
+  </Step>
+
+  <Step title="Ship a new version">
+
+    Versions never change once you save them, so to change a prompt, you save a new version.
+
+    ### In the dashboard
+
+    Open the prompt and click **New version**.
+    It starts as a copy of the version `production` points to, so you only change what you need.
+    To start from a different version, open it from the **Versions** list and click **Edit as new version**.
+
+    ### With the API
+
+    Send the full template to `POST /prompts/{id}/versions`:
+
+    ```bash
+    curl -X POST https://api.ngrok.ai/prompts/aigpt_2xyzABC123/versions \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{
+        "model": "openai/gpt-5-mini",
+        "variables": ["ticket"],
+        "messages": [
+          {"role": "system", "content": "You sort support tickets. Reply with low, medium, or high, then one sentence on why."},
+          {"role": "user", "content": "Ticket: {{ticket}}"}
+        ],
+        "params": {"temperature": 0}
+      }'
+    ```
+
+    ### Point `production` at it
+
+    Saving a new version updates `latest` to it, but `production` stays where it was.
+    Your app keeps getting the old version until you point `production` at the new one.
+
+    When you're ready, do one of these:
+
+    - In the dashboard, open the version from the **Versions** list and click **Set as production**.
+    - In the dashboard, pick the version from `production`'s dropdown in the **Labels** table and click **Save**.
+    - With the API, send `PUT /prompts/{id}/labels/production`:
+
+    ```bash
+    curl -X PUT https://api.ngrok.ai/prompts/aigpt_2xyzABC123/labels/production \
+      -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"version": 2}'
+    ```
+
+    Requests that arrive after the change get version 2.
+    To roll back, point `production` at version 1 the same way.
+  </Step>
+</Steps>
+
+## Choose which version a request gets
+
+By default, a request gets the version `production` points to.
+To get a different one, add a `label` or a `version` to the `prompt` field:
+
+| `prompt` field | Version you get |
+|---|---|
+| `{"id": "support-triage"}` | The version `production` points to |
+| `{"id": "support-triage", "label": "staging"}` | The version `staging` points to |
+| `{"id": "support-triage", "version": 3}` | Version 3, no matter where the labels point |
+
+Set `label` or `version`, but not both.
+`version` can be a number or a string of digits, because the OpenAI SDKs send it as a string.
+
+### Built-in labels
+
+Every prompt has two labels you can't delete:
+
+- **`production`:** What requests get when they don't set a label or version.
+  It starts at version 1, and you choose when it moves.
+- **`latest`:** Always the newest version.
+  Saving a version updates it, so you can't change it yourself.
+
+### Your own labels
+
+You can add your own labels too.
+For example, a `staging` label lets your staging app try a new version before `production` gets it.
+
+**Add a label:** On the prompt's page, click **Add label**, name it, and pick the version it should point to.
+
+**Change a label's version:** In the **Labels** table, pick a new version from the label's dropdown, then click **Save**.
+Apps that use the label get the new version within a few seconds.
+
+**Delete a label:** Open the label's menu in the **Labels** table and click **Delete**.
+Requests that use the label will fail after that, so update your apps first.
+
+With the API, `PUT /prompts/{id}/labels/{label}` adds a label or changes its version, and `DELETE /prompts/{id}/labels/{label}` deletes it.
+
+### A common setup
+
+Give each environment its own label:
+
+| App | Label it sends |
+|---|---|
+| Production app | None, so it gets `production` |
+| Staging app | `staging` |
+| Local development | `latest` |
+
+To try a change, point `staging` at the new version.
+When it looks right, point `production` at the same version.
+
+## What ngrok.ai does with your prompt
+
+Before ngrok.ai sends your request to the model, it fills in the template and combines it with your request.
+It also removes the `prompt` field, so the model never sees it.
+
+Here's how the two fit together:
+
+- **Messages:** The template's messages come first, then your request's messages.
+  The template's system messages go before your request's system text.
+- **Model and settings:** Anything your request sets wins over the template.
+  If neither sets a model, ngrok.ai uses [`ngrok/auto`](/ai-gateway/guides/automatic-model-selection).
+- **Tools:** The template's tools come first, then your request's tools.
+  If both have a tool with the same name, ngrok.ai keeps your request's tool.
+
+### Variables
+
+A request has to send every variable the version uses, and no others.
+A missing or extra variable fails the request.
+
+ngrok.ai inserts each value as plain text.
+If a value contains `{{something}}`, it stays as written and isn't filled in.
+
+### Where you can use prompts
+
+You can use the `prompt` field on these APIs:
+
+- OpenAI Chat Completions (`/v1/chat/completions`)
+- OpenAI Responses (`/v1/responses`)
+- Anthropic Messages (`/v1/messages`)
+- Gemini `generateContent` and Interactions
+- Amazon Bedrock InvokeModel
+
+Any other endpoint returns an invalid request error if the body has a `prompt` field.
+
+A few APIs work a little differently:
+
+- **Gemini `generateContent` and Bedrock InvokeModel:** These name the model in the URL, so they ignore the prompt's model.
+- **Anthropic Messages and Bedrock InvokeModel:** Claude accepts a `temperature` of at most 1, so a prompt with a higher `temperature` fails the request.
+- **Follow-up turns on Responses and Interactions:** A request with `previous_response_id`, `conversation`, or `previous_interaction_id` already includes the prompt's messages from the earlier turn.
+  ngrok.ai adds the prompt's system text and settings again, but not its messages.
+
+## Preview a version
+
+A preview shows the exact request that ngrok.ai sends to the model after it fills in a version's template with your variables.
+Use it to check a version before you point `production` at it.
+A preview doesn't send anything to a model, and it doesn't change your prompt or its labels.
+
+To preview a version, send `POST /prompts/{id}/preview`:
+
+```bash
+curl -X POST https://api.ngrok.ai/prompts/aigpt_2xyzABC123/preview \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "format": "openai-responses",
+    "label": "latest",
+    "variables": {"ticket": "My password reset email never arrived."}
+  }'
+```
+
+The request body has these fields:
+
+- **`format`:** The API your app sends requests to: `openai-chat`, `openai-responses`, `anthropic-messages`, `gemini-generate-content`, `gemini-interactions`, or `bedrock-invoke-model`.
+- **`variables`:** The values to fill in, the same ones your app sends.
+- **`label` or `version`:** Optional.
+  The version to preview.
+  Set one, not both.
+  If you leave both out, you get the version `production` points to, the same one your app gets by default.
+
+## Write a template
+
+The dashboard handles most of this for you.
+If you use the API, a template has these parts:
+
+- **`messages`:** At least one message.
+  Each has a `role` of `system`, `user`, or `assistant`, and some `content`.
+  System messages can go anywhere in the list.
+- **`variables`:** The names of the variables your messages use.
+  Each `{{name}}` in a message needs to be in this list, and each name in the list needs to appear in a message.
+  A name starts with a letter or `_`, followed by letters, numbers, or `_`.
+- **`model`:** Optional.
+  A model or [virtual model](/ai-gateway/guides/virtual-models) name.
+- **`params`:** Optional generation settings: `temperature`, `topP`, `maxOutputTokens`, `responseFormat`, `tools`, and `toolChoice`.
+  If you misspell one, such as `temprature`, the save fails, so a typo never goes unnoticed.
+
+Spaces inside a placeholder are fine, so `{{ticket}}` and `{{ ticket }}` mean the same thing.
+
+## Rename or delete a prompt
+
+To rename a prompt or change its description, edit it on the prompt's page or with the API.
+This doesn't create a new version.
+
+<Warning>
+If you rename a prompt, update your requests to use the new name.
+Requests that use the prompt's ID keep working.
+</Warning>
+
+To delete a prompt, use the **Danger zone** at the bottom of its page, or send `DELETE /prompts/{id}`.
+
+<Danger>
+Deleting a prompt deletes all of its versions and labels, and you can't undo it.
+Requests that reference it will fail with [`ERR_NGROK_AI_GATEWAY_PROMPT_NOT_FOUND`](/errors/err_ngrok_ai_gateway_prompt_not_found).
+</Danger>
+
+## Manage prompts with an AI agent
+
+You can ask an AI agent, such as Claude Code, Codex, or Cursor, to read and change your prompts for you.
+Connect it to the [ngrok MCP server](/mcp-server) at `https://mcp.ngrok.com/mcp` and sign in.
+
+Then ask in plain language, for example:
+
+- "List my prompts and show which version `production` points to for each."
+- "Show me version 3 of `support-triage`, and how it differs from version 2."
+- "Preview the latest version of `support-triage` with this ticket: My password reset email never arrived."
+- "Add a sentence to the `support-triage` system message asking for a one-line reason, and save it as a new version."
+- "Point `production` at version 3 of `support-triage`."
+
+Before the AI agent points a label at another version, renames a prompt, or deletes a label, it tells you what will change and asks you to approve it.
+It can't delete a prompt, so do that in the dashboard or with the API.
+
+If you connect with an [access token](/iam/access-tokens/) instead of signing in, give it the scopes for what you want the AI agent to do:
+
+| Scope | What the AI agent can do | Tools |
+|---|---|---|
+| `ai-gateway:prompts:read` | List and view prompts and versions, and preview a version | `aigw_list_prompts`, `aigw_get_prompt`, `aigw_list_prompt_versions`, `aigw_get_prompt_version`, `aigw_preview_prompt` |
+| `ai-gateway:prompts:write` | Create prompts, save versions, rename prompts, and change or delete labels | `aigw_create_prompt`, `aigw_create_prompt_version`, `aigw_update_prompt`, `aigw_set_prompt_label`, `aigw_delete_prompt_label` |
+
+## Limits and naming rules
+
+A prompt's name:
+
+- Is 1 to 64 characters long.
+- Uses only letters, numbers, `.`, `_`, and `-`.
+- Is unique in your account, ignoring case.
+  Requests ignore case too, so `Support-Triage` and `support-triage` are the same prompt.
+- Can't start with `aigpt_`, since prompt IDs use that prefix.
+
+A request's `id` can be the prompt's name or its ID.
+You can copy the ID from the **Details** section of the prompt's page.
+
+A description is optional and can be up to 255 characters.
+
+A label's name uses lowercase letters, numbers, `.`, `_`, and `-`, up to 64 characters.
+
+Each account has these limits:
+
+| Limit | Value |
+|---|---|
+| Prompts per account | 100 |
+| Versions per prompt | 1,000 |
+| Your own labels per prompt, not counting `production` and `latest` | 20 |
+| Size of one version | 256 KiB |
+| Total size of all versions in an account | 64 MiB |
+| Filled-in message text in a preview | 1 MiB |
+
+A request that uses a prompt still has the 32 MiB request size limit, and that includes the filled-in template.
+
+## API scopes
+
+The [ngrok.ai API](/ai-gateway/api-reference/overview) uses two scopes for prompts:
+
+| Scope | What it allows |
+|---|---|
+| `ai-gateway:prompts:read` | List and view prompts and versions, and preview a version |
+| `ai-gateway:prompts:write` | Create, rename, and delete prompts, save versions, and change or delete labels |
+
+These scopes are only for managing prompts at `https://api.ngrok.ai`.
+To use a prompt in a request to `https://gateway.ngrok.ai`, you only need an access key.
+ngrok.ai looks up the prompt in the access key's account.
+
+## Troubleshooting
+
+### Errors from requests that use a prompt
+
+| Error | What it means |
+|---|---|
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NOT_FOUND`](/errors/err_ngrok_ai_gateway_prompt_not_found) | No prompt in the access key's account has that name or ID. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LABEL_NOT_FOUND`](/errors/err_ngrok_ai_gateway_prompt_label_not_found) | The prompt has no label with that name. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VERSION_NOT_FOUND`](/errors/err_ngrok_ai_gateway_prompt_version_not_found) | The prompt has no version with that number. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VARIABLE_REQUIRED`](/errors/err_ngrok_ai_gateway_prompt_variable_required) | The request left out a variable the version uses. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VARIABLE_NOT_FOUND`](/errors/err_ngrok_ai_gateway_prompt_variable_not_found) | The request sent a variable the version doesn't use. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_PARAM_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_prompt_param_unsupported) | The version sets something the API can't take, such as a `temperature` above 1 on Anthropic Messages. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LOOKUP_UNAVAILABLE`](/errors/err_ngrok_ai_gateway_prompt_lookup_unavailable) | ngrok.ai couldn't read your prompts. Retry the request. |
+
+A `prompt` field that sets both `version` and `label`, has a field ngrok.ai doesn't know, or sends a variable value that isn't a string returns an invalid request error that names the problem.
+
+### Errors from the API and dashboard
+
+| Error | What it means |
+|---|---|
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NAME_REQUIRED`](/errors/err_ngrok_ai_gateway_prompt_name_required) | The prompt has no name. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NAME_ILLEGAL_CHARACTER`](/errors/err_ngrok_ai_gateway_prompt_name_illegal_character) | The name uses a character other than letters, numbers, `.`, `_`, or `-`. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NAME_TOO_LONG`](/errors/err_ngrok_ai_gateway_prompt_name_too_long) | The name is longer than 64 characters. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NAME_NOT_ALLOWED`](/errors/err_ngrok_ai_gateway_prompt_name_not_allowed) | The name starts with `aigpt_`. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_NAME_ALREADY_EXISTS`](/errors/err_ngrok_ai_gateway_prompt_name_already_exists) | Another prompt in your account has that name, ignoring case. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_DESCRIPTION_TOO_LONG`](/errors/err_ngrok_ai_gateway_prompt_description_too_long) | The description is longer than 255 characters. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_DESCRIPTION_ILLEGAL_CHARACTER`](/errors/err_ngrok_ai_gateway_prompt_description_illegal_character) | The description contains a NUL character. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VERSION_INVALID`](/errors/err_ngrok_ai_gateway_prompt_version_invalid) | The template breaks a rule, such as a variable that no message uses. The error message names the problem. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VERSION_TOO_LARGE`](/errors/err_ngrok_ai_gateway_prompt_version_too_large) | The version is larger than 256 KiB. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_prompt_limit_exceeded) | Your account already has 100 prompts. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_VERSION_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_prompt_version_limit_exceeded) | The prompt already has 1,000 versions. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_STORAGE_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_prompt_storage_limit_exceeded) | Your prompt versions would take more than 64 MiB in total. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LABEL_NAME_ILLEGAL_CHARACTER`](/errors/err_ngrok_ai_gateway_prompt_label_name_illegal_character) | The label name breaks the label naming rules. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LABEL_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_prompt_label_limit_exceeded) | The prompt already has 20 of your own labels. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LABEL_LATEST_NOT_ALLOWED`](/errors/err_ngrok_ai_gateway_prompt_label_latest_not_allowed) | You tried to change or delete `latest`. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_LABEL_BUILT_IN_NOT_ALLOWED`](/errors/err_ngrok_ai_gateway_prompt_label_built_in_not_allowed) | You tried to delete `production`. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_PREVIEW_FORMAT_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_prompt_preview_format_unsupported) | The `format` in a preview isn't one of the supported formats. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_PREVIEW_VERSION_LABEL_CONFLICT`](/errors/err_ngrok_ai_gateway_prompt_preview_version_label_conflict) | A preview set both `version` and `label`. |
+| [`ERR_NGROK_AI_GATEWAY_PROMPT_PREVIEW_TOO_LARGE`](/errors/err_ngrok_ai_gateway_prompt_preview_too_large) | The filled-in messages in a preview would be larger than 1 MiB. |
