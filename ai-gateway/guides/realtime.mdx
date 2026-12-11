@@ -1,0 +1,182 @@
+---
+title: Use OpenAI Realtime Sessions with the AI Gateway
+sidebarTitle: Realtime Sessions
+description: Open OpenAI Realtime voice sessions through the AI Gateway over WebSocket with your own OpenAI key, and see each response in AI Gateway activity.
+---
+
+The AI Gateway relays OpenAI Realtime sessions over WebSocket.
+Your server app keeps the OpenAI SDK's realtime client and changes only the base URL.
+Each session shows in AI Gateway activity as one row, with the usage and cost of each response.
+
+OpenAI shuts down its text-to-speech models (`tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts`) on January 6, 2027, and the older `gpt-realtime`, `gpt-realtime-mini`, `gpt-4o-realtime`, and `gpt-4o-mini-realtime` models on January 20, 2027.
+OpenAI names `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` as their replacements.
+If you move voice work to them, you can route it through the gateway from the start.
+See [OpenAI's deprecations](https://developers.openai.com/api/docs/deprecations).
+
+<Warning>
+Realtime sessions aren't available yet.
+Until they are, the gateway answers `/v1/realtime` with an unsupported-surface error.
+</Warning>
+
+<Note>
+Realtime sessions use your own OpenAI key (BYOK).
+The gateway never sends a session to an ngrok-managed key.
+</Note>
+
+## Before you start
+
+- An [access key](/ai-gateway/concepts/access-keys).
+- An [OpenAI provider key](/ai-gateway/guides/attaching-provider-keys) attached to that access key.
+- [Credits](/ai-gateway/concepts/credits) for the gateway processing fee.
+- A server app.
+  The gateway refuses WebSocket upgrades from another origin, so a browser page can't open a session.
+- Zero data retention off.
+  The gateway refuses a session from an account with zero data retention on, with `400` and `ERR_NGROK_AI_GATEWAY_ENDPOINT_ZERO_DATA_RETENTION_UNSUPPORTED`.
+
+## Install the SDK
+
+The realtime clients need a WebSocket library, which the SDKs don't install by default.
+
+<CodeGroup>
+```bash Python
+pip install "openai[realtime]"
+```
+
+```bash TypeScript
+npm install openai ws
+```
+</CodeGroup>
+
+## Open a session
+
+Point the SDK at `https://gateway.ngrok.ai/v1` and pass your access key.
+The SDK connects to `wss://gateway.ngrok.ai/v1/realtime?model=MODEL`.
+
+<CodeGroup>
+```python Python highlight={5-6}
+import asyncio
+from openai import AsyncOpenAI
+
+client = AsyncOpenAI(
+    base_url="https://gateway.ngrok.ai/v1",
+    api_key="ng-xxxxx-g1-xxxxx",  # Your access key
+)
+
+async def main():
+    async with client.realtime.connect(model="gpt-realtime-2.1") as connection:
+        await connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
+        await connection.conversation.item.create(
+            item={
+                "type": "message",
+                "role": "user",
+                "content": [{"type": "input_text", "text": "Say hello."}],
+            }
+        )
+        await connection.response.create()
+        async for event in connection:
+            if event.type == "response.output_text.delta":
+                print(event.delta, end="", flush=True)
+            elif event.type == "response.done":
+                break
+
+asyncio.run(main())
+```
+
+```typescript TypeScript highlight={5-6}
+import OpenAI from "openai";
+import { OpenAIRealtimeWS } from "openai/realtime/ws";
+
+const client = new OpenAI({
+  baseURL: "https://gateway.ngrok.ai/v1",
+  apiKey: "ng-xxxxx-g1-xxxxx", // Your access key
+});
+
+const rt = new OpenAIRealtimeWS({ model: "gpt-realtime-2.1" }, client);
+
+rt.socket.on("open", () => {
+  rt.send({ type: "session.update", session: { type: "realtime", output_modalities: ["text"] } });
+  rt.send({
+    type: "conversation.item.create",
+    item: { type: "message", role: "user", content: [{ type: "input_text", text: "Say hello." }] },
+  });
+  rt.send({ type: "response.create" });
+});
+
+rt.on("response.output_text.delta", (event) => process.stdout.write(event.delta));
+rt.on("response.done", () => rt.close());
+rt.on("error", (err) => console.error(err));
+```
+</CodeGroup>
+
+In Node, use `OpenAIRealtimeWS` from `openai/realtime/ws`.
+`OpenAIRealtimeWebSocket` sends the key only in a WebSocket subprotocol, and the gateway doesn't read keys from there.
+Add an `error` listener.
+Without one, a gateway error such as a session limit ends the Node process.
+
+The `101` response carries `Ngrok-AIG-Session-Id`, the ID of the session.
+
+OpenAI accepts the upgrade of a key it refuses, and then sends an error.
+The gateway reads that first message before it answers your app, so a refused key [fails over](/ai-gateway/guides/key-selection-failover) to the next provider key as a request does.
+After the handshake, a session never fails over, because OpenAI holds its state.
+
+## Find the session in activity
+
+Open [Activity](https://app.ngrok.ai/activity) on app.ngrok.ai.
+A session shows as one row with the **Realtime** badge.
+Open it to see each response in the session with its time and cost, and the session's total tokens.
+The session shows **Live** while it has written a response in the last 10 minutes.
+
+Each response counts as one request in Usage Overview.
+
+With [request capture](/ai-gateway/guides/account-settings#request-capture) on, open a response to see the session's events up to that response on the **Conversation** tab.
+A capture holds no audio: each audio item shows as a placeholder with its size and SHA-256 hash.
+
+## Supported models
+
+| Provider | Models |
+| -------- | ------ |
+| OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-2`, `gpt-realtime-1.5` |
+
+You must name a model in the `model` query parameter.
+Sessions can't use `ngrok/auto` or a model on a [custom provider](/ai-gateway/concepts/custom-providers).
+If the access key has no OpenAI provider key, the handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
+
+## Limits
+
+| Limit | Value | What happens |
+| ----- | ----- | ------------ |
+| Concurrent sessions per account | At least 20 | The handshake fails with `429` and [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSIONS_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_sessions_limit_exceeded). Contact support to ask for a higher limit. |
+| Session length | 60 minutes | OpenAI ends the session at its own 60-minute limit, and the gateway relays OpenAI's `error` event and close. If the session is still open 30 seconds later, the gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_DURATION_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_duration_limit_exceeded), then closes with code `1000`. |
+| Idle time | 10 minutes with no messages in either direction | The gateway sends an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_SESSION_IDLE_LIMIT_EXCEEDED`](/errors/err_ngrok_ai_gateway_realtime_session_idle_limit_exceeded), then closes with code `1000`. |
+| Message size | 16 MiB per message | A message over the limit gets an `error` event with [`ERR_NGROK_AI_GATEWAY_REALTIME_CLIENT_FRAME_TOO_LONG`](/errors/err_ngrok_ai_gateway_realtime_client_frame_too_long) and a close with code `1009`. Send audio in smaller chunks. |
+
+When the gateway has no room for a new session, the handshake fails with `503` and [`ERR_NGROK_AI_GATEWAY_REQUEST_CAPACITY_UNAVAILABLE`](/errors/err_ngrok_ai_gateway_request_capacity_unavailable).
+Retry after a short wait.
+
+When the gateway has no room for a large message during a session, it sends an `error` event with `ERR_NGROK_AI_GATEWAY_REALTIME_FRAME_CAPACITY_UNAVAILABLE` and closes with code `1013`.
+Open a new session, or send the data in smaller messages.
+
+## Deploys
+
+When ngrok deploys the gateway, an open session keeps running for up to 60 minutes.
+If it's still open after that, the gateway closes it with code `1001`.
+Before it closes, it cancels the responses still running and bills the tokens OpenAI reports for them.
+Reconnect to open a new session.
+Your app should reconnect after any `1001` close.
+
+## Billing
+
+OpenAI bills your key for the model's usage.
+Your credits pay the gateway [processing fee](/ai-gateway/faq#how-much-is-the-processing-fee) on the tokens of each response.
+The gateway writes usage at each `response.done`, so the cost of a session shows while it's open.
+If the session closes while a response is still running, the gateway asks OpenAI to cancel it and bills the tokens OpenAI reports.
+
+Input audio transcription (`session.audio.input.transcription`) passes through to OpenAI.
+OpenAI bills it to your key, and the gateway charges no processing fee for it.
+
+## Related
+
+- [OpenAI SDK](/ai-gateway/sdks/openai)
+- [Bring your own keys](/ai-gateway/concepts/bring-your-own-keys)
+- [Error codes](/ai-gateway/reference/error-codes)
+- [Debugging](/ai-gateway/guides/debugging)
