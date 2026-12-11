@@ -1,0 +1,171 @@
+---
+title: Compute Pools
+icon: server
+description: Learn how to create, resize, and delete a compute pool for ngrok Ship in your own cloud account, and how to put an app on one.
+---
+
+A compute pool is the group of machines your app runs on in ngrok Ship.
+The machines are in your own cloud account, and your cloud provider bills you for them.
+Ship creates them when you create the pool.
+
+A runner connects the machines in a pool to Ship.
+On a virtual machine pool, Ship installs one runner on each machine.
+On a Kubernetes pool, Ship installs one runner in the cluster.
+
+## Who does what
+
+Two people usually work with a compute pool:
+
+- **The person who owns the cloud account**: connects the cloud provider to ngrok and creates the pool.
+  The sections about creating, resizing, and deleting a pool are written for this person.
+- **An app developer**: names a pool when they create an app or an environment.
+  A developer needs one thing from the pool's owner: the pool's name, which is the text in its **Description** field.
+
+Ship doesn't enforce this split.
+Any member of your ngrok account with the Read/Write [Developer role](/iam/rbac#developer) can create, resize, and delete compute pools.
+
+## Supported providers
+
+You can create these kinds of compute pool in the ngrok dashboard.
+
+| Pool kind | What Ship creates in your account | How you connect the account |
+| --- | --- | --- |
+| **DigitalOcean Droplets** | Virtual machines | OAuth sign-in |
+| **DigitalOcean DOKS** | A Kubernetes cluster | OAuth sign-in |
+| **Linode VMs** | Virtual machines | OAuth sign-in |
+| **Linode LKE** | A Kubernetes cluster | OAuth sign-in |
+| **Hetzner** | Cloud servers | API token |
+| **Vultr Cloud Compute** | Virtual machines | API key |
+| **Vultr VKE** | A Kubernetes cluster | API key |
+| **Scaleway Instances** | Virtual machines | Secret key |
+| **Scaleway Kapsule** | A Kubernetes cluster | Secret key |
+| **Lambda AI** | GPU virtual machines | API key |
+| **CoreWeave CKS** | A VPC and a Kubernetes cluster | API access token |
+| **RunPod** | Pods, with GPU or CPU compute | API key |
+| **Amazon ECS** | A new ECS cluster, or services in a cluster you already run. Follow the setup in the dashboard. | IAM role |
+
+The dashboard also lists providers with a **Coming soon** badge, which you can't create a pool on yet.
+
+Self-hosted compute pools are available by contacting ngrok.
+
+## Create a compute pool
+
+This example creates a pool of DigitalOcean Droplets.
+
+<Warning>
+An AI agent can't create a compute pool through the ngrok MCP server yet.
+The request fails with an error that says your credentials are missing the `service-users:write` scope.
+Create the pool in the ngrok dashboard.
+</Warning>
+
+1. In the ngrok dashboard, open [New Compute Pool](https://dashboard.ngrok.com/ship/pools/new) and select **DigitalOcean Droplets**.
+1. If your DigitalOcean account isn't connected yet, select **Connect DigitalOcean**, sign in to DigitalOcean, and approve the connection.
+1. Under **Droplet Configuration**, choose an **Instance Type**, a **Region**, and an **Instance Count**.
+1. Under **Details**, change the **Description** if you want a different name, then select **Create Compute Pool**.
+
+Here's what to choose:
+
+- **Instance Type**: the size of each Droplet.
+  The default is `s-2vcpu-2gb`.
+  In testing, one Droplet of that size ran three small apps at once.
+- **Region**: where DigitalOcean runs the Droplets.
+  The default is `nyc1`.
+- **Instance Count**: how many Droplets the pool has, from 1 to 10.
+  The default is 1, and DigitalOcean bills you for each Droplet.
+- **Description**: the pool's name.
+  The dashboard suggests one made from the provider, instance type, and region, such as `DigitalOcean s-2vcpu-2gb in nyc1`.
+  You type this name to confirm when you delete the pool.
+
+The dashboard opens the pool's page, which shows each provisioning step: creating the virtual machines, waiting for them to become ready, and waiting for their runners to connect.
+The pool is ready when its status is **Available**.
+In testing, one `s-2vcpu-2gb` Droplet in `nyc1` was available in about three minutes.
+
+To rename a pool later, edit its name at the top of the pool's page.
+
+## Pool status
+
+Each pool has one status, which the dashboard shows in the [Compute Pools](https://dashboard.ngrok.com/ship/pools) list and on the pool's page.
+
+| Status | What it means |
+| --- | --- |
+| **Provisioning** | Ship is creating the pool's machines and waiting for its runners to connect. |
+| **Available** | The pool is ready to run apps. |
+| **Updating** | Ship is changing the pool's node count. The pool keeps running your apps. |
+| **Degraded** | Some of the pool's runners are offline. The pool can still take some work. |
+| **Runners offline** | None of the pool's runners is online. |
+| **Error** | A step failed while Ship was creating or resizing the pool. The pool's page shows the error and says whether ngrok retries it automatically. |
+| **Failed** | Provisioning stopped, because of an error that retrying can't fix or because it didn't finish within an hour. Nothing changes until you delete the pool. |
+| **Deleting** | Ship is deleting the pool. |
+
+## Put an app on a pool
+
+An app runs on the compute pools its environment is assigned to.
+An app that isn't assigned to a pool with a runner online has nowhere to run, so its release never starts.
+
+To assign a pool, choose one of these:
+
+- **Through the ngrok MCP server**: name the pool in the prompt that creates the app or environment, as the create prompt in the [quickstart](/ship/quickstart) does.
+  For example, add this sentence to the prompt:
+
+  ```txt wrap
+  Run it on my compute pool named YOUR_POOL_NAME.
+  ```
+
+- **In the ngrok dashboard**: when you create an app, select **Add compute pool** under **Compute pools** and choose the pool.
+  For an environment that already exists, open the environment's **Settings** tab and change the pools under **Compute pools**.
+
+If you create an app or environment without a pool, Ship assigns it to a pool named `default`, and creates that pool if your account doesn't have one.
+A new `default` pool has no machines and no runner, and its status in the dashboard is **Needs runner**.
+An app on it has nowhere to run.
+
+## Change the size of a pool
+
+You can change how many nodes a pool has while the pool is running.
+The count can be from 1 to 10 for every pool kind except CoreWeave CKS, where your CoreWeave quota sets the limit.
+
+1. Open your pool from [Compute Pools](https://dashboard.ngrok.com/ship/pools) and go to its **Settings** tab.
+1. Under **Capacity**, enter the new node count.
+   On a Droplet pool, the field is named **Nodes**.
+1. Select **Save changes**.
+
+The pool's status is **Updating** until the change finishes, and the pool keeps running your apps.
+
+Your AI agent can also change the node count through the ngrok MCP server:
+
+```txt wrap
+Change my Ship compute pool named YOUR_POOL_NAME to 2 nodes.
+```
+
+Keep these limits in mind:
+
+- You can't change a pool's instance type or region after you create it.
+  To use a different one, create a new pool.
+- Ship has no autoscaling.
+  A pool keeps the node count you set.
+- RunPod and Amazon ECS pools have no node count to change.
+
+## Delete a compute pool
+
+<Warning>
+Deleting a compute pool stops every app that runs on it, and the dashboard doesn't warn you about them.
+Check which apps use the pool first.
+</Warning>
+
+To see which apps use a pool, open the pool's page.
+On the **Overview** tab, the **Replicas** section names each app and environment that uses the pool, such as `YOUR_APP_NAME / main`.
+The section shows up to four, and the pool's **Replicas** tab lists every replica.
+
+1. Open your pool from [Compute Pools](https://dashboard.ngrok.com/ship/pools) and go to its **Settings** tab.
+1. Under **Danger Zone**, type the pool's description to confirm.
+1. Select **Delete compute pool**.
+
+Ship deletes the machines it created in your cloud account.
+It also removes the pool from every environment that used it, so those apps stay in your ngrok account with no compute pool until you assign them to another one.
+
+The ngrok MCP server has no tool that deletes a compute pool, so you delete pools in the dashboard.
+
+## Next steps
+
+- [Ship quickstart](/ship/quickstart): Create a Droplet pool and deploy a sample app to it.
+- [How Ship works](/ship/how-it-works): See how a push becomes a build, a release, and a rollout on your pool.
+- [Ship tools for the ngrok MCP server](/mcp-server/ship): See what your AI agent can check and change, including compute pools.

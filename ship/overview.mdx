@@ -1,0 +1,86 @@
+---
+title: Ship
+sidebarTitle: Overview
+icon: house
+description: Learn what ngrok Ship is, which parts run in your GitHub and cloud accounts, what your app needs to run on it, and what Ship leaves out.
+---
+
+ngrok Ship puts an app from a GitHub repository online.
+Ship builds your app in your own GitHub Actions, runs it on compute in your own cloud account, and serves it at an ngrok URL.
+After the first release, every push to the branch your app deploys from starts a new release.
+
+You work with Ship through your AI agent and the [ngrok MCP server](/mcp-server), or in the [ngrok dashboard](https://dashboard.ngrok.com).
+
+<Card title="Quickstart" icon="rocket" href="/ship/quickstart" horizontal>
+  Deploy a sample app to a DigitalOcean Droplet, then push a change and watch it go live.
+</Card>
+
+<Info>
+Ship is in early access, and ngrok turns it on for each account.
+To ask for access, join the waitlist at [ngrok.com/ship](https://ngrok.com/ship).
+</Info>
+
+## What runs where
+
+Ship splits the work between your GitHub account, your cloud account, and ngrok.
+
+- **The build runs in your GitHub Actions**: Ship opens a pull request that adds one workflow file to your repository.
+  The workflow builds your app's container image with [ngrok/ship-action](https://github.com/ngrok/ship-action) and reports the image to Ship.
+- **The image goes to a registry**: By default, the workflow pushes the image to a private registry that ngrok manages for your account.
+- **Replicas run in your cloud account**: A compute pool is the group of machines your app runs on.
+  For example, Ship can create a pool of Droplets in your DigitalOcean account, and DigitalOcean bills you for them.
+  A runner on each Droplet connects to ngrok and starts your app's replicas.
+  See [Compute pools](/ship/compute-pools) for the other providers.
+- **Traffic enters through ngrok**: ngrok serves your app's endpoint URL and forwards requests to your app's replicas.
+  The default URL is `https://YOUR_APP_NAME.ngrok.app`.
+
+<Warning>
+Your app's URL is public by default.
+Anyone who has the URL can reach your app, because Ship doesn't put authentication in front of it unless you add it.
+</Warning>
+
+## What your app needs
+
+To run on Ship, your app needs:
+
+- **A GitHub repository**: You need to be able to install the ngrok GitHub App on it and merge a pull request.
+- **GitHub Actions turned on**: That's where Ship builds your app.
+- **A `Dockerfile` on the branch you deploy**: The workflow builds your app's image from it.
+  Without one, Ship can build a directory where it detects an application.
+- **A web server that listens on the port in `PORT`**: You choose the port when you create the app, and Ship passes it to each replica in the `PORT` environment variable.
+  Your app can serve plain HTTP on that port, and ngrok serves its URL over HTTPS.
+- **No data that it keeps on local disk**: Ship has no volumes.
+
+## What Ship doesn't have
+
+Check this list before you start, because each item changes how you build your app.
+
+- **Volumes**: Files a replica writes are gone when Ship replaces it.
+  Keep anything that must last in a service outside the replica.
+- **Managed databases**: Ship doesn't run a database for you.
+  Use a database from another provider and give your app its connection string in an environment variable.
+  See [Databases](/ship/databases).
+- **Cron or scheduled jobs**: Ship can't run a command on a schedule.
+  Scheduled work needs a scheduler inside your app or a service outside Ship.
+- **Autoscaling**: An app runs the number of replicas you set, and a compute pool has the number of machines you set.
+  Ship doesn't change either number on its own, so you change them yourself when your traffic changes.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/ship/quickstart">
+    Deploy a sample app to a DigitalOcean Droplet, then push a change and watch it go live.
+  </Card>
+  <Card title="How Ship works" icon="gears" href="/ship/how-it-works">
+    See what happens between a push to your repository and a live release.
+  </Card>
+  <Card title="Compute pools" icon="server" href="/ship/compute-pools">
+    Choose a cloud provider and create the machines your apps run on.
+  </Card>
+  <Card title="Ship tools for the ngrok MCP server" icon="robot" href="/mcp-server/ship">
+    Have your AI agent create, check, and update Ship apps for you.
+  </Card>
+  <Card title="Databases" icon="database" href="/ship/databases">
+    Connect your app to a database from another provider, with Neon as the example.
+  </Card>
+</Columns>

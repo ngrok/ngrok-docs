@@ -1,0 +1,160 @@
+---
+title: Connect a Database
+sidebarTitle: Databases
+icon: database
+description: Connect an ngrok Ship app to a hosted Neon Postgres database by storing its connection string as a secret and reading it from an environment variable.
+---
+
+ngrok Ship doesn't run databases, and it has no volumes, so files a replica writes are gone when Ship replaces it.
+To keep data, connect your app to a database that's hosted somewhere else.
+
+This page uses [Neon](https://neon.com), a hosted Postgres service, and two MCP servers connected to the same AI agent.
+Neon's MCP server creates the database.
+The ngrok MCP server stores the connection string as a secret and sets your app's environment variable.
+Any hosted database works the same way once you have its connection string.
+
+## How it works
+
+You store the connection string as a secret in an ngrok [vault](/gateway/traffic-policy/secrets).
+An environment variable on your app's environment refers to that secret by vault name and secret name:
+
+```txt
+${secrets.get('YOUR_VAULT_NAME', 'YOUR_SECRET_NAME')}
+```
+
+Ship stores the expression as you wrote it, not the secret's value.
+It reads the secret when it starts a new replica, and your app reads the variable like any other environment variable.
+
+If the vault or the secret doesn't exist, Ship can't start the replica, and the rollout fails with a reason that starts with "envvar resolution failed."
+The reason names the variable, the secret, and the vault.
+
+## What you'll need
+
+- A Ship app that's already deployed.
+  See the [Ship quickstart](/ship/quickstart).
+- A Neon account.
+- An AI agent with two MCP servers connected: the [ngrok MCP server](/mcp-server#quickstart) and Neon's MCP server.
+  To add Neon's, see [Neon MCP Server](https://neon.com/docs/ai/neon-mcp-server) in Neon's documentation.
+
+Neon recommends its MCP server for development and testing, not for production databases.
+
+<Warning>
+Keep the connection string out of the conversation with your AI agent, because it includes your database password.
+The ngrok MCP server never takes a secret's value through the conversation.
+Neon's MCP server shows connection strings in its tool results by default, and Neon notes that those results reach your AI client's model provider and its transcript.
+To hide them, connect Neon's server with its `secrets=none` setting, which Neon's page describes.
+
+Don't hand your AI agent the whole job in one request, such as "Connect my Ship app to a Neon database."
+With both MCP servers connected, an AI agent can read the connection string from Neon and set `DATABASE_URL` to the string itself.
+Ship keeps a variable's value as a plain setting, not as a secret, so the password shows each time anyone reads the environment, your AI agent included.
+Use the prompts on this page instead, which set the variable to the `secrets.get` expression.
+</Warning>
+
+## Connect your app to Neon
+
+<Steps titleSize="h3">
+  <Step title="Create the database">
+    Ask your AI agent:
+
+    ```txt wrap
+    Create a Neon project named YOUR_APP_NAME. Tell me its name and ID, but don't show me its connection string.
+    ```
+
+    Neon's MCP server creates the project with its `create_project` tool.
+
+    Then get the connection string yourself.
+    In the Neon Console, open the project, select **Connect**, and copy the connection string from **Connect to your branch**.
+    Copy the whole string, which has this shape and can end with options after the database name:
+
+    ```txt
+    postgresql://USER:PASSWORD@HOST/DBNAME
+    ```
+  </Step>
+
+  <Step title="Store the connection string as a secret">
+    Ask your AI agent:
+
+    ```txt wrap
+    Create an ngrok vault named YOUR_APP_NAME-secrets. Then create a secret named database-url in that vault.
+    ```
+
+    The AI agent creates the vault, then gives you a link to the ngrok dashboard.
+    It can't pass the connection string from Neon's server to ngrok's, because the ngrok tool that creates a secret doesn't accept a value.
+    The value never goes through the conversation, and you type it in the dashboard instead.
+
+    Open the link.
+    The **New Secret** form has the secret's name filled in.
+    Paste the connection string into **Value**, then select **Create Secret**.
+
+    The secret doesn't exist until you save the form.
+    Tell your AI agent that you're done, and it checks that the secret is there.
+  </Step>
+
+  <Step title="Set the environment variable">
+    Ask your AI agent:
+
+    ```txt wrap
+    On the environment of my Ship app YOUR_APP_NAME, add an environment variable named DATABASE_URL with the value ${secrets.get('YOUR_APP_NAME-secrets', 'database-url')}.
+    Keep every environment variable that the environment already has.
+    ```
+
+    Keep the second sentence.
+    The tool that updates an environment replaces all of its variables at once.
+    An AI agent that sends only `DATABASE_URL` removes the others, including the `NGROK_` variables that every environment starts with.
+
+    Ship checks the expression's syntax when it saves the variable, but it doesn't look for the secret until it starts a replica.
+    Changing an environment's variables starts a new release on its own, so you don't need to push again.
+  </Step>
+
+  <Step title="Check that the app can reach the database">
+    Ask your AI agent:
+
+    ```txt wrap
+    Show me the latest release of my Ship app YOUR_APP_NAME. Is it live? Show me the replica's logs too.
+    ```
+
+    The latest release is the one your change started, and it's live when its rollout has succeeded.
+    A live release means that Ship read the secret and started your app with `DATABASE_URL` set.
+    It doesn't mean that your app connected to the database, so read the replica's logs for what your app prints when it connects.
+
+    The [quickstart](/ship/quickstart)'s sample app doesn't open a database connection.
+    Its page shows only whether `DATABASE_URL` is set, so test the connection with your own app.
+
+    If the rollout failed with "envvar resolution failed," check that the names in the expression match a vault and a secret in your account.
+    Your previous release keeps running.
+    Ship doesn't retry a failed rollout on its own.
+    Correcting the variable starts a new release.
+    If you created a missing secret instead, push a commit to start one.
+
+    By default, Neon accepts connections from any IP address.
+    If you set up Neon's IP Allow feature, Neon accepts connections only from the addresses on your allowlist.
+  </Step>
+</Steps>
+
+## Change or rotate the secret
+
+To change the connection string, ask your AI agent:
+
+```txt wrap
+Send me a link to set a new value for the secret database-url in my ngrok vault YOUR_APP_NAME-secrets.
+```
+
+The AI agent gives you a link to the ngrok dashboard again.
+The link opens the secret's page, which shows the value as dots and has no field to type in.
+Select the pencil icon at the top of the page to open the **Update Secret** form.
+Paste the new connection string into **Value**, then select **Save**.
+
+Changing the value doesn't start a release.
+A running replica keeps the value it started with, and Ship reads the secret again only when it starts a new replica.
+To roll out the new value, start a new release in one of these ways:
+
+- Push a commit to the branch your environment deploys from.
+- In the ngrok dashboard, open your app's environment, select **Actions**, then select **Redeploy live deployment…** and confirm.
+
+Keep the old credentials working in Neon until the new release is live, because the running replicas still use them.
+
+## Next steps
+
+- [Ship tools for the ngrok MCP server](/mcp-server/ship): See what your AI agent can do with your Ship apps.
+- [How Ship works](/ship/how-it-works): See how Ship builds, runs, and serves your app.
+- [Vaults and secrets](/gateway/traffic-policy/secrets): Learn how ngrok stores secrets and how to manage vaults.
