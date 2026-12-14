@@ -1,14 +1,15 @@
 ---
 title: ngrok Agent Command Line Interface (CLI)
 sidebarTitle: CLI
+description: Look up the usage, examples, and flags for every ngrok CLI command, including ngrok http, ngrok config, and ngrok service.
 ---
 
-{/* This file is generated. Do not edit it directly. The templates can be edited in the ngrok-private repo */}
+{/* This file is generated from data/generated/cli.json by custom/scripts/generate-cli-pages.js. Don't edit it directly. */}
 
-# ngrok Agent Command Line Interface (CLI)
+# ngrok Command Line Interface (CLI)
 
-The ngrok agent CLI offers built-in commands for interfacing with the ngrok API. These API commands have been separated into
-the [ngrok agent CLI API page](/gateway/agent/cli-api) for convenience. For more information about the ngrok API and interfacing with it directly, see [the ngrok api page](/gateway/agent/api).
+The ngrok CLI offers built-in commands for interfacing with the ngrok API. These API commands have been separated into
+the [ngrok CLI API page](/gateway/agent/cli-api) for convenience. For more information about the ngrok API and interfacing with it directly, see [the ngrok api page](/gateway/agent/api).
 
 ## ngrok
 
@@ -35,7 +36,7 @@ ngrok [command] [flags]
 # forward http traffic from assigned public URL to local port 80
 ngrok http 80
 
-# choose a URL instead of random assignment
+# choose a URL instead of using your dev domain
 ngrok http 8080 --url https://baz.ngrok.dev
 
 # manipulate traffic to your endpoint with a traffic policy file
@@ -78,6 +79,7 @@ ngrok start foo bar baz
 | [diagnose](#ngrok-diagnose)    | diagnose connection issues                                          |
 | [http](#ngrok-http)    | start an HTTP tunnel                                          |
 | [service](#ngrok-service)    | run and control an ngrok service on a target operating system                                          |
+| [setup](#ngrok-setup)    | set up other tools to work with ngrok                                          |
 | [start](#ngrok-start)    | start endpoints or tunnels by name from the configuration file                                          |
 | [tcp](#ngrok-tcp)    | start a TCP tunnel                                          |
 | [tls](#ngrok-tls)    | start a TLS tunnel                                          |
@@ -202,7 +204,7 @@ a working config file out of the box.
 
 You can find your authtoken in the [getting started section of the ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
 The ngrok service requires that you [sign up for an account](https://dashboard.ngrok.com/) to connect with an agent. Some advanced service 
-features require a paid account. In order to associate your agent with an account, it must pass a secret token to the ngrok service when it starts up. Instead of passing this authtoken on every invocation, you may use this command to save it into your configuration file so that your agent always authenticates you properly.
+features require a paid account. To associate your agent with an account, it must pass a secret token to the ngrok service when it starts up. Instead of passing this authtoken on every invocation, you may use this command to save it into your configuration file so that your agent always authenticates you properly.
 
 ### Usage
 
@@ -253,8 +255,8 @@ ngrok config add-connect-url agent.example.com:443
 The ngrok config add-server-addr command updates the server address (server_addr) in the configuration file. This is useful when your account is using Custom Agent Ingress and you need to configure the server_addr to point to your new ingress domain.
 
 *See Also*:
-[`server_addr`](/gateway/agent/config/#server-addr)
-[Custom Agent Ingress](/gateway/agent/connect-url/)
+[`server_addr`](/gateway/agent/config#server-addr)
+[Custom Agent Ingress](/gateway/agent/connect-url)
 
 ### Usage
 
@@ -385,9 +387,9 @@ ngrok diagnose [flags]
 
 | Flag              | Description                             |
 | ----------------- | --------------------------------------- |
-|  `--6`,  `--ipv6` | Enable testing of IPV6 addresses |
-|  `--r`,  `--region` | ngrok server region [auto, us, eu, au, ap, sa, jp, in, us-cal-1, eu-lon-1, all] |
-|  `--w`,  `--write-report` | Write a JSON report |
+|  `-6`,  `--ipv6` | Enable testing of IPV6 addresses |
+|  `-r`,  `--region` | ngrok server region [auto, us, eu, au, ap, sa, jp, in, us-cal-1, eu-lon-1, all] |
+|  `-w`,  `--write-report` | Write a JSON report |
 |  `--config` | path to config files; they are merged if multiple |
 
 
@@ -416,7 +418,7 @@ ngrok http [address:port | port] [flags]
 ### Example
 
 ```sh
-# forward traffic from a randomly assigned URL to port 8080
+# forward traffic from your dev domain to port 8080
 ngrok http 8080
 
 # forward to another host on the network with a host:port address
@@ -425,8 +427,8 @@ ngrok http servername.local:9000
 # forward to an https server
 ngrok http https://localhost:8443
 
-# choose your endpoint URL instead of it being assigned
-ngrok http 8080 --url htps://bar.ngrok.dev 80
+# choose your endpoint URL instead of using your dev domain
+ngrok http 8080 --url https://bar.ngrok.dev
 
 # choose an endpoint URL on your own domain (requires a DNS CNAME)
 ngrok http 3000 --url https://api.example.com
@@ -533,6 +535,105 @@ ngrok service stop
 |  `--config` | path to config files; they are merged if multiple |
 
 
+## ngrok setup
+
+The setup command configures other tools on this machine to work with ngrok.
+It writes only when you run it, and it never prompts.
+
+### SubCommands
+
+| Command                         | Description                                                   |
+| ------------------------------- | ------------------------------------------------------------- |
+| [ai-agents](#ngrok-setup-ai-agents)    | add ngrok skills and the ngrok MCP server to coding agents                                          |
+
+### Flags
+
+| Flag              | Description                             |
+| ----------------- | --------------------------------------- |
+|  `--config` | path to config files; they are merged if multiple |
+
+
+## ngrok setup ai-agents
+
+Add the ngrok skills and the ngrok MCP server (https://mcp.ngrok.com/mcp)
+to the coding agents on this machine. With no argument, it adds both.
+
+A coding agent is found when its config directory exists, such as
+~/.claude or ~/.codex. Harness names: claude_code, codex, copilot, cursor,
+opencode, pi, amp. ngrok lists other coding agents that it finds, but
+does not set them up yet.
+
+The MCP server is registered through each coding agent's own CLI. Sign-in
+opens a browser, so it stays your step: when ngrok adds the entry, the
+output prints the command after "next:". A re-run that finds the entry
+already there does not print it again.
+
+With --remove, it takes out what it added, as its record file lists: the
+skill directories it installed and the MCP entries it registered. It
+leaves the rest alone, so an MCP entry or a skill directory that you added
+stays. A skill directory or an MCP entry that was edited since ngrok added
+it also stays, and the output says how to remove it by hand. --remove
+cannot be combined with --force.
+
+Each ngrok agent session sends ngrok the names of the coding agents on
+this machine and the one that started ngrok. It also sends the version
+of the ngrok skills from this command and the coding agents that have
+its MCP server. Each run of this command, except with --dry-run, sends
+what it did. When an ngrok skill starts an endpoint or calls the ngrok
+API, ngrok also sends the name of that skill. This is optional
+telemetry. To stop it, set optional_telemetry: false in the agent config
+file, or set NGROK_OPTIONAL_TELEMETRY=false. The data that every ngrok
+agent sends when it starts and connects does not change.
+
+Exits 0 when every coding agent found is handled, skips included.
+Exits 1 when no coding agent is found, when --harness names a coding
+agent that is not found, or when a fetch or a write fails. With --remove,
+a coding agent that is no longer found is not an error: ngrok still takes
+out what the record lists for it, and a record that lists nothing exits 0.
+
+### Usage
+
+```sh
+ngrok setup ai-agents [mcp|skills] [flags]
+```
+
+### Example
+
+```sh
+# skills and MCP into every coding agent found
+ngrok setup ai-agents
+
+# skills only
+ngrok setup ai-agents skills
+
+# MCP into two coding agents
+ngrok setup ai-agents mcp --harness claude_code,codex
+
+# print the plan; write nothing
+ngrok setup ai-agents --dry-run
+
+# replace skill directories that ngrok did not install
+ngrok setup ai-agents skills --force
+
+# unregister the MCP everywhere ngrok added it
+ngrok setup ai-agents mcp --remove
+
+# take out everything ngrok added
+ngrok setup ai-agents --remove
+```
+
+### Flags
+
+| Flag              | Description                             |
+| ----------------- | --------------------------------------- |
+|  `--dry-run` | print the plan; write nothing |
+|  `--force` | replace skill directories and MCP entries that ngrok did not add, or that were edited; install skills even for a coding agent that an ngrok plugin already gives them |
+|  `--harness` | comma-separated harness names to set up, for example claude_code,codex (default: every harness found) |
+|  `--remove` | take out what ngrok added, as its record file lists, instead of installing |
+|  `--verbose` | print the full output of each coding agent CLI that failed |
+|  `--config` | path to config files; they are merged if multiple |
+
+
 ## ngrok start
 
 start - start endpoints by name from the configuration file
@@ -573,9 +674,9 @@ services which require a stable public address should use the
 --url option. ngrok requires that you reserve a TCP tunnel
 address for your account before you can use it.
 
-<Warning>
+<Info>
 TCP endpoints are only available on a free plan after [adding a valid payment method](https://dashboard.ngrok.com/settings#id-verification) to your account.
-</Warning>
+</Info>
 
 ### Usage
 

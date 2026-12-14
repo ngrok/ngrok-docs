@@ -1,24 +1,26 @@
 ---
 title: Load Balancing Between Multiple Clouds
-description: Learn how to load balance traffic between multiple clouds with ngrok.
+sidebarTitle: Across Multiple Clouds
+description: Share traffic between copies of a service in different clouds with endpoint pooling, using the CLI, SDKs, or Cloud Endpoints.
 ---
 
 
 
 ngrok's [Endpoint Pooling](/gateway/endpoints/endpoint-pooling) allows you to automatically load balance between replicas of your service across multiple clouds by creating two endpoints with the same URL.
 
-This guide will show you how to set up endpoint pooling with a few different methods.
+This guide shows you how to set up endpoint pooling with a few different methods.
 
 <Tip>
-This guide will reference reserved domains frequently. You can reserve a free domain in the [dashboard](https://dashboard.ngrok.com/domains) or use a custom domain you own.
+This guide references reserved domains frequently.
+You can reserve a free domain in the [dashboard](https://dashboard.ngrok.com/domains) or use a custom domain you own.
 </Tip>
 
 ## Why use Endpoint Pooling?
 
 ngrok's Endpoint Pooling:
 
-- Works with the [agent CLI](/agent),
-  [SDKs](/agent-sdks/) and the [Kubernetes Operator](/k8s). You can even use all these tools in a single pool.
+- Works with the [CLI](/agent), [SDKs](/agent-sdks/), and the [Kubernetes Operator](/k8s).
+  You can even use all these tools in a single pool.
 - Lets you migrate from one deployment strategy to another without hard cut-overs, like moving from using the agent for ingress to embedding ngrok directly in your app/API with an SDK.
 - Works with [Traffic Policy](/traffic-policy), enabling you to manage traffic identically across all your replicas from a single "front door," or enforce different policies for each replica.
 
@@ -30,7 +32,8 @@ Start with a single [Agent Endpoint](/gateway/endpoints/agent-endpoints/) on an 
 ngrok http 8000 --url your-reserved-domain --pooling-enabled=true
 ```
 
-Repeat the same steps on another cloud where you've deployed a replica of your service. This will start a second internal Agent Endpoint on the same URL.
+Repeat the same steps on another cloud where you've deployed a replica of your service.
+This starts a second internal Agent Endpoint on the same URL.
 
 ```bash mode="cli"
 ngrok http 8000 --url your-reserved-domain --pooling-enabled=true
@@ -42,7 +45,8 @@ Send a few requests to your domain to see responses balanced between those two e
 
 You can verify pooling works in a few ways:
 
-1. Check each agent's UI in the terminal that launched the process. You should see an increase in the number of recent requests.
+1. Check each agent's UI in the terminal that launched the process.
+   You should see an increase in the number of recent requests.
 2. In [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector), select a request, then select the **Response** tab.
    Under **Ngrok-Agent-Ips** you should see that the IP for the responding agent changes from request to request with a similar frequency.
 
@@ -189,7 +193,7 @@ asyncio.run(main())
 </CodeGroup>
 
 Run your app.
-If you already have a pool of endpoints created by agent CLIs, make a few requests to see responses from your app using an SDK.
+If you already have a pool of endpoints created by the CLI, make a few requests to see responses from your app using an SDK.
 
 ## Using Cloud Endpoints
 
@@ -199,73 +203,55 @@ Pooling works with [internal Agent Endpoints](/gateway/endpoints/internal-endpoi
 A [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) is a persistent public endpoint where you can manage a Traffic Policy for any upstream endpoints it forwards traffic to.
 Forwarding traffic from a Cloud Endpoint to a pool of internal endpoints gives you a single "front door" for your multicloud load-balanced services.
 
-### 1. Set up your internal Agent Endpoints
+<Steps titleSize="h3">
+  <Step title="Set up your internal Agent Endpoints">
+    First, set up your internal Agent Endpoints.
+    To pool traffic with a Cloud Endpoint, you must:
 
-First, set up your internal Agent Endpoints. To pool traffic with a Cloud Endpoint, you must:
+    1. Stop any agents you've already created associated with the URL you want to use.
+    1. Restart those agents as internal endpoints by giving them any URL with a TLD of `.internal`.
 
-1. Stop any agents you've already created associated with the URL you want to use.
-1. Restart those agents as internal endpoints by giving them any URL with a TLD of `.internal`.
+    ```bash title="Create an internal Agent Endpoint"
+    ngrok http 8080 --url "https://example.internal"
+    ```
+  </Step>
 
-```bash title="Create an internal Agent Endpoint"
-ngrok http 8080 --url "https://example.internal"
-```
+  <Step title="Set up your Cloud Endpoint">
+    Next, set up your Cloud Endpoint:
 
-### 2. Set up your Cloud Endpoint
+    1. Navigate to the [**Endpoint** section](https://dashboard.ngrok.com/endpoints) of your ngrok dashboard and select **New**, then **Cloud Endpoint**.
+    1. Leave the binding as **Public** and enter `your-reserved-domain` for the domain.
+    1. Select **Create Cloud Endpoint**.
+  </Step>
 
-Next, set up your Cloud Endpoint:
+  <Step title="Add a Traffic Policy">
+    Now you can add a Traffic Policy.
+    While viewing your Cloud Endpoint in the dashboard, add the following Traffic Policy.
+    It uses the `forward-internal` action to route all requests to your pool of internal Agent Endpoints.
 
-1. Navigate to the [**Endpoint** section](https://dashboard.ngrok.com/endpoints) of your ngrok dashboard and select **New**, then **Cloud Endpoint**.
-1. Leave the binding as **Public** and enter `your-reserved-domain` for the domain.
-1. Select **Create Cloud Endpoint**.
+    ```yaml
+    on_http_request:
+      - actions:
+          - type: forward-internal
+            config:
+              url: https://example.internal
+    ```
 
-### 3. Add a Traffic Policy
+    Be sure to select the **Save** button to apply the policy.
 
-Now you can add a Traffic Policy.
-While viewing your Cloud Endpoint in the dashboard, add the following Traffic Policy.
-It uses the `forward-internal` action to route all requests to your pool of internal Agent Endpoints.
-
-```yaml
-on_http_request:
-  - actions:
-      - type: forward-internal
-        config:
-          url: https://example.internal
-```
-
-Be sure to select the **Save** button to apply the policy.
-
-Now when you make a request to your URL, your traffic is first routed through the Cloud Endpoint before being shared among your pooled internal Agent Endpoints.
-
-<Info title="Coming soon!">
-
-Custom load balancing strategies are not yet generally available, but you can
-request Early Access in your [ngrok
-dashboard](https://dashboard.ngrok.com/early-access).
-
-With custom load balancing strategies, you'll be able to decide exactly what happens to load-balanced traffic in certain scenarios, like:
-
-- Balance randomly among endpoints in a single cloud provider, then fall back to
-  a secondary cloud if they all become unavailable.
-- Prioritize endpoints with the most memory regardless of which cloud they were
-  deployed from.
-- Route traffic to specific cloud providers depending on where the request
-  originated from.
-
-</Info>
+    Now when you make a request to your URL, your traffic is first routed through the Cloud Endpoint before being shared among your pooled internal Agent Endpoints.
+  </Step>
+</Steps>
 
 ## What's next?
 
-If you opted for a Cloud Endpoint that routes traffic to a pool of internal
-Agent Endpoints, you can now filter, manage, and orchestrate traffic from that
-single endpoint using Traffic Policy. Here are a few of the most popular actions:
+If you opted for a Cloud Endpoint that routes traffic to a pool of internal Agent Endpoints, you can now filter, manage, and orchestrate traffic from that single endpoint using Traffic Policy.
+Here are a few of the most popular actions:
 
 - [`oauth`](/gateway/traffic-policy/actions/oauth)
 - [`url-redirect`](/gateway/traffic-policy/actions/redirect)
 - [`set-vars`](/gateway/traffic-policy/actions/set-vars)
 - [`add-headers`](/gateway/traffic-policy/actions/add-headers)
 
-Kubernetes deployments are not covered in this guide, but a similar
-quickstart guide is available for [load-balancing K8s
-services](/gateway/k8s/load-balancing/load-balancing-kubernetes). If you're
-interested in a more production-ready deployment, take a look at the [multicloud
-API gateway setup tutorial](/gateway/api-gateway/multicloud).
+This guide doesn't cover Kubernetes deployments, but a similar quickstart guide is available for [load-balancing K8s services](/gateway/k8s/load-balancing/load-balancing-kubernetes).
+For a more production-ready deployment, take a look at the [multicloud API gateway setup tutorial](/gateway/api-gateway/multicloud).

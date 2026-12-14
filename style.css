@@ -65,6 +65,63 @@ img {
   }
 }
 
+/* Tooltips in table cells, such as exact token counts in the AI Gateway model
+   catalog, keep the cell's own weight and color. :root outranks the theme rules above. */
+:root td .tooltip {
+  font-weight: inherit;
+  color: inherit;
+}
+
+/* MCP server examples: glossary terms in them keep the text's weight and color. */
+:root .mcp-examples .tooltip {
+  font-weight: inherit;
+  color: inherit;
+}
+
+/* The tooltip trigger is a button, which centers its text. A long value that
+   wraps, such as a model ID, must stay aligned with the rest of the column. */
+td button[data-state] {
+  text-align: start;
+}
+
+/* A model ID in a catalog table stays on one line. The table already scrolls
+   sideways, so wrapping the ID only makes it harder to read and copy. */
+td button[data-state] code {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* The model ID column takes the table's spare width, so the short numeric
+   columns after it shrink to their content. */
+td:first-child:has(> button[data-state] code) {
+  width: 100%;
+}
+
+/* Mintlify gives every table cell a 150px minimum. Drop it in these tables so
+   the narrow columns can shrink. */
+table:has(td:first-child > button[data-state] code) td,
+table:has(td:first-child > button[data-state] code) th {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* Icons in table cells, such as the model catalog's modalities, scale each glyph
+   to fit the same box so wide and narrow glyphs read as one size. */
+td .icon {
+  mask-size: contain;
+  -webkit-mask-size: contain;
+}
+
+/* An icon is its own hover target, so its tooltip drops the dotted underline. */
+td .tooltip:has(> .icon) {
+  text-decoration: none;
+}
+
+td .tooltip:has(> .icon)::after {
+  display: none;
+}
+
 /* Word wrap for code and pre elements in table cells */
 td pre,
 td code {
@@ -204,8 +261,330 @@ footer#footer a {
   }
 }
 
+/* Keep a card's title or description from ending on a lone word. */
+.card :is([data-component-part="card-title"], [data-component-part="card-content"]) {
+  text-wrap: pretty;
+}
+
 .nav-tabs-item > div.absolute.bottom-0 {
   height: 2px !important;
+}
+
+.docs-home-updates a {
+  display: block;
+  padding-block: 1.25rem;
+  border-bottom: 1px solid #d4d4d4;
+  text-decoration: none;
+}
+
+.docs-home-updates .docs-home-date {
+  display: block;
+  color: #666;
+  font-size: 0.8125rem;
+  margin-bottom: 0.375rem;
+}
+
+.docs-home-updates .docs-home-title {
+  color: #121212;
+  font-weight: 600;
+}
+
+.docs-home-updates a:focus-visible {
+  outline: 2px solid rgb(var(--primary));
+  outline-offset: 4px;
+}
+
+.docs-home-updates a:hover .docs-home-title {
+  text-decoration: underline;
+}
+
+.docs-home-updates p {
+  margin: 0.375rem 0 0;
+  color: #525252;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.dark .docs-home-updates .docs-home-title {
+  color: #f5f5f5;
+}
+
+.dark .docs-home-updates a {
+  border-color: #404040;
+}
+
+.dark .docs-home-updates a:focus-visible {
+  outline-color: rgb(var(--primary-light));
+}
+
+.dark .docs-home-updates .docs-home-date,
+.dark .docs-home-updates p {
+  color: #a3a3a3;
+}
+
+/* Product anchors: match the ngrok.com product tiles (a colored icon on a
+   20% tint of the same hue). The icon color lives in each SVG file. */
+.nav-anchor div:has(> img[src$="/img/icons/gateway.svg"]) {
+  background: rgb(16 185 129 / 0.2) !important;
+}
+
+.nav-anchor div:has(> img[src$="/img/icons/ai-gateway.svg"]) {
+  background: rgb(245 158 11 / 0.2) !important;
+}
+
+.nav-anchor div:has(> img[src$="/img/icons/share-localhost.svg"]) {
+  background: rgb(168 85 247 / 0.2) !important;
+}
+
+.nav-anchor img[src*="/img/icons/"] {
+  opacity: 1;
+  background: transparent !important;
+}
+
+/* Recolor each product section to its hue: links, icons, the active tab and
+   sidebar item, and the TOC. The `.product-*` classes apply the same hue to
+   one block of a page, such as a product's cards on the docs home.
+   Mintlify reads these variables as RGB triplets.
+   Text uses the 700 shade where 600 falls below 4.5:1 on white. Production
+   serves the docs under /docs, so match both link prefixes. */
+html:has(.nav-tabs-item[data-active="true"]:is([href^="/gateway/"], [href^="/docs/gateway/"])),
+.product-gateway {
+  --primary: 4 120 87;
+  --primary-light: 52 211 153;
+  --primary-dark: 4 120 87;
+}
+
+html:has(.nav-tabs-item[data-active="true"]:is([href^="/ai-gateway/"], [href^="/docs/ai-gateway/"])),
+.product-ai-gateway {
+  --primary: 180 83 9;
+  --primary-light: 251 191 36;
+  --primary-dark: 180 83 9;
+}
+
+html:has(.nav-tabs-item[data-active="true"]:is([href^="/share-localhost/"], [href^="/docs/share-localhost/"])),
+.product-share-localhost {
+  --primary: 147 51 234;
+  --primary-light: 192 132 252;
+  --primary-dark: 147 51 234;
+}
+
+/* Layout experiment: full-width header with Tailwind px-2 spacing. */
+#navbar > .max-w-8xl {
+  max-width: none;
+}
+
+#navbar .h-16 {
+  padding-inline: 0.5rem;
+}
+
+/* Align the compact logo with sidebar text: 16px outer inset + 16px inside
+   each navigation item. Keep the rest of the header's px-2 spacing. */
+@media (min-width: 64rem) {
+  #navbar a:has(> .nav-logo) {
+    margin-left: 1.5rem;
+  }
+}
+
+/* Two links in the logo, in the navbar and the mobile menu: logo-home-link.js
+   adds an ngrok.com link before each logo link, and this places it over the
+   "n" mark, the logo's first 28px. */
+:is(#navbar, #mobile-nav) div:has(> a > .nav-logo) {
+  position: relative;
+}
+
+:is(#navbar, #mobile-nav) .ngrok-logo-home {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 1;
+  width: 1.75rem;
+  height: 1.75rem;
+  transform: translateY(-50%);
+}
+
+@media (min-width: 64rem) {
+  #navbar .ngrok-logo-home {
+    margin-left: 1.5rem;
+  }
+}
+
+/* Give each logo link a focus ring around its own part of the logo. */
+:is(#navbar, #mobile-nav) a:has(> .nav-logo) {
+  position: relative;
+}
+
+:is(#navbar, #mobile-nav) :is(.ngrok-logo-home, a:has(> .nav-logo)):focus-visible {
+  outline: none;
+}
+
+:is(#navbar, #mobile-nav) :is(.ngrok-logo-home, a:has(> .nav-logo)):focus-visible::after {
+  content: "";
+  position: absolute;
+  border-radius: 0.375rem;
+  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.3);
+  pointer-events: none;
+}
+
+:is(#navbar, #mobile-nav) .ngrok-logo-home:focus-visible::after {
+  inset: 0.125rem 0.375rem 0.125rem -0.375rem;
+}
+
+:is(#navbar, #mobile-nav) a:has(> .nav-logo):focus-visible::after {
+  inset: 0.125rem 0 0.125rem 2.25rem;
+}
+
+:is(html.dark, html[data-theme="dark"]) :is(#navbar, #mobile-nav) :is(.ngrok-logo-home, a:has(> .nav-logo)):focus-visible::after {
+  box-shadow: 0 0 0 4px rgb(var(--primary-light) / 0.35);
+}
+
+/* Split the tabs: products on the left, agent tooling and reference on the
+   right. Match the tab by its link so new tabs don't shift the split. */
+@media (min-width: 64rem) {
+  #navbar div:has(> .nav-tabs) {
+    padding-inline: 2rem 1rem;
+  }
+
+  #navbar .nav-tabs {
+    flex: 1;
+  }
+
+  #navbar .nav-tabs-item:is([href^="/for-agents"], [href^="/docs/for-agents"]) {
+    margin-left: auto;
+  }
+}
+
+/* mantle-style focus ring: a soft rounded ring around the tab label, not
+   the browser outline around the full-height tab. */
+#navbar .nav-tabs-item:focus-visible {
+  outline: none;
+}
+
+#navbar .nav-tabs-item:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 0.625rem -0.5rem;
+  border-radius: 0.375rem;
+  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.3);
+  pointer-events: none;
+}
+
+:is(html.dark, html[data-theme="dark"]) #navbar .nav-tabs-item:focus-visible::before {
+  box-shadow: 0 0 0 4px rgb(var(--primary-light) / 0.35);
+}
+
+/* Nine tabs need tighter spacing to fit on a small desktop. */
+@media (min-width: 64rem) and (max-width: 80rem) {
+  #navbar .nav-tabs {
+    column-gap: 1rem;
+  }
+}
+
+/* Mintlify renders the tabs as a second row. At wide desktop sizes, lift that
+   row into the first one: the tabs span from the logo to a fixed-width search
+   bar, and the split pushes the second group against the search bar. Mintlify
+   puts the Ask Assistant button in the search bar's container, so reserve its
+   width too. Below this breakpoint the tabs keep their own row. */
+@media (min-width: 110rem) {
+  :root {
+    --topbar-tabs-height: 0rem !important;
+    --experiment-search-width: 12rem;
+    --experiment-assistant-width: 10.25rem;
+    --experiment-actions-width: 27rem;
+  }
+
+  #navbar > .max-w-8xl {
+    position: relative;
+  }
+
+  #navbar div:has(> .nav-tabs) {
+    position: absolute;
+    top: 0;
+    left: 10rem;
+    right: calc(0.5rem + var(--experiment-actions-width) + var(--experiment-search-width) + var(--experiment-assistant-width) + 2.5rem);
+    height: 4rem;
+    padding-inline: 0;
+    z-index: 30;
+  }
+
+  #navbar .nav-tabs {
+    white-space: nowrap;
+  }
+
+  #navbar .h-16 > div > div:has(> a > .nav-logo) {
+    flex: 1 1 auto;
+  }
+
+  #navbar .h-16 > div > div:has(> #search-bar-entry) {
+    flex: 0 0 calc(var(--experiment-search-width) + var(--experiment-assistant-width));
+  }
+
+  #navbar .h-16 > div > div:has(> nav) {
+    flex: 0 0 var(--experiment-actions-width);
+  }
+
+  #navbar .h-16 > div {
+    border-bottom: 0;
+  }
+}
+
+/* Center the article itself, with the TOC to its right. Reserve space for
+   the inset sidebar on smaller desktops. Landing and mobile layouts keep
+   Mintlify's defaults. */
+@media (min-width: 64rem) {
+  #navbar.is-not-custom.is-not-center ~ div:has(> #sidebar) {
+    --experiment-sidebar-width: 18rem;
+    --experiment-article-width: 52rem;
+    --experiment-content-width: 74rem;
+    max-width: none;
+    padding-inline: 1rem;
+  }
+
+  #navbar.is-not-custom.is-not-center ~ div > #sidebar {
+    width: var(--experiment-sidebar-width);
+  }
+
+  /* Wide pages have no TOC: give their article the same width and left edge
+     as other pages, so switching pages doesn't move the column. */
+  #navbar.is-not-custom.is-wide ~ div:has(> #sidebar) > #content-container {
+    flex: none;
+    width: min(
+      var(--experiment-article-width),
+      calc(100% - var(--experiment-sidebar-width) - 2rem)
+    );
+    margin-left: clamp(
+      2rem,
+      calc((100% - var(--experiment-article-width)) / 2 - var(--experiment-sidebar-width)),
+      max(2rem, calc(100% - var(--experiment-sidebar-width) - var(--experiment-content-width)))
+    );
+    margin-right: auto;
+  }
+
+  #navbar.is-not-custom.is-not-center.is-not-wide ~ div:has(> #sidebar) > #content-container {
+    flex: none;
+    width: min(
+      var(--experiment-content-width),
+      calc(100% - var(--experiment-sidebar-width) - 2rem)
+    );
+    margin-left: clamp(
+      2rem,
+      calc((100% - var(--experiment-article-width)) / 2 - var(--experiment-sidebar-width)),
+      max(2rem, calc(100% - var(--experiment-sidebar-width) - var(--experiment-content-width)))
+    );
+    margin-right: auto;
+  }
+
+  #navbar.is-not-custom.is-not-center ~ div #content-area {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  #navbar.is-not-custom.is-not-center.is-not-wide ~ div #content-side-layout {
+    flex: none;
+    width: 19rem;
+  }
 }
 
 /* ============================================================================
@@ -234,7 +613,7 @@ footer#footer a {
   /* mantle `bg-neutral-500/10`, the ghost hover fill. Same in both themes. */
   --ngrok-consent-action-bg-hover: rgb(115 115 115 / 10%);
   /* `docs.json` primary. The focus ring belongs to this site, not to mantle. */
-  --ngrok-consent-focus-ring: rgb(39 63 195 / 35%);
+  --ngrok-consent-focus-ring: rgb(0 120 196 / 35%);
   /* mantle `shadow-lg`. */
   --ngrok-consent-shadow:
     0 1px 13px 0 rgb(0 0 0 / 5%),
@@ -256,7 +635,7 @@ footer#footer a {
   --ngrok-consent-surface: #171717;
   --ngrok-consent-border: #404040;
   --ngrok-consent-text: #ffffff;
-  --ngrok-consent-focus-ring: rgb(105 154 252 / 35%);
+  --ngrok-consent-focus-ring: rgb(0 188 255 / 35%);
   --ngrok-consent-shadow:
     0 1px 13px 0 rgb(0 0 0 / 15%),
     0 4px 6px -4px rgb(0 0 0 / 30%),
@@ -356,4 +735,691 @@ footer#footer a {
   width: 1.25rem;
   height: 1.25rem;
   flex-shrink: 0;
+}
+
+/* Contextual menu Cursor and VS Code logos render as <img>, so match the built-in icon color here. */
+img[src$="/img/icons/cursor.svg"],
+img[src$="/img/icons/vscode.svg"] {
+  opacity: 0.5;
+}
+
+.dark img[src$="/img/icons/cursor.svg"],
+.dark img[src$="/img/icons/vscode.svg"] {
+  filter: invert(1);
+}
+
+/* ============================================================================
+ * Mantle callouts and code blocks
+ *
+ * Restyles Mintlify's callouts and code blocks to match mantle's `Alert` and
+ * `CodeBlock` (https://mantle.ngrok.com). This site has no mantle, so every
+ * token below is the literal value mantle resolves to, light and dark.
+ *
+ * Syntax colors: `docs.json` sets `styling.codeblocks.theme` to Shiki's
+ * `css-variables` theme, which Mintlify renders as `var(--mint-token-*)`.
+ * mantle highlights with the same Shiki theme, so its `--shiki-token-*` values
+ * drop straight into the `--mint-token-*` slots.
+ * ========================================================================= */
+
+:root {
+  /* mantle `--shiki-*` values, light. */
+  --mint-foreground: oklch(18.2% 0 0);
+  --mint-token-comment: oklch(18.2% 0 0 / 60%);
+  --mint-token-constant: oklch(55.5% 0.163 48.998);
+  --mint-token-string: oklch(50.8% 0.118 165.612);
+  --mint-token-string-expression: oklch(50.8% 0.118 165.612);
+  --mint-token-keyword: oklch(49.6% 0.265 301.924);
+  --mint-token-function: oklch(50% 0.134 242.749);
+  --mint-token-parameter: oklch(51.4% 0.222 16.935);
+  --mint-token-punctuation: oklch(50% 0.134 242.749);
+  --mint-token-link: oklch(50% 0.134 242.749);
+
+  /* mantle `bg-base`, `border-gray-300`, `text-gray-700`, `bg-neutral-500/15`. */
+  --mantle-code-bg: oklch(98.5% 0 0);
+  --mantle-code-border: oklch(87% 0 0);
+  --mantle-code-header-text: oklch(37.1% 0 0);
+  --mantle-code-active-tab-bg: oklch(55.6% 0 0 / 15%);
+}
+
+:is(html.dark, html[data-theme="dark"]) {
+  --mint-foreground: #fff;
+  --mint-token-comment: rgb(255 255 255 / 50%);
+  --mint-token-constant: oklch(87.9% 0.169 91.605);
+  --mint-token-string: oklch(84.5% 0.143 164.978);
+  --mint-token-string-expression: oklch(84.5% 0.143 164.978);
+  --mint-token-keyword: oklch(82.7% 0.119 306.383);
+  --mint-token-function: oklch(82.8% 0.111 230.318);
+  --mint-token-parameter: oklch(81% 0.117 11.638);
+  --mint-token-punctuation: oklch(82.8% 0.111 230.318);
+  --mint-token-link: oklch(82.8% 0.111 230.318);
+
+  --mantle-code-bg: oklch(18.2% 0 0);
+  --mantle-code-border: oklch(37.1% 0 0);
+  --mantle-code-header-text: oklch(87% 0 0);
+}
+
+/* Callouts: mantle `Alert`. Each type picks a mantle intent: its 500 shade
+   tints the border and fill, its 700 shade colors the text and icon, and its
+   900 shade colors inline code. Custom-color `<Callout>`s keep Mintlify's look. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"]) {
+  /* mantle `info` (sky). */
+  --mantle-intent-500: oklch(68.5% 0.169 237.323);
+  --mantle-intent-700: oklch(50% 0.134 242.749);
+  --mantle-intent-900: oklch(39.1% 0.09 240.876);
+}
+
+.callout:is([data-callout-type="tip"], [data-callout-type="check"]) {
+  /* mantle `success` (emerald). */
+  --mantle-intent-500: oklch(69.6% 0.17 162.48);
+  --mantle-intent-700: oklch(50.8% 0.118 165.612);
+  --mantle-intent-900: oklch(37.8% 0.077 168.94);
+}
+
+.callout[data-callout-type="warning"] {
+  /* mantle `warning` (amber). */
+  --mantle-intent-500: oklch(76.9% 0.188 70.08);
+  --mantle-intent-700: oklch(55.5% 0.163 48.998);
+  --mantle-intent-900: oklch(41.4% 0.112 45.904);
+}
+
+.callout[data-callout-type="danger"] {
+  /* mantle `danger` (rose). */
+  --mantle-intent-500: oklch(64.5% 0.246 16.439);
+  --mantle-intent-700: oklch(51.4% 0.222 16.935);
+  --mantle-intent-900: oklch(41% 0.159 10.272);
+}
+
+:is(html.dark, html[data-theme="dark"]) .callout:is([data-callout-type="note"], [data-callout-type="info"]) {
+  --mantle-intent-700: oklch(82.8% 0.111 230.318);
+  --mantle-intent-900: oklch(95.1% 0.026 236.824);
+}
+
+:is(html.dark, html[data-theme="dark"]) .callout:is([data-callout-type="tip"], [data-callout-type="check"]) {
+  --mantle-intent-700: oklch(84.5% 0.143 164.978);
+  --mantle-intent-900: oklch(95% 0.052 163.051);
+}
+
+:is(html.dark, html[data-theme="dark"]) .callout[data-callout-type="warning"] {
+  --mantle-intent-700: oklch(87.9% 0.169 91.605);
+  --mantle-intent-900: oklch(96.2% 0.059 95.617);
+}
+
+:is(html.dark, html[data-theme="dark"]) .callout[data-callout-type="danger"] {
+  --mantle-intent-700: oklch(81% 0.117 11.638);
+  --mantle-intent-900: oklch(94.1% 0.03 12.58);
+}
+
+/* mantle `rounded-md border`, `border-*-500/50 bg-*-500/10`. Padding and gap
+   are mantle's `p-2.5 gap-1.5` scaled up to body-size text. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) {
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.375rem;
+  border-color: color-mix(in oklab, var(--mantle-intent-500) 50%, transparent);
+  background-color: color-mix(in oklab, var(--mantle-intent-500) 10%, transparent);
+}
+
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) :is([data-component-part="callout-icon"] svg, [data-component-part="callout-content"]) {
+  color: var(--mantle-intent-700);
+}
+
+/* mantle `Alert.Icon`: `size-5`, centered on the first 28px line of text. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) [data-component-part="callout-icon"] {
+  width: 1.25rem;
+  margin-top: 0.25rem;
+}
+
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) [data-component-part="callout-icon"] svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Body text size, 16px on a 28px line, instead of mantle's `text-sm`, so
+   callouts read like the paragraphs around them. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) [data-component-part="callout-content"] {
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+/* Bullets follow the callout's text color instead of prose gray. Mintlify
+   draws them as a `::before` dot, not a `::marker`. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) [data-component-part="callout-content"] ul > li::before {
+  background-color: var(--mantle-intent-700);
+}
+
+/* mantle `[&_code]:bg-*-500/10 [&_code]:border-*-500/20 [&_code]:text-*-900`.
+   Mintlify forces `text-current!` on inline code, so the color needs !important. */
+.callout:is([data-callout-type="note"], [data-callout-type="info"], [data-callout-type="tip"], [data-callout-type="check"], [data-callout-type="warning"], [data-callout-type="danger"]) [data-component-part="callout-content"] code {
+  color: var(--mantle-intent-900) !important;
+  background-color: color-mix(in oklab, var(--mantle-intent-500) 10%, transparent);
+  border: 1px solid color-mix(in oklab, var(--mantle-intent-500) 20%, transparent);
+}
+
+/* Code blocks: mantle `CodeBlock`. One flat surface with a 1px border and
+   `rounded-md`; the filename header and tab bar sit on the same surface,
+   divided from the code by a border. */
+:root :is(.code-block, .code-group) {
+  --mint-background: var(--mantle-code-bg);
+  padding: 0;
+  border: 1px solid var(--mantle-code-border);
+  border-radius: 0.375rem;
+  background-color: var(--mantle-code-bg);
+}
+
+/* A code block inside a code group is drawn by the group's frame. */
+:root .code-group .code-block {
+  border: 0;
+  border-radius: 0 0 0.375rem 0.375rem;
+}
+
+.code-block [data-component-part="code-block-root"] {
+  border-radius: inherit;
+}
+
+/* mantle `text-mono`: 13px on a 20px line, `py-4 px-4`. */
+.code-block [data-component-part="code-block-root"] {
+  font-size: 0.8125rem;
+}
+
+:root .code-block pre {
+  line-height: 1.25rem;
+}
+
+.code-block [data-component-part="scroll-area-viewport"] {
+  padding: 1rem;
+}
+
+/* mantle `CodeBlock.Header`: `border-b border-gray-300 px-4 py-2 text-gray-700`. */
+.code-block [data-component-part="code-block-header"],
+.code-group [data-component-part="code-group-tab-bar"] {
+  border-bottom: 1px solid var(--mantle-code-border);
+  border-radius: 0.375rem 0.375rem 0 0;
+}
+
+.code-block [data-component-part="code-block-header"] {
+  padding-block: 0.5rem;
+  padding-inline: 1rem 0.625rem;
+}
+
+.code-block [data-component-part="code-block-header-filename"] {
+  color: var(--mantle-code-header-text);
+}
+
+/* mantle `CodeBlock.Tab`: neutral text, a filled pill for the active tab, no
+   underline. */
+.code-group [data-component-part="code-group-tab-bar"] [role="tab"] {
+  margin-block: 0.5rem;
+  color: var(--mantle-code-header-text);
+}
+
+.code-group [data-component-part="code-group-tab-bar"] [role="tab"][aria-selected="true"] {
+  color: var(--mint-foreground);
+}
+
+.code-group [data-component-part="code-group-tab-bar"] [role="tab"] > div:first-child {
+  padding-block: 0.125rem;
+  border-radius: 0.25rem;
+}
+
+.code-group [data-component-part="code-group-tab-bar"] [role="tab"][aria-selected="true"] > div:first-child {
+  background-color: var(--mantle-code-active-tab-bg);
+}
+
+/* Hover: neutral text and a faint fill, instead of Mintlify's primary blue. */
+:root .code-group [data-component-part="code-group-tab-bar"] [role="tab"]:hover > div:first-child {
+  color: var(--mint-foreground);
+}
+
+:root .code-group [data-component-part="code-group-tab-bar"] [role="tab"][aria-selected="false"]:hover > div:first-child {
+  background-color: oklch(55.6% 0 0 / 10%);
+}
+
+.code-group [data-component-part="code-group-tab-bar"] [role="tab"] > div:not(:first-child) {
+  display: none;
+}
+
+/* mantle copy button: `bg-base`, hover `bg-neutral-500/15`. */
+.code-block-copy-button button {
+  background-color: var(--mantle-code-bg) !important;
+}
+
+.code-block-copy-button button:hover {
+  background-color: var(--mantle-code-active-tab-bg) !important;
+}
+
+/* mantle `text-muted` instead of Mintlify's faint `text-gray-400`. */
+:root .code-block-copy-button svg {
+  color: var(--mint-token-comment);
+}
+
+/* ============================================================================
+ * Mantle inline code, tabs, tables, cards, and accordions
+ *
+ * Same approach as the section above: literal mantle values for `Code`,
+ * `Tabs`, `Table`, `Card`, and `Accordion`, light and dark.
+ * ========================================================================= */
+
+:root {
+  /* mantle `border-card`, `bg-card`, `border-card-muted`, `bg-base`. */
+  --mantle-card-border: oklch(87% 0 0);
+  --mantle-card-bg: #fff;
+  --mantle-card-border-muted: oklch(92.2% 0 0);
+  --mantle-base-bg: oklch(98.5% 0 0);
+  /* mantle `separator`, `text-body`, `text-muted`, `text-gray-600`. */
+  --mantle-separator: oklch(55.6% 0 0 / 20%);
+  --mantle-text-body: oklch(18.2% 0 0 / 75%);
+  --mantle-text-muted: oklch(18.2% 0 0 / 60%);
+  --mantle-text-gray-600: oklch(43.9% 0 0);
+}
+
+:is(html.dark, html[data-theme="dark"]) {
+  --mantle-card-border: oklch(37.1% 0 0);
+  --mantle-card-bg: oklch(20.5% 0 0);
+  --mantle-card-border-muted: oklch(26.9% 0 0);
+  --mantle-base-bg: oklch(18.2% 0 0);
+  --mantle-separator: oklch(70.8% 0 0 / 20%);
+  --mantle-text-body: rgb(255 255 255 / 70%);
+  --mantle-text-muted: rgb(255 255 255 / 50%);
+  --mantle-text-gray-600: oklch(70.8% 0 0);
+}
+
+/* Inline code: mantle `Code`, `rounded-md border border-gray-500/15
+   bg-gray-500/5 px-1 text-[0.8em]`. Callouts override the colors above. */
+:root .prose :not(pre) > code {
+  padding: 0 0.25rem;
+  border: 1px solid oklch(55.6% 0 0 / 15%);
+  border-radius: 0.375rem;
+  background-color: oklch(55.6% 0 0 / 5%);
+  color: var(--mint-foreground);
+  font-size: 0.8em;
+}
+
+:root .prose a > code {
+  color: inherit;
+}
+
+/* Tabs: mantle `Tabs`. Neutral labels, a 3px underline in the strong text
+   color on the active tab, and a hairline separator under the list. */
+:root [data-component-part="tabs-list"] {
+  border-color: var(--mantle-separator);
+}
+
+:root [data-component-part="tab-button"] {
+  padding-block: 0.75rem calc(0.75rem - 2px);
+  border-bottom-width: 3px;
+  color: var(--mantle-text-gray-600);
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+
+:root [data-component-part="tab-button"]:hover {
+  border-color: transparent;
+  color: var(--mint-foreground);
+}
+
+:root [data-component-part="tab-button"][data-active="true"] {
+  border-color: var(--mint-foreground);
+  color: var(--mint-foreground);
+}
+
+/* Mintlify drops the top margin of a tab panel's first block but keeps the
+   bottom margin of its last, so a panel ending in a code block leaves a gap
+   above the content after the tabs. */
+:root .tab-container > div > .prose > :last-child {
+  margin-bottom: 0;
+}
+
+/* Tables: mantle `Table`. A bordered `rounded-lg` frame, a tinted header row
+   with muted labels, and hairlines between rows. Body cells keep the sans
+   font; mantle's monospace cells suit data tables, not prose. Headers and
+   cells use the body text size, 16px on a 28px line, instead of mantle's
+   `text-sm`, so tables read like the paragraphs around them. */
+:root .prose table {
+  border: 1px solid var(--mantle-card-border);
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 0.5rem;
+  background-color: var(--mantle-card-bg);
+}
+
+:root .prose table th {
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--mantle-card-border-muted);
+  background-color: var(--mantle-base-bg);
+  color: var(--mantle-text-muted);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+  vertical-align: middle;
+}
+
+:root .prose table th:first-child {
+  border-top-left-radius: calc(0.5rem - 1px);
+}
+
+:root .prose table th:last-child {
+  border-top-right-radius: calc(0.5rem - 1px);
+}
+
+:root .prose table td {
+  padding: 0.75rem;
+  border-bottom: 0;
+  color: var(--mantle-text-body);
+  font-size: 1rem;
+  line-height: 1.75rem;
+}
+
+:root .prose table tbody tr {
+  border-bottom: 0;
+}
+
+:root .prose table tbody tr + tr > td {
+  border-top: 1px solid var(--mantle-card-border-muted);
+}
+
+/* Cards: mantle `Card`, `rounded-md border border-card bg-card`, `p-6`, and a
+   `font-medium` title. Linked cards keep Mintlify's primary hover border. */
+:root .card {
+  border-color: var(--mantle-card-border);
+  border-radius: 0.375rem;
+  background-color: var(--mantle-card-bg);
+}
+
+:root .card [data-component-part="card-content-container"] {
+  padding: 1.5rem;
+}
+
+:root .card [data-component-part="card-title"] {
+  font-weight: 500;
+}
+
+/* Accordions: mantle `Accordion`. No box: hairline separators between items,
+   a `py-4 font-medium` trigger, and a muted chevron on the right. Groups and
+   standalone accordions also get a separator above and below, so they stay
+   set apart from the surrounding text. */
+:root .accordion-group {
+  border-width: 1px 0;
+  border-color: var(--mantle-separator);
+  border-radius: 0;
+}
+
+:root details.accordion {
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+:root details.accordion:not(.accordion-group > details) {
+  border-block: 1px solid var(--mantle-separator);
+}
+
+:root .accordion [data-component-part="accordion-button"] {
+  padding: 1rem 0;
+  gap: 1rem;
+  background-color: transparent;
+}
+
+:root .accordion [data-component-part="accordion-title"] {
+  color: var(--mint-foreground);
+}
+
+/* mantle draws a Phosphor `CaretDown` that flips up when open, in place of
+   Mintlify's filled caret that turns from right to down. */
+:root .accordion [data-component-part="accordion-caret-right"] {
+  order: 1;
+  background-color: var(--mantle-text-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 200ms ease-out;
+}
+
+:root .accordion [data-component-part="accordion-caret-right"] svg {
+  display: none;
+}
+
+:root details.accordion[open] > summary [data-component-part="accordion-caret-right"] {
+  transform: rotate(180deg);
+}
+
+:root .accordion [data-component-part="accordion-content"] {
+  padding: 0 0 1rem;
+}
+
+/* Sidebar links: mantle `rounded-md`, matching the callouts, code blocks, and
+   cards above, instead of Mintlify's `rounded-xl` highlight. */
+:root #sidebar li > a {
+  border-radius: 0.375rem;
+}
+
+/* Hide the frontmatter description that Mintlify renders under the page
+   title. It still goes into the meta description tag for search engines.
+   API reference pages keep it: there it is the OpenAPI operation
+   description, which lists the required scopes. Mintlify puts the API
+   playground directly after the header on those pages. */
+#header:not(:has(+ #api-playground-2-operation-page)) > div.prose {
+  display: none;
+}
+
+/* ============================================================================
+ * Path chooser
+ *
+ * A page-level choice between following the steps and handing the job to an
+ * AI agent, as on the Share Localhost quickstart. Wrap the `<Tabs>` in
+ * `<div className="path-chooser">`. The tab list renders as mantle's
+ * `SegmentedControl` at `size="xl"`, full width
+ * (https://mantle.ngrok.com/components/segmented-control). This site has no
+ * mantle, so every token below is the literal value mantle resolves to, light
+ * and dark. The child combinators keep the tabs inside each path, such as the
+ * OS tabs, unchanged.
+ * ========================================================================= */
+
+.path-chooser {
+  /* mantle `bg-form` (`background-color-card`), `border-form`. */
+  --path-chooser-bg: #ffffff;
+  --path-chooser-border: oklch(87% 0 0);
+  /* mantle `text-muted`, `text-strong`. */
+  --path-chooser-text-muted: oklch(18.2% 0 0 / 60%);
+  --path-chooser-text-strong: oklch(18.2% 0 0);
+  /* mantle `bg-neutral-500/15`, the thumb. Same in both themes. */
+  --path-chooser-thumb: oklch(55.6% 0 0 / 15%);
+}
+
+:is(html.dark, html[data-theme="dark"]) .path-chooser {
+  --path-chooser-bg: oklch(20.5% 0 0);
+  --path-chooser-border: oklch(37.1% 0 0);
+  --path-chooser-text-muted: rgb(255 255 255 / 50%);
+  --path-chooser-text-strong: #ffffff;
+}
+
+/* mantle `Label`: `text-sm font-medium text-strong`, above the control. */
+.path-chooser > .path-chooser-label {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--path-chooser-text-strong);
+}
+
+/* `SegmentedControl.Root`: `flex gap-0.5 rounded-md border p-0.75`, `xl` is `h-12`. */
+.path-chooser > .tabs > [role="tablist"] {
+  display: flex;
+  gap: 0.125rem;
+  height: 3rem;
+  padding: 0.1875rem;
+  overflow: visible;
+  border: 1px solid var(--path-chooser-border);
+  border-radius: 0.375rem;
+  background-color: var(--path-chooser-bg);
+}
+
+/* `SegmentedControl.Item`: `flex-1 rounded-xs px-4 text-sm font-medium text-muted`,
+   with the thumb as its `before:` pseudo-element. */
+.path-chooser > .tabs > [role="tablist"] > [role="tab"] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  /* mantle `flex-1`. The default `min-width: auto` keeps each label at its full width. */
+  flex: 1 1 0%;
+  border-radius: 0.125rem;
+  outline: none;
+}
+
+.path-chooser > .tabs > [role="tablist"] > [role="tab"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 0.125rem;
+  /* Mintlify fills each tab's `::before`. Only the checked item shows the thumb. */
+  background-color: transparent;
+  pointer-events: none;
+}
+
+.path-chooser > .tabs > [role="tablist"] > [role="tab"][aria-selected="true"]::before {
+  background-color: var(--path-chooser-thumb);
+}
+
+.path-chooser > .tabs > [role="tablist"] > [role="tab"] > div {
+  flex: 1;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: none;
+  margin: 0;
+  padding: 0 1rem;
+  border: none;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--path-chooser-text-muted);
+}
+
+.path-chooser > .tabs > [role="tablist"] > [role="tab"]:hover > div,
+.path-chooser > .tabs > [role="tablist"] > [role="tab"][aria-selected="true"] > div {
+  color: var(--path-chooser-text-strong);
+}
+
+/* mantle icons take the text color. */
+.path-chooser > .tabs > [role="tablist"] > [role="tab"] .tab-icon {
+  background-color: currentColor;
+}
+
+/* mantle `focus-ring`, in `docs.json` primary like the navbar tabs. */
+.path-chooser > .tabs > [role="tablist"] > [role="tab"]:focus-visible {
+  z-index: 1;
+  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.3);
+}
+
+:is(html.dark, html[data-theme="dark"]) .path-chooser > .tabs > [role="tablist"] > [role="tab"]:focus-visible {
+  box-shadow: 0 0 0 4px rgb(var(--primary-light) / 0.35);
+}
+
+/* On a phone, both labels fit on one line without their icons. */
+@media (max-width: 30rem) {
+  .path-chooser > .tabs > [role="tablist"] > [role="tab"] > div {
+    padding: 0 0.75rem;
+  }
+
+  .path-chooser > .tabs > [role="tablist"] > [role="tab"] .tab-icon {
+    display: none;
+  }
+}
+
+/* Mintlify renders a paragraph inside a raw `<div>` as an inline
+   `<span data-as="p">` without its paragraph margin, so two paragraphs in a row
+   run together. CTA tracking wrappers (see CONTRIBUTING.md) are such divs.
+   Restore the block and margin Mintlify gives paragraphs elsewhere. */
+[data-ph-capture-attribute-docs-cta-placement] > [data-as="p"] {
+  display: block;
+  margin-block: 1.25rem;
+}
+
+/* =========================================================================
+ * MCP client tabs
+ *
+ * The client tabs in `snippets/shared/mcp-client-setup.mdx`, laid out like
+ * ngrok.com/mcp: pill tabs, then each client's code block and one caption
+ * line. Same literal mantle tokens as `.path-chooser`. The child combinators
+ * keep any tabs around or inside it unchanged.
+ * ========================================================================= */
+
+.mcp-clients,
+.docs-caption {
+  --mcp-clients-text-muted: oklch(18.2% 0 0 / 60%);
+  --mcp-clients-text-strong: oklch(18.2% 0 0);
+  --mcp-clients-pill: oklch(55.6% 0 0 / 15%);
+}
+
+:is(html.dark, html[data-theme="dark"]) .mcp-clients,
+:is(html.dark, html[data-theme="dark"]) .docs-caption {
+  --mcp-clients-text-muted: rgb(255 255 255 / 50%);
+  --mcp-clients-text-strong: #ffffff;
+}
+
+/* Wrap instead of scrolling, so every client stays visible. */
+.mcp-clients > .tabs > [role="tablist"] {
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+  overflow: visible;
+  border-bottom: none;
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"] {
+  border-radius: 9999px;
+  outline: none;
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"]::before {
+  /* Mintlify draws the active underline and hover fill here. */
+  display: none;
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"] > div {
+  margin: 0;
+  padding: 0.375rem 0.875rem;
+  border: none;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  color: var(--mcp-clients-text-muted);
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"]:hover > div {
+  color: var(--mcp-clients-text-strong);
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"][aria-selected="true"] > div {
+  background-color: var(--mcp-clients-pill);
+  color: var(--mcp-clients-text-strong);
+}
+
+.mcp-clients > .tabs > [role="tablist"] > [role="tab"]:focus-visible {
+  box-shadow: 0 0 0 4px rgb(var(--primary) / 0.3);
+}
+
+:is(html.dark, html[data-theme="dark"]) .mcp-clients > .tabs > [role="tablist"] > [role="tab"]:focus-visible {
+  box-shadow: 0 0 0 4px rgb(var(--primary-light) / 0.35);
+}
+
+/* The caption under each client's code block: small and muted, as on ngrok.com/mcp. */
+.mcp-clients [role="tabpanel"] > .code-block {
+  margin-top: 0;
+  margin-bottom: 0.75rem;
+}
+
+/* Pull a standalone caption up to the code block above it, as in the MCP tabs. */
+.docs-caption {
+  margin-top: -1.25rem;
+}
+
+/* Also `<div className="docs-caption">` for a one-line caption under a code block, as on /start. */
+.mcp-clients [role="tabpanel"] > [data-as="p"],
+.docs-caption > [data-as="p"],
+.docs-caption > p {
+  display: block;
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: var(--mcp-clients-text-muted);
 }

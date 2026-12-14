@@ -1,5 +1,5 @@
 ---
-title: Kubernetes ingress to GKE services with ngrok
+title: Kubernetes Ingress to GKE Services with ngrok
 sidebarTitle: GKE
 description: Learn how to use the ngrok Kubernetes Operator on Google Kubernetes Engine (GKE) to quickly add secure Kubernetes ingress to your apps or APIs.
 ---
@@ -115,7 +115,7 @@ kubectl apply -f ngrok-manifest.yaml
 ```
 
 <Note>
-**Troubleshooting:** If you get an error when applying the manifest, double-check that you've updated the `<NGROK_DOMAIN>` value and try again.
+If you get an error when applying the manifest, double-check that you've updated the `<NGROK_DOMAIN>` value and try again.
 </Note>
 
 Open your reserved domain (for example, `https://my-awesome-k8s-cluster.ngrok.app`) in a browser to confirm the tinyllama app is accessible from the internet.
@@ -125,15 +125,15 @@ Open your reserved domain (for example, `https://my-awesome-k8s-cluster.ngrok.ap
 With the [Traffic Policy system](/gateway/traffic-policy/) and the [`oauth` action](/gateway/traffic-policy/actions/oauth), ngrok handles OAuth entirely on its network.
 You don't need to add services to your cluster or change any routes, because ngrok authenticates and authorizes requests before they reach your endpoint.
 
-To enable the `oauth` action, create an `NgrokTrafficPolicy` custom resource and apply it to your `Ingress` with an annotation.
+To enable the `oauth` action, create a `TrafficPolicy` custom resource and apply it to your `Ingress` with an annotation.
 You can also apply the policy to a specific backend or as the default backend for an `Ingress`.
-See the doc on using the [Operator with Ingresses](/gateway/k8s/guides/using-ingresses/#using-ngroktrafficpolicy-with-ingress) for details.
+See the doc on using the [Operator with Ingresses](/gateway/k8s/guides/using-ingresses/#using-trafficpolicy-with-ingress) for details.
 
 Edit your existing `ngrok-manifest.yaml`, leaving the `Service` and `Deployment` as they were.
-Note the new `annotations` field and the `NgrokTrafficPolicy` CR.
+Note the new `annotations` field and the `TrafficPolicy` CR, which must be in the same namespace as the `Ingress`.
 
 ```yaml
-...
+# ...
 ---
 # Configuration for ngrok's Kubernetes Operator
 apiVersion: networking.k8s.io/v1
@@ -142,7 +142,7 @@ metadata:
   name: tinyllama-ingress
   namespace: default
   annotations:
-    k8s.ngrok.com/traffic-policy: oauth
+    ngrok.com/traffic-policy: oauth
 spec:
   ingressClassName: ngrok
   rules:
@@ -158,17 +158,18 @@ spec:
                   number: 80
 ---
 # Traffic Policy configuration for OAuth
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
+apiVersion: ngrok.com/v1
+kind: TrafficPolicy
 metadata:
   name: oauth
   namespace: default
 spec:
   policy:
     on_http_request:
-      - type: oauth
-        config:
-          provider: google
+      - actions:
+          - type: oauth
+            config:
+              provider: google
 ```
 
 Re-apply your `ngrok-manifest.yaml` configuration:
@@ -181,21 +182,22 @@ When you open your demo app again, ngrok asks you to log in with Google.
 To limit access to just yourself or your colleagues, tighten the policy.
 
 Use [expressions](/gateway/traffic-policy/how-it-works#expressions) and [CEL interpolation](/gateway/traffic-policy/how-it-works#cel-interpolation) to reject OAuth logins that aren't under `example.com`.
-Update the `NgrokTrafficPolicy` portion of your manifest after changing `example.com` to your domain.
+Update the `TrafficPolicy` portion of your manifest after changing `example.com` to your domain.
 
 ```yaml
 # Traffic Policy configuration for OAuth
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
+apiVersion: ngrok.com/v1
+kind: TrafficPolicy
 metadata:
   name: oauth
   namespace: default
 spec:
   policy:
     on_http_request:
-      - type: oauth
-        config:
-          provider: google
+      - actions:
+          - type: oauth
+            config:
+              provider: google
       - expressions:
           - "!actions.ngrok.oauth.identity.email.endsWith('@example.com')"
         actions:

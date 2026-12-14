@@ -1,20 +1,24 @@
 ---
 title: Model Catalog
 icon: book
-description: Built-in providers and models available on ngrok.ai.
+description: Find the built-in providers and models ngrok.ai supports, and see how the gateway matches the model names in your requests.
 ---
 
-ngrok.ai maintains a catalog of known providers and models. This catalog enables automatic model resolution, routing, model validation, and rich metadata for selection strategies.
+import { ModelTable, ModelRow } from "/snippets/ModelTable.jsx";
+
+ngrok.ai maintains a catalog of known providers and models.
+This catalog enables automatic model resolution, routing, model validation, and rich metadata for selection strategies.
 
 ## How the catalog works
 
 When you send a request with a model name like `gpt-4o`, the gateway automatically:
 
 1. Resolves the model using the catalog
-2. Determines the correct provider (for example, OpenAI) and applies the appropriate upstream credentials
+2. Finds every provider that serves the model, with the model author's own provider (for example, OpenAI) first, and applies the right provider credentials
 3. Routes the request to the provider’s endpoint
 
-If you want to explicitly select a provider, use the `provider:model` format in the model string. For example:
+To explicitly select a provider, use the `provider:model` format in the model string.
+For example:
 
 ```json
 {
@@ -25,19 +29,43 @@ If you want to explicitly select a provider, use the `provider:model` format in 
 
 ## Built-in providers
 
-The catalog includes built-in providers—public AI APIs with known models and routing metadata. You can manage them on the [Providers page](https://app.ngrok.ai/providers).
+The catalog includes built-in providers—public AI APIs with known models and routing metadata.
+You can manage them on the [Providers page](https://app.ngrok.ai/providers).
+
+Each provider lists its chat models first.
+Speech, embedding, and music models follow in a separate table that names the API surface each model takes.
+Send those requests to these gateway paths:
+
+| API surface | Path |
+|-------------|------|
+| Embeddings | `/v1/embeddings` |
+| Gemini EmbedContent | `/v1beta/models/{model}:embedContent` |
+| Speech | `/v1/audio/speech` |
+| Gemini GenerateContent | `/v1beta/models/{model}:generateContent` |
+| Interactions | `/v1beta/interactions` |
+| MiniMax T2A | `/v1/t2a_v2` |
+| xAI TTS | `/v1/tts` |
+| DashScope speech | `/api/v1/services/aigc/multimodal-generation/generation` for Qwen3-TTS |
+| DashScope speech | `/api/v1/services/audio/tts/SpeechSynthesizer` for Qwen-Audio |
 
 ### Authentication
 
-Send traffic using an [access key](/ai-gateway/concepts/access-keys). This key authenticates your requests to the gateway, not to the upstream provider.
+Send traffic using an [access key](/ai-gateway/concepts/access-keys).
+This key authenticates your requests to the gateway, not to the upstream provider.
 
 ### Billing and provider credentials
 
 The AI Gateway splits billing into two parts: using the gateway and paying the model provider.
 
-Some built-in providers don’t need a provider key. You can spot them in the tables above—if “Provider key required” says “No,” you can start using them right away as long as you have credits. The gateway takes care of authentication and charges your credits.
+Many built-in models don’t need a provider key.
+You can spot them in the tables below: if **Needs BYOK?** says “No,” you can use the model right away as long as you have credits.
+The gateway takes care of authentication and charges your credits.
+Availability is per model, so a provider can have some models you can pay for with credits and some you can't.
 
-Other providers do need a key. For those, add your provider key in app.ngrok.ai. The provider will bill you directly for model usage, and your credits will cover the gateway fee. This is often called BYOK (bring your own key).
+Other providers do need a key.
+For those, add your provider key in app.ngrok.ai.
+The provider bills you directly for model usage, and your credits cover the gateway fee.
+This is often called BYOK (bring your own key).
 
 ### OpenAI
 
@@ -46,52 +74,60 @@ Other providers do need a key. For those, add your provider key in app.ngrok.ai.
 | **Provider ID** | `openai` |
 | **Base URL** | `https://api.openai.com/v1/` |
 | **Website** | [openai.com](https://openai.com/) |
+| **API surfaces** | Responses, Chat Completions, Decisions, Images, Embeddings |
 | **Provider key required** | No |
 
 [How to use OpenAI →](/ai-gateway/providers/openai)
 
 #### OpenAI models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `gpt-5.6-luna` | GPT-5.6 Luna | 1,050,000 | 128,000 | text, image |
-| `gpt-5.6-terra` | GPT-5.6 Terra | 1,050,000 | 128,000 | text, image |
-| `gpt-5.6-sol` | GPT-5.6 Sol | 1,050,000 | 128,000 | text, image |
-| `gpt-5.5-pro` | GPT-5.5 Pro | 1,050,000 | 128,000 | text, image |
-| `gpt-5.5` | GPT-5.5 | 1,050,000 | 128,000 | text, image |
-| `gpt-5.4-nano` | GPT-5.4 Nano | 400,000 | 128,000 | text, image |
-| `gpt-5.4-mini` | GPT-5.4 Mini | 400,000 | 128,000 | text, image |
-| `gpt-5.4-pro` | GPT-5.4 Pro | 1,050,000 | 128,000 | text, image |
-| `gpt-5.4` | GPT-5.4 | 1,050,000 | 128,000 | text, image |
-| `gpt-5.3-codex` | GPT-5.3-Codex | 400,000 | 128,000 | text, image |
-| `gpt-5.2-codex` | GPT-5.2-Codex | 400,000 | 128,000 | text, image |
-| `gpt-5.2-pro` | GPT-5.2 Pro | 400,000 | 128,000 | text, image |
-| `gpt-5.2-chat-latest` | GPT-5.2 Chat Latest | 128,000 | 16,384 | text, image |
-| `gpt-5.2` | GPT-5.2 | 400,000 | 128,000 | text, image |
-| `gpt-5.1-chat-latest` | GPT-5.1 Chat Latest | 128,000 | 16,384 | text, image |
-| `gpt-5.1` | GPT-5.1 | 400,000 | 128,000 | text, image |
-| `gpt-5-pro` | GPT-5 Pro | 400,000 | 272,000 | text, image |
-| `gpt-5-chat-latest` | GPT-5 Chat | 128,000 | 16,384 | text, image |
-| `gpt-5-nano` | GPT-5 Nano | 400,000 | 128,000 | text, image |
-| `gpt-5-mini` | GPT-5 Mini | 400,000 | 128,000 | text, image |
-| `gpt-5` | GPT-5 | 400,000 | 128,000 | text, image |
-| `o3-deep-research` | O3-Deep-Research | 200,000 | 100,000 | text, image |
-| `o4-mini-deep-research` | O4-Mini-Deep-Research | 200,000 | 100,000 | text, image |
-| `o3-pro` | O3-Pro | 200,000 | 100,000 | text, image |
-| `o3` | O3 | 200,000 | 100,000 | text, image |
-| `o4-mini` | O4-Mini | 200,000 | 100,000 | text, image |
-| `gpt-4.1-nano` | GPT-4.1 nano | 1,047,576 | 32,768 | text, image |
-| `gpt-4.1-mini` | GPT-4.1 mini | 1,047,576 | 32,768 | text, image |
-| `gpt-4.1` | GPT-4.1 | 1,047,576 | 32,768 | text, image |
-| `o1-pro` | O1-Pro | 200,000 | 100,000 | text, image |
-| `o3-mini` | O3 Mini | 200,000 | 100,000 | text |
-| `o1` | O1 | 200,000 | 100,000 | text, image |
-| `gpt-4o-mini` | GPT-4o Mini | 128,000 | 16,384 | text, image |
-| `gpt-4o` | GPT-4o | 128,000 | 16,384 | text, image |
-| `gpt-4-turbo` | GPT-4 Turbo | 128,000 | 4,096 | text, image |
-| `gpt-3.5-turbo-instruct` | GPT-3.5 Turbo Instruct | 4,096 | 4,096 | text |
-| `gpt-4` | GPT-4 | 8,192 | 8,192 | text |
-| `gpt-3.5-turbo` | GPT-3.5 Turbo | 16,385 | 4,096 | text |
+<ModelTable>
+  <ModelRow id="gpt-6.2-sol" name="GPT-6.2 Sol" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-6.2-astra" name="GPT-6.2 Astra" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-6.1-terra" name="GPT-6.1 Terra" context={1050000} output={128000} modalities="text,image" />
+  <ModelRow id="gpt-6.1-sol" name="GPT-6.1 Sol" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-6-luna" name="GPT-6 Luna" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-6-sol" name="GPT-6 Sol" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-6-astra" name="GPT-6 Astra" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.6-luna" name="GPT-5.6 Luna" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.6-sol" name="GPT-5.6 Sol" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.6-terra" name="GPT-5.6 Terra" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.5" name="GPT-5.5" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.5-pro" name="GPT-5.5 Pro" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.4-mini" name="GPT-5.4 Mini" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.4-nano" name="GPT-5.4 Nano" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.4" name="GPT-5.4" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.4-pro" name="GPT-5.4 Pro" context={1050000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.3-codex" name="GPT-5.3-Codex" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.2" name="GPT-5.2" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.2-pro" name="GPT-5.2 Pro" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5.1" name="GPT-5.1" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5-pro" name="GPT-5 Pro" context={400000} output={272000} modalities="text,image,file" />
+  <ModelRow id="gpt-5" name="GPT-5" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5-mini" name="GPT-5 Mini" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="gpt-5-nano" name="GPT-5 Nano" context={400000} output={128000} modalities="text,image,file" />
+  <ModelRow id="o3-pro" name="O3-Pro" context={200000} output={100000} modalities="text,image,file" />
+  <ModelRow id="o3" name="O3" context={200000} output={100000} modalities="text,image,file" />
+  <ModelRow id="gpt-4.1" name="GPT-4.1" context={1047576} output={32768} modalities="text,image,file" />
+  <ModelRow id="gpt-4.1-mini" name="GPT-4.1 mini" context={1047576} output={32768} modalities="text,image,file" />
+  <ModelRow id="gpt-4o-mini" name="GPT-4o Mini" context={128000} output={16384} modalities="text,image,file" />
+  <ModelRow id="gpt-4o" name="GPT-4o" context={128000} output={16384} modalities="text,image,file" />
+  <ModelRow id="gpt-audio-1.5" name="GPT Audio 1.5" context={128000} output={16384} modalities="text,audio" />
+  <ModelRow id="gpt-image-2" name="GPT Image 2" modalities="text,image" />
+  <ModelRow id="gpt-image-2.5-flare" name="GPT Image 2.5 Flare" modalities="text,image" />
+  <ModelRow id="gpt-image-2.5-sunburst" name="GPT Image 2.5 Sunburst" modalities="text,image" />
+</ModelTable>
+
+`gpt-image-2`, `gpt-image-2.5-sunburst`, and `gpt-image-2.5-flare` generate and edit images.
+Send them to the Images API at `/v1/images/generations` or `/v1/images/edits`, not to Chat Completions or Responses.
+
+#### OpenAI embedding models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `text-embedding-3-large` | Text Embedding 3 Large | Embedding | Embeddings | No |
+| `text-embedding-3-small` | Text Embedding 3 Small | Embedding | Embeddings | No |
+| `text-embedding-ada-002` | Text Embedding Ada 002 | Embedding | Embeddings | No |
 
 ---
 
@@ -102,25 +138,35 @@ Other providers do need a key. For those, add your provider key in app.ngrok.ai.
 | **Provider ID** | `anthropic` |
 | **Base URL** | `https://api.anthropic.com/v1/` |
 | **Website** | [anthropic.com](https://anthropic.com/) |
+| **API surfaces** | Chat Completions, Messages |
 | **Provider key required** | No |
 
 [How to use Anthropic →](/ai-gateway/providers/anthropic)
 
 #### Anthropic models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `claude-opus-5` | Claude Opus 5 | 1,000,000 | 128,000 | text, image, file |
-| `claude-sonnet-5` | Claude Sonnet 5 | 1,000,000 | 128,000 | text, image, file |
-| `claude-fable-5` | Claude Fable 5 | 1,000,000 | 128,000 | text, image, file |
-| `claude-opus-4-8` | Claude Opus 4.8 | 1,000,000 | 128,000 | text, image, file |
-| `claude-opus-4-7` | Claude Opus 4.7 | 1,000,000 | 128,000 | text, image, file |
-| `claude-sonnet-4-6` | Claude Sonnet 4.6 | 1,000,000 | 128,000 | text, image, file |
-| `claude-opus-4-6` | Claude Opus 4.6 | 1,000,000 | 128,000 | text, image, file |
-| `claude-opus-4-5` | Claude Opus 4.5 | 200,000 | 64,000 | text, image, file |
-| `claude-haiku-4-5` | Claude Haiku 4.5 | 200,000 | 64,000 | text, image, file |
-| `claude-sonnet-4-5` | Claude Sonnet 4.5 | 200,000 | 64,000 | text, image, file |
-| `claude-opus-4-1` | Claude Opus 4.1 | 200,000 | 32,000 | text, image, file |
+<ModelTable>
+  <ModelRow id="claude-fable-5-2" name="Claude Fable 5.2" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-haiku-5-5" name="Claude Haiku 5.5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-sonnet-5-5" name="Claude Sonnet 5.5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-5-5" name="Claude Opus 5.5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-fable-5-1" name="Claude Fable 5.1" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-5" name="Claude Opus 5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-sonnet-5" name="Claude Sonnet 5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-fable-5" name="Claude Fable 5" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-4-8" name="Claude Opus 4.8" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-4-7" name="Claude Opus 4.7" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-sonnet-4-6" name="Claude Sonnet 4.6" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-4-6" name="Claude Opus 4.6" context={1000000} output={128000} modalities="text,image,file" />
+  <ModelRow id="claude-opus-4-5" name="Claude Opus 4.5" context={200000} output={64000} modalities="text,image,file" />
+  <ModelRow id="claude-haiku-4-5" name="Claude Haiku 4.5" context={200000} output={64000} modalities="text,image,file" />
+</ModelTable>
+
+Anthropic retires `claude-opus-4-5` on January 22, 2027.
+Move requests to `claude-opus-5-5` before then.
+
+Anthropic returns errors for some Claude Fable 5.2 requests that Claude Fable 5.1 accepts.
+See [Fable 5.2](/ai-gateway/providers/anthropic#fable-5-2).
 
 ---
 
@@ -131,28 +177,64 @@ Other providers do need a key. For those, add your provider key in app.ngrok.ai.
 | **Provider ID** | `google` |
 | **Base URL** | `https://generativelanguage.googleapis.com/v1beta/openai/` |
 | **Website** | [aistudio.google.com](https://aistudio.google.com/) |
-| **Provider key required** | No |
+| **API surfaces** | Chat Completions, Gemini GenerateContent, Interactions, Gemini EmbedContent |
+| **Provider key required** | For some models. See **Needs BYOK?** |
 
 [How to use Google →](/ai-gateway/providers/google)
 
 #### Google models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `gemini-3.5-flash-lite` | Gemini 3.5 Flash-Lite | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3.6-flash` | Gemini 3.6 Flash | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3.5-flash` | Gemini 3.5 Flash | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3.1-flash-lite` | Gemini 3.1 Flash-Lite | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3.1-pro-preview-customtools` | Gemini 3.1 Pro Preview Custom Tools | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3.1-pro-preview` | Gemini 3.1 Pro Preview | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-3-flash-preview` | Gemini 3 Flash Preview | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-2.5-flash-lite` | Gemini 2.5 Flash-Lite | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-2.5-flash` | Gemini 2.5 Flash | 1,048,576 | 65,536 | text, image, audio, video, file |
-| `gemini-2.5-pro` | Gemini 2.5 Pro | 1,048,576 | 65,536 | text, image, audio, video, file |
+<ModelTable>
+  <ModelRow id="gemini-4-neon" name="Gemini 4 Neon" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-4-hydrogen" name="Gemini 4 Hydrogen" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-4-argon" name="Gemini 4 Argon" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-4-carbon" name="Gemini 4 Carbon" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.8-flash" name="Gemini 3.8 Flash" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.5-flash-lite" name="Gemini 3.5 Flash-Lite" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.6-flash" name="Gemini 3.6 Flash" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.1-flash-lite" name="Gemini 3.1 Flash-Lite" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.1-pro-preview" name="Gemini 3.1 Pro Preview" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3.1-pro-preview-customtools" name="Gemini 3.1 Pro Preview Custom Tools" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-3-flash-preview" name="Gemini 3 Flash Preview" context={1048576} output={65536} modalities="text,image,audio,video,file" />
+  <ModelRow id="gemini-2.5-flash-lite" name="Gemini 2.5 Flash-Lite" context={1048576} output={65536} modalities="text,image,audio,video,file" byok />
+  <ModelRow id="gemini-2.5-flash" name="Gemini 2.5 Flash" context={1048576} output={65536} modalities="text,image,audio,video,file" byok />
+  <ModelRow id="gemini-2.5-pro" name="Gemini 2.5 Pro" context={1048576} output={65536} modalities="text,image,audio,video,file" byok />
+  <ModelRow id="gemini-3-pro-image" name="Gemini 3 Pro Image" context={131072} output={32768} modalities="text,image" />
+  <ModelRow id="gemini-3.1-flash-image" name="Gemini 3.1 Flash Image" context={65536} output={65536} modalities="text,image" />
+  <ModelRow id="gemini-3.1-flash-lite-image" name="Gemini 3.1 Flash Lite Image" context={65536} output={65536} modalities="text,image" />
+  <ModelRow id="gemini-nano-banana-2.1" name="Nano Banana 2.1" context={65536} output={65536} modalities="text,image" />
+  <ModelRow id="gemma-4-26b-a4b-it" name="Gemma 4 26B A4B" context={262144} output={32768} modalities="text" />
+  <ModelRow id="gemma-4-31b-it" name="Gemma 4 31B" context={262144} output={32768} modalities="text" />
+</ModelTable>
+
+`gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, and `gemini-nano-banana-2.1` return images as well as text.
+They serve Gemini GenerateContent and Interactions requests, not Chat Completions.
+Their **Context** column shows the input limit.
+
+Google deprecated `gemini-4-argon` on December 1, 2026.
+From December 15, 2026, Google sends every `gemini-4-argon` request to `gemini-4-carbon` at the same price.
+Use `gemini-4-carbon` in new code.
+
+Google rejects image input to the Gemma 4 models, so the gateway accepts only text for them on Google.
 
 <Warning>
-Google serves the Gemini 2.5 models only to Google projects created before mid-2026. Newer projects get a 404 stating the model is no longer available to new users. The ngrok-managed Google project postdates that cutoff, so these three models are reachable only with your own key on an older project.
+Google serves the Gemini 2.5 models only to Google projects created before mid-2026.
+Newer projects get a 404 stating the model is no longer available to new users.
+The Google project ngrok.ai uses postdates that cutoff, so these models are reachable only with your own key on an older project.
 </Warning>
+
+#### Google speech, embedding, and music models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `gemini-3.8-flash-lite-tts` | Gemini 3.8 Flash-Lite TTS | Speech | Gemini GenerateContent, Interactions | No |
+| `gemini-3.8-flash-tts` | Gemini 3.8 Flash TTS | Speech | Gemini GenerateContent, Interactions | No |
+| `gemini-embedding-001` | Gemini Embedding | Embedding | Gemini EmbedContent | Yes |
+| `gemini-embedding-2` | Gemini Embedding 2 | Embedding | Gemini EmbedContent | No |
+| `lyria-3-clip-preview` | Lyria 3 Clip Preview | Music | Interactions | No |
+| `lyria-3.5` | Lyria 3.5 | Music | Interactions | No |
+
+Google retires `gemini-embedding-001` on May 14, 2028.
 
 ---
 
@@ -161,18 +243,57 @@ Google serves the Gemini 2.5 models only to Google projects created before mid-2
 | Field | Value |
 |-------|-------|
 | **Provider ID** | `deepseek` |
-| **Base URL** | `https://api.deepseek.com` |
+| **Base URL** | `https://api.deepseek.com/v1` |
 | **Website** | [deepseek.com](https://www.deepseek.com/) |
-| **Provider key required** | Yes |
+| **API surfaces** | Chat Completions, Responses, Messages |
+| **Provider key required** | No |
 
 [How to use DeepSeek →](/ai-gateway/providers/deepseek)
 
+When you pay with credits, DeepSeek models bill at DeepSeek's off-peak price at every hour.
+See [Peak and off-peak pricing](/ai-gateway/providers/deepseek#peak-and-off-peak-pricing).
+
 #### DeepSeek models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `deepseek-v4-flash` | DeepSeek V4 Flash | 1,000,000 | 384,000 | text |
-| `deepseek-v4-pro` | DeepSeek V4 Pro | 1,000,000 | 384,000 | text |
+<ModelTable>
+  <ModelRow id="deepseek-flash" name="DeepSeek V4.1 Flash" context={1000000} output={384000} modalities="text,image" />
+  <ModelRow id="deepseek-v4-flash" name="DeepSeek V4 Flash" context={1000000} output={384000} modalities="text,image" />
+  <ModelRow id="deepseek-v4-pro" name="DeepSeek V4 Pro" context={1000000} output={384000} modalities="text" />
+</ModelTable>
+
+---
+
+### xAI
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `xai` |
+| **Base URL** | `https://api.x.ai/v1` |
+| **Website** | [x.ai](https://x.ai/) |
+| **API surfaces** | Chat Completions, Responses, Images, xAI TTS |
+| **Provider key required** | No |
+
+[How to use xAI →](/ai-gateway/providers/xai)
+
+#### xAI models
+
+<ModelTable>
+  <ModelRow id="grok-4.7" name="Grok 4.7" context={500000} modalities="text,image" />
+  <ModelRow id="grok-4.6" name="Grok 4.6" context={500000} modalities="text,image" />
+  <ModelRow id="grok-4.5" name="Grok 4.5" context={500000} modalities="text,image" />
+  <ModelRow id="grok-4.3" name="Grok 4.3" context={1000000} modalities="text,image" />
+  <ModelRow id="grok-imagine-image" name="Grok Imagine Image" modalities="text,image" />
+  <ModelRow id="grok-imagine-image-2.0" name="Grok Imagine Image 2.0" modalities="text,image" />
+</ModelTable>
+
+`grok-imagine-image` and `grok-imagine-image-2.0` generate and edit images.
+Send them to the Images API at `/v1/images/generations` or `/v1/images/edits`.
+
+#### xAI speech models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `grok-tts` | Grok TTS | Speech | xAI TTS | No |
 
 ---
 
@@ -183,6 +304,7 @@ Google serves the Gemini 2.5 models only to Google projects created before mid-2
 | **Provider ID** | `groq` |
 | **Base URL** | `https://api.groq.com/openai/v1` |
 | **Website** | [groq.com](https://groq.com/) |
+| **API surfaces** | Chat Completions, Responses, Speech |
 | **Provider key required** | Yes |
 
 [How to use Groq →](/ai-gateway/providers/groq)
@@ -191,23 +313,93 @@ Groq provides AI inference powered by their custom LPU (Language Processing Unit
 
 #### Groq models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `openai/gpt-oss-safeguard-20b` | GPT-OSS Safeguard 20B | 131,072 | 65,536 | text |
-| `openai/gpt-oss-20b` | GPT OSS 20B | 131,072 | 65,536 | text |
-| `openai/gpt-oss-120b` | GPT OSS 120B | 131,072 | 65,536 | text |
-| `meta-llama/llama-prompt-guard-2-86m` | Llama Prompt Guard 2 86M | 512 | 512 | text |
-| `meta-llama/llama-prompt-guard-2-22m` | Llama Prompt Guard 2 22M | 512 | 512 | text |
-| `meta-llama/llama-3.3-70b-versatile` | Llama 3.3 70B Versatile | 131,072 | 32,768 | text |
-| `meta-llama/llama-3.1-8b-instant` | Llama 3.1 8B Instant | 131,072 | 131,072 | text |
+<ModelTable>
+  <ModelRow id="openai/gpt-oss-safeguard-20b" name="GPT-OSS Safeguard 20B" context={131072} output={65536} modalities="text" byok />
+  <ModelRow id="openai/gpt-oss-120b" name="GPT OSS 120B" context={131072} output={65536} modalities="text" byok />
+  <ModelRow id="openai/gpt-oss-20b" name="GPT OSS 20B" context={131072} output={65536} modalities="text" byok />
+  <ModelRow id="meta-llama/llama-prompt-guard-2-22m" name="Llama Prompt Guard 2 22M" context={512} output={512} modalities="text" byok />
+  <ModelRow id="meta-llama/llama-prompt-guard-2-86m" name="Llama Prompt Guard 2 86M" context={512} output={512} modalities="text" byok />
+</ModelTable>
 
-{/* Groq's supported-models page no
-longer lists these models, and its deprecation notice says both were shut down on July
-17, 2026.
+#### Groq speech models
 
-| `qwen/qwen3-32b` | Qwen3-32B | 131,072 | 40,960 | text |
-| `meta-llama/llama-4-scout-17b-16e-instruct` | Llama 4 Scout 17B 16E Instruct | 131,072 | 8,192 | text, image |
-*/}
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `canopylabs/orpheus-arabic-saudi` | Orpheus Arabic Saudi | Speech | Speech | Yes |
+| `canopylabs/orpheus-v1-english` | Orpheus V1 English | Speech | Speech | Yes |
+
+---
+
+### Mistral AI
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `mistral` |
+| **Base URL** | `https://api.mistral.ai/v1` |
+| **Website** | [mistral.ai](https://mistral.ai) |
+| **API surfaces** | Chat Completions, Embeddings, Speech |
+| **Provider key required** | Yes |
+
+[How to use Mistral AI →](/ai-gateway/providers/mistral)
+
+#### Mistral AI models
+
+<ModelTable>
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1000000} output={131072} modalities="text" byok />
+</ModelTable>
+
+#### Mistral AI speech and embedding models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `voxtral-mini-tts-2603` | Voxtral TTS 26.03 | Speech | Speech | Yes |
+| `voxtral-mini-tts-3-0` | Voxtral TTS 3 | Speech | Speech | Yes |
+| `codestral-embed` | Codestral Embed | Embedding | Embeddings | Yes |
+| `mistral-embed` | Mistral Embed | Embedding | Embeddings | Yes |
+
+---
+
+### Amazon Bedrock
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `bedrock` |
+| **Base URL** | `https://bedrock-runtime.<REGION>.amazonaws.com`, and `https://bedrock-mantle.<REGION>.api.aws/openai/v1` for Gemma 4 |
+| **Website** | [aws.amazon.com/bedrock](https://aws.amazon.com/bedrock/) |
+| **API surfaces** | Messages, Bedrock InvokeModel, Bedrock Converse, Chat Completions, Responses |
+| **Provider key required** | Yes |
+
+[How to use Amazon Bedrock →](/ai-gateway/providers/bedrock)
+
+The Claude models take Messages and Bedrock InvokeModel requests.
+Gemma 4 takes Chat Completions and Responses requests.
+The other models take Bedrock Converse requests.
+
+#### Amazon Bedrock models
+
+<ModelTable>
+  <ModelRow id="anthropic/claude-opus-4-6" name="Claude Opus 4.6" context={1000000} output={128000} modalities="text,image,file" byok />
+  <ModelRow id="anthropic/claude-opus-4-5" name="Claude Opus 4.5" context={200000} output={64000} modalities="text,image,file" byok />
+  <ModelRow id="anthropic/claude-sonnet-4-6" name="Claude Sonnet 4.6" context={1000000} output={64000} modalities="text,image,file" byok />
+  <ModelRow id="anthropic/claude-haiku-4-5" name="Claude Haiku 4.5" context={200000} output={64000} modalities="text,image,file" byok />
+  <ModelRow id="amazon/nova-pro" name="Amazon Nova Pro" context={300000} modalities="text,image" byok />
+  <ModelRow id="amazon/nova-lite" name="Amazon Nova Lite" context={300000} modalities="text,image" byok />
+  <ModelRow id="amazon/nova-micro" name="Amazon Nova Micro" context={128000} modalities="text" byok />
+  <ModelRow id="openai/gpt-oss-120b" name="GPT OSS 120B" context={128000} output={16000} modalities="text" byok />
+  <ModelRow id="openai/gpt-oss-20b" name="GPT OSS 20B" context={128000} output={16000} modalities="text" byok />
+  <ModelRow id="google/gemma-4-31b-it" name="Gemma 4 31B" context={262144} modalities="text,image" byok />
+  <ModelRow id="google/gemma-4-26b-a4b-it" name="Gemma 4 26B A4B" context={262144} modalities="text,image" byok />
+  <ModelRow id="z-ai/glm-5" name="GLM-5" context={200000} output={131072} modalities="text" byok />
+  <ModelRow id="z-ai/glm-4.7" name="GLM-4.7" context={200000} output={131072} modalities="text" byok />
+  <ModelRow id="z-ai/glm-4.7-flash" name="GLM-4.7-Flash" context={200000} output={131072} modalities="text" byok />
+  <ModelRow id="moonshotai/kimi-k2.5" name="Kimi K2.5" context={262144} modalities="text,image" byok />
+  <ModelRow id="minimax/minimax-m2.5" name="MiniMax M2.5" context={204800} output={8000} modalities="text" byok />
+  <ModelRow id="minimax/minimax-m2.1" name="MiniMax M2.1" context={204800} output={8000} modalities="text" byok />
+  <ModelRow id="minimax/minimax-m2" name="MiniMax M2" context={204800} output={8000} modalities="text" byok />
+  <ModelRow id="mistral/ministral-3b-2512" name="Ministral 3B" context={131072} modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3-32b" name="Qwen3-32B" context={32768} output={8192} modalities="text" byok />
+  <ModelRow id="qwen/qwen3-coder-30b-a3b-instruct" name="Qwen3 Coder 30B A3B Instruct" context={262000} modalities="text" byok />
+</ModelTable>
 
 ---
 
@@ -218,16 +410,24 @@ longer lists these models, and its deprecation notice says both were shut down o
 | **Provider ID** | `moonshotai` |
 | **Base URL** | `https://api.moonshot.ai/v1` |
 | **Website** | [moonshot.ai](https://www.moonshot.ai/) |
-| **Provider key required** | Yes |
+| **API surfaces** | Chat Completions |
+| **Provider key required** | No |
+
+[How to use Moonshot AI →](/ai-gateway/providers/moonshotai)
 
 #### Moonshot AI models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `kimi-k3` | Kimi K3 | 1,048,576 | 1,048,576 | text, image, video |
-| `kimi-k2.7-code-highspeed` | Kimi K2.7 Code HighSpeed | 262,144 | 262,144 | text, image, video |
-| `kimi-k2.7-code` | Kimi K2.7 Code | 262,144 | 262,144 | text, image, video |
-| `kimi-k2.6` | Kimi K2.6 | 262,144 | 262,144 | text, image, video |
+<ModelTable>
+  <ModelRow id="kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="kimi-k3.1-pro-highspeed" name="Kimi K3.1 Pro HighSpeed" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="kimi-k3" name="Kimi K3" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="kimi-k2.7-code" name="Kimi K2.7 Code" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="kimi-k2.7-code-highspeed" name="Kimi K2.7 Code HighSpeed" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="kimi-k2.6" name="Kimi K2.6" context={262144} output={262144} modalities="text,image,video" />
+</ModelTable>
+
+Moonshot AI retires `kimi-k2.6`, `kimi-k2.7-code`, and `kimi-k2.7-code-highspeed` on December 31, 2026.
+Move requests to `kimi-k3.1-pro`, or to `kimi-k3.1-pro-highspeed` for `kimi-k2.7-code-highspeed`.
 
 ---
 
@@ -237,27 +437,595 @@ longer lists these models, and its deprecation notice says both were shut down o
 |-------|-------|
 | **Provider ID** | `z-ai` |
 | **Base URL** | `https://api.z.ai/api/paas/v4` |
-| **Website** | [z.ai](https://z.ai/model-api) |
-| **Provider key required** | Yes |
+| **Website** | [z.ai/model-api](https://z.ai/model-api) |
+| **API surfaces** | Chat Completions, Images |
+| **Provider key required** | No |
+
+[How to use Z.ai →](/ai-gateway/providers/z-ai)
 
 #### Z.ai models
 
-| Model ID | Display Name | Context Window | Output Tokens | Modalities |
-|----------|--------------|----------------|---------------|------------|
-| `glm-5.2` | GLM-5.2 | 1,000,000 | 131,072 | text |
-| `glm-5.1` | GLM-5.1 | 200,000 | 131,072 | text |
-| `glm-5-turbo` | GLM-5-Turbo | 200,000 | 131,072 | text |
-| `glm-5` | GLM-5 | 200,000 | 131,072 | text |
-| `glm-4.7-flash` | GLM-4.7-Flash | 200,000 | 131,072 | text |
-| `glm-4.7-flashx` | GLM-4.7-FlashX | 200,000 | 131,072 | text |
-| `glm-4.7` | GLM-4.7 | 200,000 | 131,072 | text |
-| `glm-4.6` | GLM-4.6 | 200,000 | 131,072 | text |
-| `glm-4.5-flash` | GLM-4.5-Flash | 128,000 | 98,304 | text |
-| `glm-4.5-airx` | GLM-4.5-AirX | 128,000 | 98,304 | text |
-| `glm-4.5-air` | GLM-4.5-Air | 128,000 | 98,304 | text |
-| `glm-4.5-x` | GLM-4.5-X | 128,000 | 98,304 | text |
-| `glm-4.5` | GLM-4.5 | 128,000 | 98,304 | text |
-| `glm-4-32b-0414-128k` | GLM-4-32B-0414-128K | 128,000 | 16,000 | text |
+<ModelTable>
+  <ModelRow id="glm-5.3-flash" name="GLM-5.3-Flash" context={1000000} output={131072} modalities="text,image,video,file" />
+  <ModelRow id="glm-5.3" name="GLM-5.3" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="glm-5.2" name="GLM-5.2" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="glm-5.1" name="GLM-5.1" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-5-turbo" name="GLM-5-Turbo" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-5" name="GLM-5" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-4.7-flash" name="GLM-4.7-Flash" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-4.7-flashx" name="GLM-4.7-FlashX" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-4.7" name="GLM-4.7" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-4.6" name="GLM-4.6" context={200000} output={131072} modalities="text" />
+  <ModelRow id="glm-4.5" name="GLM-4.5" context={128000} output={98304} modalities="text" />
+  <ModelRow id="glm-4.5-air" name="GLM-4.5-Air" context={128000} output={98304} modalities="text" />
+  <ModelRow id="glm-4.5-airx" name="GLM-4.5-AirX" context={128000} output={98304} modalities="text" />
+  <ModelRow id="glm-4.5-flash" name="GLM-4.5-Flash" context={128000} output={98304} modalities="text" />
+  <ModelRow id="glm-4.5-x" name="GLM-4.5-X" context={128000} output={98304} modalities="text" />
+  <ModelRow id="glm-4-32b-0414-128k" name="GLM-4-32B-0414-128K" context={128000} output={16000} modalities="text" />
+  <ModelRow id="glm-5.3-flashx" name="GLM-5.3-FlashX" context={1000000} output={131072} modalities="text,image,video,file" />
+  <ModelRow id="glm-5.3-flashx-legal" name="GLM-5.3-FlashX-Legal" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="glm-image" name="GLM-Image" modalities="text" />
+</ModelTable>
+
+`glm-image` generates images.
+Send it to the Images API at `/v1/images/generations`.
+It doesn't edit images.
+
+---
+
+### QwenCloud
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `qwencloud` |
+| **Base URL** | `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` |
+| **Website** | [qwencloud.com](https://qwencloud.com/) |
+| **API surfaces** | Chat Completions, Messages, Responses, Embeddings, DashScope speech |
+| **Provider key required** | No |
+
+[How to use QwenCloud →](/ai-gateway/providers/qwencloud)
+
+#### QwenCloud models
+
+<ModelTable>
+  <ModelRow id="qwen/qwen4-max" name="Qwen4-Max" context={1000000} output={131072} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen4-35b-a3b" name="Qwen4-35B-A3B" context={1000000} output={131072} modalities="text,image,video" />
+  <ModelRow id="mindlab/macaron-v1.1-venti-pro" name="Macaron v1.1 Venti Pro" context={1048576} output={131072} modalities="text,image" />
+  <ModelRow id="mindlab/macaron-v1.1-venti" name="Macaron v1.1 Venti" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="mindlab/macaron-v1.1-coding-venti" name="Macaron v1.1 Coding Venti" context={1048576} output={131072} modalities="text,image" />
+  <ModelRow id="mindlab/macaron-v1-tall" name="Macaron v1 Tall" context={262144} output={65536} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="deepseek/deepseek-flash" name="DeepSeek V4.1 Flash" context={1000000} output={384000} modalities="text,image" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash" name="DeepSeek V4.1 Flash" context={1000000} output={384000} modalities="text,image" />
+  <ModelRow id="qwen/qwen3.8-max" name="Qwen3.8-Max" context={1048576} output={131072} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.8-flash" name="Qwen3.8-Flash" context={1048576} output={131072} modalities="text,image,video" />
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="qwen/qwen3.8-2.4t-a95b" name="Qwen3.8-Open-Source" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="qwen/qwen3.7-flash" name="Qwen3.7-Flash" context={1048576} output={131072} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k3" name="Kimi K3" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5.2" name="GLM-5.2" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-5.2-fast-preview" name="GLM-5.2-Fast-Preview" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="qwen/qwen3.7-plus" name="Qwen3.7-Plus" context={1048576} output={131072} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.7-max" name="Qwen3.7-Max" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-pro" name="DeepSeek V4 Pro" context={1000000} output={384000} modalities="text" />
+  <ModelRow id="qwen/qwen3.6-plus" name="Qwen3.6-Plus" context={1048576} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.5-flash" name="Qwen3.5-Flash" context={1048576} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.5-omni-plus" name="Qwen3.5-Omni-Plus" output={65536} modalities="text,image,audio" />
+  <ModelRow id="qwen/qwen3.5-omni-flash" name="Qwen3.5-Omni-Flash" output={65536} modalities="text,image,audio" />
+</ModelTable>
+
+#### QwenCloud speech and embedding models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `qwen/qwen-audio-3.1-tts-flash` | Qwen-Audio 3.1 TTS Flash | Speech | DashScope speech | Yes |
+| `qwen/qwen-audio-3.1-tts-plus` | Qwen-Audio 3.1 TTS Plus | Speech | DashScope speech | No |
+| `qwen/qwen3-tts-flash` | Qwen3-TTS-Flash | Speech | DashScope speech | No |
+| `qwen/qwen3.7-text-embedding` | Qwen3.7 Text Embedding | Embedding | Embeddings | Yes |
+| `qwen/text-embedding-v3` | Text Embedding V3 | Embedding | Embeddings | No |
+| `qwen/text-embedding-v4` | Text Embedding V4 | Embedding | Embeddings | No |
+
+---
+
+### MiniMax
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `minimax` |
+| **Base URL** | `https://api.minimax.io/v1` |
+| **Website** | [minimax.io](https://www.minimax.io) |
+| **API surfaces** | Chat Completions, Responses, Messages, MiniMax T2A |
+| **Provider key required** | No |
+
+[How to use MiniMax →](/ai-gateway/providers/minimax)
+
+#### MiniMax models
+
+<ModelTable>
+  <ModelRow id="minimax-m4" name="MiniMax M4" context={1000000} modalities="text,image,video" />
+  <ModelRow id="minimax-m3.1-flash" name="MiniMax M3.1 Flash" context={1000000} output={524288} modalities="text" />
+  <ModelRow id="minimax-m3" name="MiniMax M3" context={1000000} output={524288} modalities="text,image,video" />
+</ModelTable>
+
+#### MiniMax speech models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `speech-2.8-hd` | Speech 2.8 HD | Speech | MiniMax T2A | No |
+| `speech-2.8-turbo` | Speech 2.8 Turbo | Speech | MiniMax T2A | No |
+
+---
+
+### Tencent TokenHub
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `tokenhub` |
+| **Base URL** | `https://tokenhub-intl.tencentcloudmaas.com/v1` |
+| **Website** | [tencentcloud.com/document/product/1300](https://www.tencentcloud.com/document/product/1300) |
+| **API surfaces** | Chat Completions, Responses, Messages, Embeddings |
+| **Provider key required** | No |
+
+[How to use Tencent TokenHub →](/ai-gateway/providers/tokenhub)
+
+#### Tencent TokenHub models
+
+<ModelTable>
+  <ModelRow id="z-ai/glm-5.4" name="GLM-5.4" context={1000000} output={131072} modalities="text,image,video,file" />
+  <ModelRow id="moonshotai/kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k3.1-pro-highspeed" name="Kimi K3.1 Pro HighSpeed" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="tencent/hy4-flash" name="Hy4 Flash" context={1000000} output={64000} modalities="text,image" />
+  <ModelRow id="tencent/hy4" name="Hy4" context={1000000} output={64000} modalities="text,image" />
+  <ModelRow id="xiaomi/mimo-v2.6-flash" name="MiMo-V2.6-Flash" context={1000000} output={65536} modalities="text" />
+  <ModelRow id="xiaomi/mimo-v2.6-pro" name="MiMo-V2.6-Pro" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="stepfun/step-5-preview" name="Step 5 Preview" context={1000000} output={64000} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2.8-preview" name="Kimi K2.8 Preview" context={1048576} modalities="text,image,video" />
+  <ModelRow id="deepseek/deepseek-flash" name="DeepSeek V4.1 Flash" context={1000000} output={384000} modalities="text" />
+  <ModelRow id="tencent/hy4-preview" name="Hy4 preview" context={1000000} output={64000} modalities="text" />
+  <ModelRow id="z-ai/glm-5.3-flash" name="GLM-5.3-Flash" context={1000000} output={131072} modalities="text,image,video,file" />
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-flash-202605" name="DeepSeek V4 Flash 202605" context={1000000} output={384000} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k3" name="Kimi K3" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="tencent/hy3" name="Hy3" context={256000} output={128000} modalities="text" />
+  <ModelRow id="z-ai/glm-5.2" name="GLM-5.2" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2.7-code" name="Kimi K2.7 Code" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k2.7-code-highspeed" name="Kimi K2.7 Code HighSpeed" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="tencent/hy-mt2-lite" name="Hy-MT2-Lite" context={8192} output={4096} modalities="text" />
+  <ModelRow id="tencent/hy-mt2-plus" name="Hy-MT2-Plus" context={8192} output={4096} modalities="text" />
+  <ModelRow id="minimax/minimax-m3" name="MiniMax M3" context={1000000} output={524288} modalities="text,image,video" />
+  <ModelRow id="tencent/hy-mt2-pro" name="Hy-MT2-Pro" context={8192} output={4096} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-flash" name="DeepSeek V4 Flash" context={1000000} output={384000} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-pro" name="DeepSeek V4 Pro" context={1000000} output={384000} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2.6" name="Kimi K2.6" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="z-ai/glm-5.3-flashx" name="GLM-5.3-FlashX" context={1000000} output={131072} modalities="text,image,video,file" />
+</ModelTable>
+
+TokenHub retires `tencent/hy4-preview` on December 6, 2026, at 16:00 UTC.
+Move requests to `tencent/hy4`.
+
+TokenHub retires `deepseek/deepseek-v4-flash-202605` on December 9, 2026, at 16:00 UTC.
+Move requests to `deepseek/deepseek-flash`.
+
+TokenHub retires `tencent/hy3` on December 29, 2026, at 16:00 UTC.
+Move requests to `tencent/hy4-flash`.
+
+TokenHub has also deprecated `deepseek/deepseek-v4-flash`.
+It still answers, but `ngrok/auto` no longer picks it.
+Use `deepseek/deepseek-flash` in new code.
+
+#### Tencent TokenHub embedding models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `tencent/kinfra-text-embedding-0.6b` | Kinfra Text Embedding 0.6B | Embedding | Embeddings | No |
+| `tencent/kinfra-text-embedding-4b` | Kinfra Text Embedding 4B | Embedding | Embeddings | No |
+
+---
+
+### Typesafe AI
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `typesafeai` |
+| **Base URL** | `https://api.typesafe.ai/v1` |
+| **Website** | [typesafe.ai](https://typesafe.ai) |
+| **API surfaces** | System One |
+| **Provider key required** | No |
+
+[How to use Typesafe AI →](/ai-gateway/providers/typesafeai)
+
+#### Typesafe AI models
+
+<ModelTable>
+  <ModelRow id="jev-1.13.0" name="Jev 1.13.0" context={65536} modalities="text" />
+  <ModelRow id="jev-latest" name="Jev Latest" context={65536} modalities="text" />
+  <ModelRow id="jev-preview" name="Jev Preview" context={65536} modalities="text" />
+</ModelTable>
+
+---
+
+### Liquid AI
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `liquid` |
+| **Base URL** | `https://api.liquid.ai/openai/v1` |
+| **Website** | [liquid.ai](https://www.liquid.ai/) |
+| **API surfaces** | Chat Completions, System One |
+| **Provider key required** | No |
+
+[How to use Liquid AI →](/ai-gateway/providers/liquid)
+
+#### Liquid AI models
+
+<ModelTable>
+  <ModelRow id="lfm3-1.7b" name="LFM3-1.7B" context={128000} modalities="text" />
+  <ModelRow id="lfm3-audio-2b" name="LFM3-Audio-2B" context={128000} modalities="text,audio" />
+  <ModelRow id="lfm3-omni-2b" name="LFM3-Omni-2B" context={128000} modalities="text,image,audio" />
+  <ModelRow id="lfm3-vl-2b" name="LFM3-VL-2B" context={128000} modalities="text,image" />
+  <ModelRow id="d1.2" context={65536} modalities="text,image" />
+  <ModelRow id="d1.2-ultra" context={32768} modalities="text,image" />
+  <ModelRow id="d1.1" context={65536} modalities="text,image" />
+  <ModelRow id="d1-ultra" context={32768} modalities="text,image" />
+  <ModelRow id="d1" context={65536} modalities="text,image" />
+  <ModelRow id="lfm2.5-24b-a2b" name="LFM2.5-24B-A2B" context={131072} modalities="text" />
+</ModelTable>
+
+The LFM models serve Chat Completions.
+The d1 models are decision models that serve System One requests at `/v1/systemone`, and their **Context** column shows the input limit.
+
+Liquid AI has deprecated `d1`, `d1.1`, and `d1-ultra`.
+They still answer, but use `d1.2` or `d1.2-ultra` in new code.
+
+---
+
+### LLM API
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `llmapi` |
+| **Base URL** | `https://api.llmapi.ai/v1` |
+| **Website** | [llmapi.ai](https://llmapi.ai/) |
+| **API surfaces** | Chat Completions, Responses, Messages, Images, System One, Embeddings, Speech |
+| **Provider key required** | For some models. See **Needs BYOK?** |
+
+[How to use LLM API →](/ai-gateway/providers/llmapi)
+
+LLM API serves models from many labs under one API key.
+Many of them are also served by their own labs, so add the `llmapi:` prefix, as in `llmapi:google/gemma-4-31b-it`, to keep a request on LLM API.
+
+#### LLM API models
+
+<ModelTable>
+  <ModelRow id="minimax/minimax-m4" name="MiniMax-M4" context={1000000} modalities="text,image,video" />
+  <ModelRow id="google/gemini-4-neon" name="Gemini 4 Neon" context={1048576} modalities="text,image,video,audio" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash-1017-fast" name="DeepSeek V4.1 Flash 1017 Fast" context={1000000} modalities="text,image" />
+  <ModelRow id="tencent/hy4-flash" name="Hy4 Flash" context={1000000} modalities="text,image" />
+  <ModelRow id="mistral/mistral-small-2603" name="Mistral Small 4" context={262144} modalities="text,image" />
+  <ModelRow id="google/gemini-4-hydrogen" name="Gemini 4 Hydrogen" context={1048576} modalities="text,image,video,audio" />
+  <ModelRow id="thinkingmachines/inkling-2-small" name="Inkling 2 Small" context={262144} modalities="text,image" />
+  <ModelRow id="openai/gpt-6.1-terra" name="GPT-6.1 Terra" context={1050000} modalities="text,image" byok />
+  <ModelRow id="abliteration/abliterated-model-large-flash" name="Abliterated Large Flash" context={1048576} modalities="text,image" />
+  <ModelRow id="moonshotai/kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} modalities="text,image,video" byok />
+  <ModelRow id="moonshotai/kimi-k3.1-pro-highspeed" name="Kimi K3.1 Pro HighSpeed" context={1048576} modalities="text,image,video" byok />
+  <ModelRow id="minimax/minimax-m3.1-flash" name="MiniMax-M3.1-Flash" context={1000000} modalities="text,image,video" byok />
+  <ModelRow id="deepseek/deepseek-v4.1-flash-1017" name="DeepSeek V4.1 Flash 1017" context={1000000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-4-argon" name="Gemini 4 Argon" context={1048576} modalities="text,image,video,audio" byok />
+  <ModelRow id="meta/muse-wonder-1.0" name="Muse Wonder" context={1048576} modalities="text,image,video,audio,file" byok />
+  <ModelRow id="anthropic/claude-haiku-5-5" name="Claude Haiku 5.5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-nano-banana-2.1" name="Nano Banana 2.1" modalities="text" />
+  <ModelRow id="mistral/mistral-large-4" name="Mistral Large 4" context={1000000} modalities="text,image" />
+  <ModelRow id="openai/gpt-6.1-sol" name="GPT-6.1 Sol" context={1050000} modalities="text,image" byok />
+  <ModelRow id="anthropic/claude-sonnet-5-5" name="Claude Sonnet 5.5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-6-sol" name="GPT-6 Sol" context={1050000} modalities="text,image" byok />
+  <ModelRow id="xiaomi/mimo-v2.6-flash" name="MiMo-V2.6-Flash" context={1048576} modalities="text,image,audio,video" byok />
+  <ModelRow id="xiaomi/mimo-v2.6-pro" name="MiMo-V2.6-Pro" context={1048576} modalities="text,image,audio,video" byok />
+  <ModelRow id="xai/grok-4.7" name="Grok 4.7" context={500000} modalities="text,image" byok />
+  <ModelRow id="xiaomi/mimo-v2.6-pro-ultraspeed" name="MiMo-V2.6-Pro-UltraSpeed" context={1048576} modalities="text,image,video,audio" byok />
+  <ModelRow id="deepseek/deepseek-flash" name="DeepSeek V4.1 Flash" context={1000000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-6-astra" name="GPT-6 Astra" context={1050000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-3.8-flash" name="Gemini 3.8 Flash" context={1000000} modalities="text,image" />
+  <ModelRow id="anthropic/claude-fable-5-1" name="Claude Fable 5.1" context={1000000} modalities="text,image" byok />
+  <ModelRow id="abliteration/abliterated-model-large-v2" name="Abliterated Large v2" context={1000000} modalities="text" />
+  <ModelRow id="qwen/qwen3.8-flash-next" name="Qwen3.8 Flash Next" context={262144} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5.3-flash" name="GLM-5.3-Flash" context={1000000} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.8-27b" name="Qwen3.8 27B" context={262144} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1000000} modalities="text" byok />
+  <ModelRow id="google/gemini-3.7-flash" name="Gemini 3.7 Flash" context={1048576} modalities="text,image,video,audio" />
+  <ModelRow id="xai/grok-4.6" name="Grok 4.6" context={500000} modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3.8-max" name="Qwen 3.8 Max" context={1000000} modalities="text,image,video" />
+  <ModelRow id="deepseek/deepseek-v4-flash-0731" name="DeepSeek V4 Flash 0731" context={1000000} modalities="text" byok />
+  <ModelRow id="anthropic/claude-opus-5" name="Claude Opus 5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="anthropic/claude-opus-5-5" name="Claude Opus 5.5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-3.5-flash-lite" name="Gemini 3.5 Flash Lite" context={1048576} modalities="text,image,video,audio" />
+  <ModelRow id="google/gemini-3.6-flash" name="Gemini 3.6 Flash" context={1048576} modalities="text,image,video,audio" />
+  <ModelRow id="moonshotai/kimi-k3" name="Kimi K3" context={1000000} modalities="text,image,video" byok />
+  <ModelRow id="openai/gpt-5.6-luna" name="GPT-5.6 Luna" context={1050000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-5.6-sol" name="GPT-5.6 Sol" context={1050000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-5.6-terra" name="GPT-5.6 Terra" context={1050000} modalities="text,image" byok />
+  <ModelRow id="xai/grok-4.5" name="Grok 4.5" context={500000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-3.1-flash-lite-image" name="Nano Banana 2 Lite" modalities="text" />
+  <ModelRow id="z-ai/glm-5.2" name="GLM 5.2" context={1000000} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2.7-code" name="Kimi K2.7-Code" context={262144} modalities="text,image" />
+  <ModelRow id="moonshotai/kimi-k2.7-code-highspeed" name="Kimi K2.7 Code HighSpeed" context={262144} modalities="text,image,video" />
+  <ModelRow id="anthropic/claude-fable-5" name="Claude Fable 5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="anthropic/claude-opus-4-8" name="Claude Opus 4.8" context={1000000} modalities="text,image" byok />
+  <ModelRow id="minimax/minimax-m3" name="MiniMax M3" context={1000000} modalities="text,image" byok />
+  <ModelRow id="google/gemini-3.5-flash" name="Gemini 3.5 Flash" context={1048576} modalities="text,image,audio" />
+  <ModelRow id="qwen/qwen3.7-max" name="Qwen3.7 Max" context={1000000} modalities="text" />
+  <ModelRow id="google/gemini-3.1-flash-lite" name="Gemini 3.1 Flash Lite" context={1048576} modalities="text,image,audio" />
+  <ModelRow id="zyphra/zaya1-8b" name="ZAYA1-8B" context={131072} modalities="text" byok />
+  <ModelRow id="qwen/qwen3.7-plus" name="Qwen 3.7 Plus" context={1000000} modalities="text,image" byok />
+  <ModelRow id="xai/grok-4.3" name="Grok 4.3" context={1000000} modalities="text,image" byok />
+  <ModelRow id="deepseek/deepseek-v4-flash" name="DeepSeek V4 Flash" context={1048576} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-pro" name="DeepSeek V4 Pro" context={1048576} modalities="text" byok />
+  <ModelRow id="openai/gpt-5.5" name="GPT-5.5" context={1050000} modalities="text,image" byok />
+  <ModelRow id="moonshotai/kimi-k2.6" name="Kimi K2.6" context={262144} modalities="text,image" />
+  <ModelRow id="anthropic/claude-opus-4-7" name="Claude Opus 4.7" context={1000000} modalities="text,image" byok />
+  <ModelRow id="google/gemma-4-26b-a4b-it" name="Gemma 4 26B A4B IT" context={262144} modalities="text,image" />
+  <ModelRow id="google/gemma-4-31b-it" name="Gemma 4 31B IT" context={262144} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5v-turbo" name="GLM-5V-Turbo" context={200000} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5.1" name="GLM-5.1" context={202800} modalities="text" />
+  <ModelRow id="openai/gpt-5.4-mini" name="GPT-5.4 Mini" context={400000} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5-turbo" name="GLM-5-Turbo" context={200000} modalities="text" />
+  <ModelRow id="openai/gpt-5.4" name="GPT-5.4" context={1050000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-5.4-pro" name="GPT-5.4 Pro" context={1050000} modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3.5-9b" name="Qwen 3.5 9B" context={262144} modalities="text,image" />
+  <ModelRow id="google/gemini-3.1-flash-image-preview" name="Gemini 3.1 Flash Image (Preview)" modalities="text,image" />
+  <ModelRow id="google/gemini-3.1-pro-preview" name="Gemini 3.1 Pro (Preview)" context={1048576} modalities="text,image,audio" byok />
+  <ModelRow id="anthropic/claude-sonnet-4-6" name="Claude Sonnet 4.6" context={1000000} modalities="text,image" byok />
+  <ModelRow id="z-ai/glm-5" name="GLM-5" context={202800} modalities="text" byok />
+  <ModelRow id="qwen/qwen-image-2.0" name="Qwen Image 2.0" modalities="text" />
+  <ModelRow id="qwen/qwen-image-2.0-pro" name="Qwen Image 2.0 Pro" modalities="text" />
+  <ModelRow id="anthropic/claude-opus-4-6" name="Claude Opus 4.6" context={1000000} modalities="text,image" byok />
+  <ModelRow id="minimax/minimax-m2.1" name="MiniMax M2.1" context={204800} modalities="text" byok />
+  <ModelRow id="minimax/minimax-m2.1-lightning" name="MiniMax M2.1 Lightning" context={196608} modalities="text" />
+  <ModelRow id="z-ai/glm-4.7" name="GLM-4.7" context={204800} modalities="text" byok />
+  <ModelRow id="z-ai/glm-4.7-flashx" name="GLM-4.7 FlashX" context={200000} modalities="text" />
+  <ModelRow id="google/gemini-3-flash-preview" name="Gemini 3 Flash (Preview)" context={1048576} modalities="text,image,audio" />
+  <ModelRow id="openai/gpt-5.2" name="GPT-5.2" context={400000} modalities="text,image" />
+  <ModelRow id="openai/gpt-5.2-pro" name="GPT-5.2 Pro" context={400000} modalities="text,image" />
+  <ModelRow id="z-ai/glm-4.6v" name="GLM-4.6V" context={131072} modalities="text,image" />
+  <ModelRow id="z-ai/glm-4.6v-flashx" name="GLM-4.6V FlashX" context={128000} modalities="text,image" />
+  <ModelRow id="amazon/nova-2-lite" name="Amazon Nova 2 Lite" context={1000000} modalities="text" />
+  <ModelRow id="mistral/ministral-14b-2512" name="Ministral 14B" context={262144} modalities="text,image" />
+  <ModelRow id="mistral/ministral-3b-2512" name="Ministral 3B" context={131072} modalities="text,image" />
+  <ModelRow id="mistral/ministral-8b-2512" name="Ministral 8B" context={262144} modalities="text,image" />
+  <ModelRow id="mistral/mistral-large-2512" name="Mistral Large 3" context={262144} modalities="text,image" />
+  <ModelRow id="google/gemini-3-pro-image-preview" name="Gemini 3 Pro Image (Preview)" modalities="text,image" />
+  <ModelRow id="anthropic/claude-opus-4-5-20251101" name="Claude Opus 4.5" context={200000} modalities="text,image" byok />
+  <ModelRow id="minimax/minimax-m2" name="MiniMax M2" context={196608} modalities="text" />
+  <ModelRow id="anthropic/claude-haiku-4-5" name="Claude Haiku 4.5" context={200000} modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3-vl-30b-a3b-instruct" name="Qwen3 VL 30B A3B Instruct" context={131072} modalities="text,image" />
+  <ModelRow id="google/gemini-2.5-flash-image" name="Gemini 2.5 Flash Image" modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3.6-plus" name="Qwen 3.6 Plus" context={1048576} modalities="text,image" byok />
+  <ModelRow id="z-ai/glm-4.6" name="GLM-4.6" context={204800} modalities="text" byok />
+  <ModelRow id="anthropic/claude-sonnet-4-5" name="Claude Sonnet 4.5" context={200000} modalities="text,image" byok />
+  <ModelRow id="qwen/qwen3-max" name="Qwen3 Max" context={262144} modalities="text,image" byok />
+  <ModelRow id="moonshotai/kimi-k2.5" name="Kimi K2.5" context={262144} modalities="text,image" />
+  <ModelRow id="z-ai/glm-4.5v" name="GLM-4.5V" context={128000} modalities="text,image" />
+  <ModelRow id="anthropic/claude-opus-4-1" name="Claude Opus 4.1" context={200000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-oss-120b" name="GPT OSS 120B" context={131072} modalities="text" byok />
+  <ModelRow id="openai/gpt-oss-20b" name="GPT OSS 20B" context={131072} modalities="text,image" byok />
+  <ModelRow id="minimax/minimax-m2.7" name="MiniMax M2.7" context={204800} modalities="text" byok />
+  <ModelRow id="mistral/codestral-2508" name="Codestral" context={256000} modalities="text" />
+  <ModelRow id="qwen/qwen3-coder-next" name="Qwen3 Coder Next" context={262144} modalities="text" />
+  <ModelRow id="z-ai/glm-4.5" name="GLM-4.5" context={128000} modalities="text" />
+  <ModelRow id="z-ai/glm-4.5-air" name="GLM-4.5 Air" context={128000} modalities="text" byok />
+  <ModelRow id="z-ai/glm-4.5-airx" name="GLM-4.5 AirX" context={128000} modalities="text" />
+  <ModelRow id="z-ai/glm-4.5-x" name="GLM-4.5 X" context={128000} modalities="text" />
+  <ModelRow id="qwen/qwen3-235b-a22b-instruct-2507" name="Qwen3 235B A22B Instruct 2507" context={262000} modalities="text" />
+  <ModelRow id="qwen/qwen3-30b-a3b-instruct-2507" name="Qwen3 30B A3B Instruct 2507" context={262000} modalities="text" />
+  <ModelRow id="qwen/qwen3-coder-30b-a3b-instruct" name="Qwen3 Coder 30B A3B Instruct" context={262000} modalities="text" />
+  <ModelRow id="qwen/qwen3-coder-flash" name="Qwen3 Coder Flash" context={1000000} modalities="text" byok />
+  <ModelRow id="minimax/minimax-m2.5" name="MiniMax M2.5" context={204800} modalities="text" />
+  <ModelRow id="minimax/minimax-m2.5-highspeed" name="MiniMax M2.5 Highspeed" context={204800} modalities="text" byok />
+  <ModelRow id="google/gemini-2.5-flash" name="Gemini 2.5 Flash" context={1048576} modalities="text,image,audio" />
+  <ModelRow id="google/gemini-2.5-flash-lite" name="Gemini 2.5 Flash Lite" context={1048576} modalities="text,image,audio" />
+  <ModelRow id="qwen/qwen3-235b-a22b-fp8" name="Qwen3 235B A22B FP8" context={40960} modalities="text" />
+  <ModelRow id="qwen/qwen3-vl-plus" name="Qwen3 VL Plus" context={262144} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-4.1" name="GPT-4.1" context={1000000} modalities="text,image" />
+  <ModelRow id="openai/gpt-4.1-mini" name="GPT-4.1 Mini" context={1000000} modalities="text,image" />
+  <ModelRow id="z-ai/glm-4-32b-0414-128k" name="GLM-4 32B (0414-128k)" context={128000} modalities="text" />
+  <ModelRow id="meta-llama/llama-4-maverick-17b-instruct" name="Llama 4 Maverick 17B Instruct" context={1048576} modalities="text,image" byok />
+  <ModelRow id="meta-llama/llama-4-scout-17b-instruct" name="Llama 4 Scout 17B Instruct" context={131072} modalities="text,image" byok />
+  <ModelRow id="google/gemini-2.5-pro" name="Gemini 2.5 Pro" context={1048576} modalities="text,image,audio" byok />
+  <ModelRow id="z-ai/cogview-4" name="CogView-4" modalities="text" />
+  <ModelRow id="z-ai/glm-image" name="GLM-Image" modalities="text" />
+  <ModelRow id="minimax/minimax-text-01" name="MiniMax Text 01" context={1000000} modalities="text" />
+  <ModelRow id="meta-llama/llama-3.3-70b-instruct" name="Llama 3.3 70B Instruct" context={131072} modalities="text" />
+  <ModelRow id="amazon/nova-lite" name="Amazon Nova Lite" context={300000} modalities="text,image" />
+  <ModelRow id="amazon/nova-micro" name="Amazon Nova Micro" context={128000} modalities="text" />
+  <ModelRow id="amazon/nova-pro" name="Amazon Nova Pro" context={300000} modalities="text,image" />
+  <ModelRow id="qwen/qwen-flash" name="Qwen Flash" context={1000000} modalities="text" byok />
+  <ModelRow id="meta-llama/llama-3.1-70b-instruct" name="Llama 3.1 70B Instruct" context={128000} modalities="text" />
+  <ModelRow id="meta-llama/llama-3.1-8b-instruct" name="Llama 3.1 8B Instruct" context={128000} modalities="text" />
+  <ModelRow id="openai/gpt-4o-mini" name="GPT-4o Mini" context={128000} modalities="text,image" />
+  <ModelRow id="qwen/qwen-plus" name="Qwen Plus" context={131072} modalities="text" byok />
+  <ModelRow id="mistral/mistral-large-latest" name="Mistral Large Latest" context={128000} modalities="text" />
+  <ModelRow id="qwen/qwen-max" name="Qwen Max" context={131072} modalities="text,image" />
+  <ModelRow id="qwen/qwen-plus-latest" name="Qwen Plus Latest" context={1000000} modalities="text" byok />
+  <ModelRow id="abliteration/abliterated-model" name="Abliterated Model" context={262144} modalities="text,image" />
+  <ModelRow id="anthropic/claude-sonnet-5" name="Claude Sonnet 5" context={1000000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-6-luna" name="GPT-6 Luna" context={1050000} modalities="text,image" byok />
+  <ModelRow id="openai/gpt-image-2" name="GPT Image 2" modalities="text,image" />
+  <ModelRow id="openai/gpt-image-2.5-flare" name="GPT Image 2.5 Flare" modalities="text,image" />
+  <ModelRow id="openai/gpt-image-2.5-sunburst" name="GPT Image 2.5 Sunburst" modalities="text,image" />
+  <ModelRow id="qwen/qwen3.8-flash" name="Qwen 3.8 Flash" context={1000000} modalities="text,image" />
+  <ModelRow id="qwen/qwen3.8-max-0902" name="Qwen 3.8 Max 0902" context={1000000} modalities="text,image" />
+  <ModelRow id="qwen/qwen3.8-omni-flash" name="Qwen 3.8 Omni Flash" context={1000000} modalities="text,image,audio,video" byok />
+  <ModelRow id="typesafeai/jev-latest" name="Jev Latest" modalities="text" />
+</ModelTable>
+
+LLM API can send a request to a different upstream than the one the model names, and it bills that upstream's price.
+A model works with credits only when no upstream charges more than the catalog price.
+Models with long-prompt price tiers, separate cache-write prices, or image input priced apart from text need your own LLM API key, and that includes every Claude model.
+See [LLM API](/ai-gateway/providers/llmapi) for the request formats each model accepts.
+
+#### LLM API speech and embedding models
+
+| Model ID | Name | Type | API surface | Needs BYOK? |
+|----------|------|------|-------------|-------------|
+| `cartesia/sonic-3` | Cartesia Sonic 3 | Speech | Speech | No |
+| `cartesia/sonic-3-2026-01-12` | Cartesia Sonic 3 (2026-01-12) | Speech | Speech | No |
+| `cartesia/sonic-3.5` | Cartesia Sonic 3.5 | Speech | Speech | No |
+| `deepgram/aura` | Deepgram Aura (Legacy) | Speech | Speech | No |
+| `deepgram/aura-2` | Deepgram Aura 2 | Speech | Speech | No |
+| `elevenlabs/eleven_flash_v2_5` | Eleven Flash v2.5 | Speech | Speech | No |
+| `elevenlabs/eleven_multilingual_v2` | Eleven Multilingual v2 | Speech | Speech | No |
+| `elevenlabs/eleven_v3` | Eleven v3 | Speech | Speech | No |
+| `elevenlabs/eleven_v4` | Eleven v4 | Speech | Speech | No |
+| `elevenlabs/eleven_v4_turbo` | Eleven v4 Turbo | Speech | Speech | No |
+| `google/gemini-2.5-flash-preview-tts` | Gemini 2.5 Flash Preview TTS | Speech | Speech | No |
+| `google/gemini-2.5-pro-preview-tts` | Gemini 2.5 Pro Preview TTS | Speech | Speech | No |
+| `google/gemini-3.1-flash-tts-preview` | Gemini 3.1 Flash TTS (Preview) | Speech | Speech | No |
+| `google/gemini-3.8-flash-lite-tts` | Gemini 3.8 Flash-Lite TTS | Speech | Speech | No |
+| `google/gemini-3.8-flash-tts` | Gemini 3.8 Flash TTS | Speech | Speech | No |
+| `openai/gpt-4o-mini-tts` | GPT-4o Mini TTS | Speech | Speech | No |
+| `amazon/titan-embed-text-v2` | Amazon Titan Embed Text v2 | Embedding | Embeddings | No |
+| `cohere/embed-english-v3` | Cohere Embed English v3 (Bedrock) | Embedding | Embeddings | No |
+| `cohere/embed-multilingual-v3` | Cohere Embed Multilingual v3 (Bedrock) | Embedding | Embeddings | No |
+| `mistral/mistral-embed` | Mistral Embed | Embedding | Embeddings | No |
+| `openai/text-embedding-3-large` | Text Embedding 3 Large | Embedding | Embeddings | No |
+| `openai/text-embedding-3-small` | Text Embedding 3 Small | Embedding | Embeddings | No |
+| `openai/text-embedding-ada-002` | Text Embedding Ada 002 | Embedding | Embeddings | No |
+
+---
+
+### Morph
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `morph` |
+| **Base URL** | `https://api.morphllm.com/v1` |
+| **Website** | [morphllm.com](https://www.morphllm.com/) |
+| **API surfaces** | Chat Completions |
+| **Provider key required** | For some models. See **Needs BYOK?** |
+
+[How to use Morph →](/ai-gateway/providers/morph)
+
+Morph serves its own code-apply models and open-weight models from other labs.
+Other providers also serve many of those models, so add the `morph:` prefix, as in `morph:z-ai/glm-5.3`, to keep a request on Morph.
+
+#### Morph models
+
+<ModelTable>
+  <ModelRow id="qwen/qwen4-35b-a3b" name="Qwen4 35B A3B" context={1048576} output={131072} modalities="text,image" />
+  <ModelRow id="moonshotai/kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash" name="DeepSeek V4.1 Flash" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash-1017" name="DeepSeek V4.1 Flash 1017" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash-abliterated" name="DeepSeek V4.1 Flash Abliterated" context={1048576} output={1048576} modalities="text,image" byok />
+  <ModelRow id="z-ai/glm-5.3-flash" name="GLM-5.3-Flash" context={1048576} output={1048576} modalities="text,image,video" />
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1048576} output={1048576} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k3" name="Kimi K3" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="moonshotai/kimi-k3-fast" name="Kimi K3 Fast" context={1048576} output={1048576} modalities="text,image" />
+  <ModelRow id="z-ai/glm-5.2" name="GLM-5.2" context={1048576} output={1048576} modalities="text" />
+  <ModelRow id="morph/morph-v3-large" name="Morph v3 Large Apply" context={262144} output={131072} modalities="text" />
+  <ModelRow id="morph/morph-v3-fast" name="Morph v3 Fast Apply" context={262144} output={131072} modalities="text" />
+</ModelTable>
+
+Morph serves `deepseek/deepseek-v4.1-flash-abliterated` only to accounts it approves, so it needs your own Morph key.
+
+Morph has deprecated `moonshotai/kimi-k3` and `z-ai/glm-5.2`.
+They still answer, but use `moonshotai/kimi-k3.1-pro` and `z-ai/glm-5.3` in new code.
+
+---
+
+### Novita AI
+
+| Field | Value |
+|-------|-------|
+| **Provider ID** | `novita` |
+| **Base URL** | `https://api.novita.ai/openai/v1` |
+| **Website** | [novita.ai](https://novita.ai/) |
+| **API surfaces** | Chat Completions, Responses, Messages |
+| **Provider key required** | For some models. See **Needs BYOK?** |
+
+[How to use Novita AI →](/ai-gateway/providers/novita)
+
+Novita AI serves open-weight models from many labs, including DeepSeek, Qwen, Kimi, GLM, and MiniMax.
+Other providers also serve many of those models, so add the `novita:` prefix, as in `novita:z-ai/glm-5.3`, to keep a request on Novita.
+
+#### Novita AI models
+
+<ModelTable>
+  <ModelRow id="baichuan/baichuan-m2-32b" name="Baichuan M2 32B" context={131072} output={131072} modalities="text" />
+  <ModelRow id="baidu/cobuddy" name="CoBuddy" context={131072} output={65536} modalities="text" />
+  <ModelRow id="deepseek/deepseek-r1-0528" name="DeepSeek R1 0528" context={163840} output={32768} modalities="text" />
+  <ModelRow id="deepseek/deepseek-r1-community" name="DeepSeek R1" context={64000} output={8000} modalities="text" />
+  <ModelRow id="deepseek/deepseek-r1-turbo" name="DeepSeek R1 Turbo" context={64000} output={16000} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v3" name="DeepSeek V3" context={64000} output={16000} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-flash-0731" name="DeepSeek V4 Flash 0731" context={1048576} output={393216} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-pro" name="DeepSeek V4 Pro" context={1048576} output={393216} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4-pro-0813" name="DeepSeek V4 Pro 0813" context={1048576} output={393216} modalities="text" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash" name="DeepSeek V4.1 Flash" context={1048576} output={393216} modalities="text,image" />
+  <ModelRow id="deepseek/deepseek-v4.1-flash-1017" name="DeepSeek V4.1 Flash 1017" context={1048576} output={393216} modalities="text,image" />
+  <ModelRow id="google/gemma-3-12b-it" name="Gemma 3 12B" context={131072} output={8192} modalities="text,image" />
+  <ModelRow id="gryphe/mythomax-l2-13b" name="MythoMax L2 13B" context={4096} output={3200} modalities="text" />
+  <ModelRow id="inclusionai/ling-3.0-flash" name="Ling 3.0 Flash" context={262144} output={32768} modalities="text" />
+  <ModelRow id="inclusionai/ling-3.0-flash-fin" name="Ling 3.0 Flash Fin" context={262144} output={32768} modalities="text" />
+  <ModelRow id="inclusionai/ling-3.0-flash-sante" name="Ling 3.0 Flash Sante" context={262144} output={32768} modalities="text" />
+  <ModelRow id="inclusionai/ling-3.0-flash-vl" name="Ling 3.0 Flash VL" context={262144} output={32768} modalities="text,image,video" />
+  <ModelRow id="inclusionai/ling-3.1-flash" name="Ling 3.1 Flash 1019" context={1000000} output={262144} modalities="text" />
+  <ModelRow id="meta-llama/llama-4-maverick-17b-128e-instruct-fp8" name="Llama 4 Maverick Instruct" context={1048576} output={8192} modalities="text,image" />
+  <ModelRow id="meta-llama/llama-4-scout-17b-16e-instruct" name="Llama 4 Scout 17B 16E Instruct" context={131072} output={131072} modalities="text,image" />
+  <ModelRow id="microsoft/wizardlm-2-8x22b" name="WizardLM 2 8x22B" context={65535} output={8000} modalities="text" />
+  <ModelRow id="mindai/macaron-v1-tall" name="Macaron V1 Tall" context={262144} output={32768} modalities="text" />
+  <ModelRow id="mindai/macaron-v1-venti" name="Macaron V1 Venti" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="minimax/minimax-m2.5" name="MiniMax M2.5" context={204800} output={131100} modalities="text" />
+  <ModelRow id="minimax/minimax-m2.7" name="MiniMax M2.7" context={204800} output={131072} modalities="text" />
+  <ModelRow id="minimax/minimax-m2.7-highspeed" name="MiniMax M2.7 HighSpeed" context={204800} output={131072} modalities="text" />
+  <ModelRow id="minimax/minimax-m3" name="MiniMax M3" context={1000000} output={131072} modalities="text,image,video" byok />
+  <ModelRow id="minimax/minimax-m3.1-flash" name="MiniMax M3.1 Flash" context={1000000} output={524288} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k2-0905" name="Kimi K2 Instruct 0905" context={262144} output={98304} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2-instruct" name="Kimi K2 Instruct" context={131072} output={98304} modalities="text" />
+  <ModelRow id="moonshotai/kimi-k2.5" name="Kimi K2.5" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k2.6" name="Kimi K2.6" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k2.7-code" name="Kimi K2.7 Code" context={262144} output={262144} modalities="text,image,video" />
+  <ModelRow id="moonshotai/kimi-k3" name="Kimi K3" context={1048576} output={1048576} modalities="text,image,video" byok />
+  <ModelRow id="moonshotai/kimi-k3.1-pro" name="Kimi K3.1 Pro" context={1048576} output={1048576} modalities="text,image,video" byok />
+  <ModelRow id="moonshotai/kimi-k3.1-pro-highspeed" name="Kimi K3.1 Pro HighSpeed" context={1048576} output={1048576} modalities="text,image,video" byok />
+  <ModelRow id="paddlepaddle/paddleocr-vl" name="PaddleOCR VL" context={16384} output={16384} modalities="text,image" />
+  <ModelRow id="qwen/qwen-mt-plus" name="Qwen MT Plus" context={16384} output={8192} modalities="text" />
+  <ModelRow id="qwen/qwen3-vl-30b-a3b-instruct" name="Qwen3 VL 30B A3B Instruct" context={131072} output={32768} modalities="text,video,image" />
+  <ModelRow id="qwen/qwen3.5-122b-a10b" name="Qwen3.5 122B A10B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.5-27b" name="Qwen3.5 27B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.5-35b-a3b" name="Qwen3.5 35B A3B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.5-397b-a17b" name="Qwen3.5 397B A17B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.6-27b" name="Qwen3.6 27B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.6-35b-a3b" name="Qwen3.6 35B A3B" context={262144} output={65536} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.7-max" name="Qwen3.7-Max" context={1000000} output={65536} modalities="text" />
+  <ModelRow id="qwen/qwen3.8-2.4t-a95b" name="Qwen3.8-Open-Source" context={1000000} output={131072} modalities="text" />
+  <ModelRow id="qwen/qwen3.8-27b" name="Qwen3.8 27B" context={1000000} output={131072} modalities="text,image,video" />
+  <ModelRow id="qwen/qwen3.8-flash" name="Qwen3.8-Flash" context={1000000} output={131072} modalities="text,image,video" byok />
+  <ModelRow id="qwen/qwen3.8-max" name="Qwen3.8-Max" context={1000000} output={131072} modalities="text,image,video" byok />
+  <ModelRow id="stepfun/step-3.7-flash" name="Step 3.7 Flash" context={262144} output={256000} modalities="text,image,video" />
+  <ModelRow id="stepfun/step-5-preview" name="Step 5 Preview" context={1000000} output={64000} modalities="text,image,video" />
+  <ModelRow id="tencent/hy3" name="Hy3" context={262144} output={262144} modalities="text" />
+  <ModelRow id="tencent/hy4" name="Hy4" context={1000000} output={64000} modalities="text,image" byok />
+  <ModelRow id="tencent/hy4-flash" name="Hy4 Flash" context={1000000} output={64000} modalities="text,image" byok />
+  <ModelRow id="xiaomi/mimo-v2.6-flash" name="MiMo-V2.6-Flash" context={1048576} output={131072} modalities="text,image,video,audio" byok />
+  <ModelRow id="xiaomi/mimo-v2.6-pro" name="MiMo-V2.6-Pro" context={1048576} output={131072} modalities="text,image,video,audio" byok />
+  <ModelRow id="z-ai/glm-4.5-air" name="GLM-4.5-Air" context={131072} output={98304} modalities="text" />
+  <ModelRow id="z-ai/glm-4.5v" name="GLM-4.5V" context={65536} output={16384} modalities="text,video,image" />
+  <ModelRow id="z-ai/glm-4.6" name="GLM-4.6" context={204800} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-4.6v" name="GLM-4.6V" context={131072} output={32768} modalities="text,video,image" />
+  <ModelRow id="z-ai/glm-4.7" name="GLM-4.7" context={204800} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-4.7-flash" name="GLM-4.7-Flash" context={200000} output={128000} modalities="text" />
+  <ModelRow id="z-ai/glm-5" name="GLM-5" context={202800} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-5.1" name="GLM-5.1" context={204800} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-5.2" name="GLM-5.2" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-5.3" name="GLM-5.3" context={1048576} output={131072} modalities="text" />
+  <ModelRow id="z-ai/glm-5.3-flash" name="GLM-5.3-Flash" context={1048576} output={131072} modalities="text,image,video" />
+  <ModelRow id="z-ai/glm-5.3-flashx" name="GLM-5.3-FlashX" context={1048576} output={131072} modalities="text,image,video" />
+</ModelTable>
+
+Every Novita model takes Chat Completions requests.
+Some also take Responses or Messages requests.
+Models with separate cache-write prices, long-prompt price tiers, audio input, or a limited-time price need your own Novita key.
+
+Novita retires `minimax/minimax-m2.5`, `minimax/minimax-m2.7`, and `minimax/minimax-m2.7-highspeed` on December 10, 2026.
+Move requests to `minimax/minimax-m3.1-flash`.
 
 ---
 
@@ -266,13 +1034,17 @@ longer lists these models, and its deprecation notice says both were shut down o
 | Field | Value |
 |-------|-------|
 | **Provider ID** | `openrouter` |
-| **Base URL** | `https://openrouter.ai/api/v1/` |
+| **Base URL** | `https://openrouter.ai/api/v1` |
 | **Website** | [openrouter.ai](https://openrouter.ai/) |
+| **API surfaces** | Responses, Chat Completions, Messages |
 | **Provider key required** | Yes |
 
 [How to use OpenRouter →](/ai-gateway/providers/openrouter)
 
 OpenRouter is a unified API that provides access to multiple AI models from various providers through a single endpoint.
+
+The catalog lists no models for OpenRouter.
+Send any model ID the provider serves with the `openrouter:` prefix, and the gateway passes it through.
 
 ---
 
@@ -281,13 +1053,17 @@ OpenRouter is a unified API that provides access to multiple AI models from vari
 | Field | Value |
 |-------|-------|
 | **Provider ID** | `hyperbolic` |
-| **Base URL** | `https://api.hyperbolic.xyz/v1/` |
-| **Website** | [hyperbolic.xyz](https://hyperbolic.xyz/) |
+| **Base URL** | `https://api.hyperbolic.xyz/v1` |
+| **Website** | [hyperbolic.ai](https://www.hyperbolic.ai/) |
+| **API surfaces** | Chat Completions |
 | **Provider key required** | Yes |
 
 [How to use Hyperbolic →](/ai-gateway/providers/hyperbolic)
 
 Hyperbolic provides high-performance inference for open-source models.
+
+The catalog lists no models for Hyperbolic.
+Send any model ID the provider serves with the `hyperbolic:` prefix, and the gateway passes it through.
 
 ---
 
@@ -296,12 +1072,17 @@ Hyperbolic provides high-performance inference for open-source models.
 | Field | Value |
 |-------|-------|
 | **Provider ID** | `inceptionlabs` |
+| **Base URL** | `https://api.inceptionlabs.ai/v1` |
 | **Website** | [inceptionlabs.ai](https://www.inceptionlabs.ai/) |
+| **API surfaces** | Chat Completions |
 | **Provider key required** | Yes |
 
 [How to use InceptionLabs →](/ai-gateway/providers/inceptionlabs)
 
 InceptionLabs develops diffusion-based language models for fast, efficient text generation.
+
+The catalog lists no models for InceptionLabs.
+Send any model ID the provider serves with the `inceptionlabs:` prefix, and the gateway passes it through.
 
 ---
 
@@ -309,22 +1090,27 @@ InceptionLabs develops diffusion-based language models for fast, efficient text 
 
 | Field | Value |
 |-------|-------|
-| **Provider ID** | `inference-net` |
-| **Base URL** | `https://api.inference.net/v1/` |
+| **Provider ID** | `inference.net` |
+| **Base URL** | `https://api.inference.net/v1` |
 | **Website** | [inference.net](https://inference.net/) |
+| **API surfaces** | Chat Completions |
 | **Provider key required** | Yes |
 
 [How to use Inference.net →](/ai-gateway/providers/inference-net)
 
 Inference.net provides a distributed inference network for running AI models at scale.
 
----
+The catalog lists no models for Inference.net.
+Send any model ID the provider serves with the `inference.net:` prefix, and the gateway passes it through.
 
+---
 ## Using models from the catalog
 
 ### Simple model reference
 
-Reference models directly by their ID:
+Reference models directly by their ID.
+A bare ID such as `gpt-4o` resolves to every provider that serves the model.
+The full catalog ID, such as `openai/gpt-4o`, works too:
 
 ```json
 {
@@ -346,10 +1132,16 @@ Use the `provider:model` format for explicit routing:
 
 ## Custom providers
 
-Built-in providers cover major public APIs. For self-hosted models (Ollama, vLLM, LM Studio) or other endpoints, create a **custom provider** in the **Custom** tab in app.ngrok.ai. Custom providers always require a provider key when the upstream needs authentication.
+Built-in providers cover major public APIs.
+For self-hosted models (Ollama, vLLM, LM Studio) or other endpoints, create a **custom provider** in the **Custom** tab in app.ngrok.ai.
+Custom providers always require a provider key when the upstream needs authentication.
 
 See [Custom providers](/ai-gateway/concepts/custom-providers) to add one.
 
 ## Catalog updates
 
-The model catalog is updated periodically to include new models and providers. For immediate access to models not yet in the catalog, add them explicitly to your provider configuration.
+ngrok.ai updates the model catalog periodically to include new models and providers.
+The tables on this page leave out models that their provider has retired.
+To use a model that isn't in the catalog yet, send it with its provider prefix, such as `groq:new-model-id`.
+The gateway passes it through to that provider.
+Uncataloged models need your own provider key, because ngrok.ai can't price them, so you can't pay for them with credits.

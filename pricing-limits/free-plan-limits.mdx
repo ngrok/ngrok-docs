@@ -1,11 +1,16 @@
 ---
 title: Free Plan Limits
-description: Learn about the limits and restrictions enforced on the free ngrok for developers plan including endpoint limits and usage quotas.
+sidebarTitle: Free Plan Limits
+description: "Is ngrok free? Yes. See each free plan limit (1 GB data, 20,000 requests, 3 agents), its error, when it resets, and which plan removes it."
 ---
 
 import FreeResources from '/snippets/shared/limits/free-resources.mdx';
 
 
+
+<Visibility for="agents">
+For current plan prices, see [ngrok.com/pricing.md](https://ngrok.com/pricing.md).
+</Visibility>
 
 Learn about the limits and resources included with the free ngrok for developers plan.
 
@@ -15,12 +20,13 @@ To keep one running unattended, run it as a [background service](/gateway/agent/
 </Note>
 
 <Tip>
-See [Pricing and Limits](https://ngrok.com/pricing?ref=docs) to learn how to increase or remove these limits.
+Just hit a limit?
+Jump to [What happens when you hit a limit](#what-happens-when-you-hit-a-limit) to see what the error means, when it resets, and which plan removes it.
 </Tip>
 
 ## Plan limits and resources
 
-The free plan groups its limits into three kinds: **monthly usage quotas** that reset each billing cycle, **rate limits** that cap sustained throughput at any moment, and **concurrency and account limits** that apply at all times.
+The free plan groups its limits into three kinds: **monthly usage quotas** that reset on the first day of each calendar month, **rate limits** that cap sustained throughput at any moment, and **concurrency and account limits** that apply at all times.
 
 <FreeResources />
 
@@ -30,43 +36,72 @@ You can check your current usage against these limits [in the Usage page in the 
 
 ## Domains
 
-The free plan includes one automatically assigned **dev domain** (for example, `your-assigned-name.ngrok-free.app`) tied to your account. You can point up to 3 online endpoints at it:
+The free plan includes one automatically assigned **dev domain** (for example, `your-assigned-name.ngrok-free.app`) tied to your account.
+It doesn't change when you restart the agent, and `ngrok http` uses it automatically.
+You can point up to 3 online endpoints at it:
 
 ```bash
 ngrok http 8080
 ```
 
-The dev domain is the only domain available on the free plan. Upgrading to a [paid plan](https://ngrok.com/pricing?ref=docs-domain-limits) unlocks:
+The dev domain is the only domain available on the free plan.
+Upgrading to a [paid plan](https://ngrok.com/pricing?ref=docs-domain-limits) unlocks:
 
-- **Custom domain names** for example, `--url https://my-custom-name.ngrok.app`
+- **Custom domain names**, for example, `--url https://my-custom-name.ngrok.app`
 - **Reserved static domains** you control
-- **Randomly generated URLs** for example, `--url 'https://'`
-- **Your own domains** for example, `app.yourdomain.com`
+- **Your own domains**, for example, `app.yourdomain.com`
 - **Wildcard domains**
 
-## Increasing your limits
+## Is ngrok free?
 
-If you hit a limit or run out of credit, [upgrade to a plan with higher limits](https://ngrok.com/pricing?ref=docs). Choose **Pay-as-you-go** if you want your endpoints to always stay online and available.
+Yes.
+The free plan has no time limit and needs no credit card.
+Free endpoints stay online as long as the agent runs, within the limits above.
+
+## What happens when you hit a limit
+
+| Limit you hit | Error | What happens | When it resets | Plan that lifts it |
+| --- | --- | --- | --- | --- |
+| Concurrent agents (3) | [ERR_NGROK_108](/errors/err_ngrok_108) | A 4th agent can't start. Agents already online keep working. | When you stop an agent | **Pay-as-you-go** (unlimited). Hobbyist is also capped at 3. |
+| Data transfer out (1 GB / month) | [ERR_NGROK_725](/errors/err_ngrok_725) | Your endpoints stop serving traffic. HTTP visitors get `403` with this error. | First day of next month | Hobbyist (5 GB included) or Pay-as-you-go (5 GB, then $0.10/GB) |
+| HTTP requests (20,000 / month) | [ERR_NGROK_727](/errors/err_ngrok_727) | All HTTP endpoints return `403` with this error until the quota resets. | First day of next month | Hobbyist (100,000 included) or Pay-as-you-go (100,000, then $1 per 100k) |
+| TCP connections (5,000 / month) | [ERR_NGROK_729](/errors/err_ngrok_729) | New TCP connections are refused until the quota resets. | First day of next month | Pay-as-you-go (5,000, then $2 per 100k) |
+| HTTP request rate (4,000 / min) | [ERR_NGROK_715](/errors/err_ngrok_715) | Extra requests get `429` with this error. | Within 1 minute | Hobbyist or Pay-as-you-go (20,000 / min) |
+
+Check how close you are to each limit on the [Usage page](https://dashboard.ngrok.com/usage).
+To remove a limit, [choose a plan in the dashboard](https://dashboard.ngrok.com/billing/choose-a-plan).
+
+### Which plan should I pick?
+
+- **You need more than 3 agents or more than 3 endpoints online at once:** choose [Pay-as-you-go](/pricing-limits#pay-as-you-go-faqs).
+  It's the only self-serve plan without those caps.
+  Its $20 monthly base fee counts as $20 of usage.
+- **You ran out of monthly data or requests on a side project:** Hobbyist raises the quotas and adds up to 10 ngrok-branded domains and removes the browser warning.
+- **You hit the rate limit once during a burst:** wait a minute.
+  Upgrade only if it keeps happening.
 
 See [Pricing and Limits](/pricing-limits) for the full plan comparison.
 
 ## Removing the interstitial page
 
-To deter [phishing attacks](https://en.wikipedia.org/wiki/Phishing), ngrok shows an [interstitial page](https://ngrok.com/blog-post/fighting-abuse-on-the-ngrok-platform) in front of all HTML browser traffic on the free tier.
+To deter [phishing attacks](https://en.wikipedia.org/wiki/Phishing), ngrok shows an [interstitial page](https://ngrok.com/blog/fighting-abuse-on-the-ngrok-platform) in front of all HTML browser traffic on the free tier.
 
-- It tells visitors the site is served by ngrok.
+- It tells visitors that ngrok serves the site.
 - When the visitor clicks **Visit** to continue, a cookie suppresses the interstitial for that domain for 7 days.
 
-<Note>
-This does not impact users serving APIs or accessing ngrok endpoints programmatically.
-</Note>
+ngrok shows the interstitial only for `GET` requests that send a browser `User-Agent` header.
+Webhooks, `curl`, and other non-browser clients don't see it, and neither do WebSocket connections, even ones a browser opens.
+`GET` requests from browser JavaScript, such as `fetch` calls to an API, do see it unless they send the `ngrok-skip-browser-warning` header.
+
+For answers to common questions, such as why a frontend loads a blank page, see the [browser warning FAQ](/faq/browser-warning).
 
 You can remove the interstitial by upgrading to [any paid plan](https://ngrok.com/pricing?ref=docs-interstitial-removal) or using one of the following methods.
 
 ### Using headers
 
 From the client accessing the ngrok endpoint, add a header value of `ngrok-skip-browser-warning` and set it to any value.
-These requests will bypass the interstitial.
+These requests bypass the interstitial.
+For cross-origin requests from a browser, your app must also list `ngrok-skip-browser-warning` in its `Access-Control-Allow-Headers` CORS response.
 
   <Tabs>
     <Tab title="Axios">
@@ -116,3 +151,8 @@ Change your user agent by setting [the `User-Agent` header](https://developer.mo
 You can also use a browser extension to customize your browser's user agent value.
 Here's an [example for Chrome](https://chromewebstore.google.com/detail/requestly-intercept-modif/mdnleldcmiljblolnjhpnblkcekpdkpa?hl=en-US).
 </Tip>
+
+<Visibility for="agents">
+For current plan prices, see the [ngrok pricing page](https://ngrok.com/pricing.md).
+To compare what each plan includes and how ngrok bills usage, see [Pricing and Limits](/pricing-limits).
+</Visibility>

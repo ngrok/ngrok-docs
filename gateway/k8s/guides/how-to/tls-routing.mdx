@@ -1,6 +1,6 @@
 ---
 title: TLS Routing
-description: Configure TLS routing in Kubernetes to handle encrypted traffic using SNI-based routing with optional TLS termination.
+description: Route encrypted traffic by SNI in Kubernetes with a TLSRoute, so it reaches the right service without the gateway decrypting it.
 ---
 
 Transport Layer Security (TLS) routing enables your API Gateway to handle encrypted traffic based on the Server Name Indication (SNI) without needing to terminate the connection. By default, TLS traffic is routed without termination, preserving full end-to-end encryption. However, TLS termination can be enabled if your use case requires it.
@@ -30,51 +30,60 @@ See the [TLS Endpoints page](/gateway/endpoints/tls/) for more details on how ng
 <Tabs>
 <Tab title="AgentEndpoint">
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: example-service
   namespace: default
 spec:
-  url: tls://example-hostname.ngrok.io:8443
+  url: tls://example-hostname.ngrok.app:8443
   upstream:
     url: tls://example-service.example-namespace:8443
 ```
 </Tab>
 <Tab title="CloudEndpoint with AgentEndpoint">
 
-### 1. Create an `AgentEndpoint` for your upstream `Service`
-```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: AgentEndpoint
-metadata:
-  name: example-service
-  namespace: default
-spec:
-  url: tls://example-service.internal:8443
-  upstream:
-    url: tls://example-service.example-namespace:8443
-```
+<Steps titleSize="h3">
+  <Step title="Create an AgentEndpoint for your upstream Service">
+    ```yaml
+    apiVersion: ngrok.com/v1
+    kind: AgentEndpoint
+    metadata:
+      name: example-service
+      namespace: default
+    spec:
+      url: tls://example-service.internal:8443
+      upstream:
+        url: tls://example-service.example-namespace:8443
+    ```
+  </Step>
 
-### 2. Create a `CloudEndpoint` that routes to the `AgentEndpoint`
+  <Step title="Create a CloudEndpoint that routes to the AgentEndpoint">
 
-```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: CloudEndpoint
-metadata:
-  name: example-cloud-endpoint
-spec:
-  url: tls://example-hostname.ngrok.io:8443
-  trafficPolicy:
-    policy:
-      on_http_request:
-      - actions:
-        - type: forward-internal
-          config:
-            url: tls://example-service.internal:8443
-```
+    ```yaml
+    apiVersion: ngrok.com/v1
+    kind: CloudEndpoint
+    metadata:
+      name: example-cloud-endpoint
+    spec:
+      url: tls://example-hostname.ngrok.app:8443
+      trafficPolicy:
+        inline:
+          on_tcp_connect:
+          - actions:
+            - type: forward-internal
+              config:
+                url: tls://example-service.internal:8443
+    ```
+  </Step>
+</Steps>
 </Tab>
 <Tab title="Gateway API">
+
+<Warning>
+The Operator currently terminates TLS at the ngrok cloud for `TLS` listeners, even with `tls.mode: Passthrough`.
+For end-to-end encryption, use the `AgentEndpoint` tab instead.
+</Warning>
 
 For TLS and TCP Routes, you must put the domain in the `Gateway.Spec.Addresses` field as the ngrok Operator needs to know what domains to use when creating endpoints for you and Gateway API forbids using the hostname field
 on Gateway listeners for TCP/TLS protocols.
@@ -82,43 +91,49 @@ on Gateway listeners for TCP/TLS protocols.
 Since the `Gateway.Spec.Addresses` are expected to bind to all listeners, you may want to create separate Gateways for TLS and TCP endpoints to prevent unwanted conflicts and overlap.
 For these reasons, TCP and TLS routing is often more easily configurable using the `AgentEndpoint` resources directly instead of Gateway API configuration.
 
-### 1. Create a `Gateway`
+<Steps titleSize="h3">
+  <Step title="Create a Gateway">
 
-If you already have a `Gateway` you can use that instead
+    If you already have a `Gateway` you can use that instead
 
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: example-gateway
-  namespace: default
-spec:
-  gatewayClassName: ngrok
-  addresses:
-  - type: Hostname
-    value: example-hostname.ngrok.io
-  listeners:
-    - name: p9000
-      port: 9000
-      protocol: TLS
-```
-
-### 2. Create a `TLSRoute`
-
-```yaml
-apiVersion: gateway.networking.k8s.io/v1alpha2
-kind: TLSRoute
-metadata:
-  name: example-tlsroute
-  namespace: default
-spec:
-  parentRefs:
-    - name: example-gateway
-      sectionName: p9000
-  rules:
-    - backendRefs:
-        - name: example-service
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata:
+      name: example-gateway
+      namespace: default
+    spec:
+      gatewayClassName: ngrok
+      addresses:
+      - type: Hostname
+        value: example-hostname.ngrok.app
+      listeners:
+        - name: p9000
           port: 9000
-```
+          protocol: TLS
+          tls:
+            mode: Passthrough
+    ```
+  </Step>
+
+  <Step title="Create a TLSRoute">
+
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1alpha2
+    kind: TLSRoute
+    metadata:
+      name: example-tlsroute
+      namespace: default
+    spec:
+      parentRefs:
+        - name: example-gateway
+          sectionName: p9000
+      rules:
+        - backendRefs:
+            - name: example-service
+              port: 9000
+    ```
+  </Step>
+</Steps>
 </Tab>
 </Tabs>

@@ -5,7 +5,7 @@ description: Connect any API or app to your Kubernetes clusters for local servic
 ---
 
 import K8sSetup from "/snippets/k8s/_setup.mdx";
-import K8sInstallBindings from "/snippets/k8s/_install-bindings.mdx";
+import AiAgentNextStep from "/snippets/shared/ai-agent-next-step.mdx";
 
 This quickstart uses the [ngrok Kubernetes Operator](/k8s) and the ngrok agent to create a [Kubernetes-bound Endpoint](/gateway/endpoints/kubernetes-endpoints/), which is accessible to other pods in your cluster as a native Service. ngrok then handles all routing to the upstream service, which can be running anywhere, like your development laptop or a cloud-based developer environment.
 
@@ -27,77 +27,131 @@ Find more details on the [pricing page](https://ngrok.com/pricing), or, if you'r
 ## What you'll need
 
 - An ngrok account
-- The [ngrok CLI](/gateway/endpoints/agent-cli-quickstart/#1-install-the-ngrok-agent-cli) installed on your local machine
+- The [ngrok CLI](/gateway/endpoints/agent-cli-quickstart/#install-the-ngrok-cli) installed on your local machine
 - A running K8s cluster with `kubectl` access with at least one service
   - If you don't have a cluster yet, see the [local cluster guide](/gateway/k8s/guides/local-cluster/) for some options
 - [`kubectl`](https://kubernetes.io/docs/reference/kubectl/) and [Helm](https://helm.sh/docs/intro/install/) 3.0.0 or later installed locally
 
-## 1. Install the ngrok Kubernetes Operator
+<Steps titleSize="h2">
+  <Step title="Install the ngrok Kubernetes Operator">
 
-<K8sSetup />
-<K8sInstallBindings />
+    <K8sSetup />
+    ### Install the Operator
 
-## 2. Start an Agent Endpoint
+    Install the Operator into the default `ngrok-operator` namespace.
+    You can change this in the commands below based on your cluster configuration, but by default, the Operator works with `Gateway` and routing resources in all namespaces.
 
-On your local machine, start a new Agent Endpoint, replacing `$PORT` with the port your upstream service listens on.
+    You can choose between passing your credentials directly with Helm or creating a Kubernetes `Secret` resource that you pass to the Helm chart.
+    The simple method only takes one command, but with the secure method, you:
 
-```bash
-ngrok http $PORT --url http://hello-world.default --binding kubernetes
-```
+    - Prevent anyone with `kubectl` access to the cluster from viewing your access token with `helm get values`.
+    - Integrate more cleanly with infrastructure as code (IaC) tools and processes.
 
-The URL of a Kubernetes Endpoint has three parts, which determine how ngrok exposes it inside your cluster: the scheme (`http`, `tcp`, or `tls`), the service name, and the namespace.
-In this example, ngrok provisions the `http://hello-world.default` URL into a Kubernetes service named `hello-world` in the `default` namespace.
+    <Tabs>
+    	<Tab title="Simple">
 
-Behind the scenes, your ngrok Kubernetes Operator continuously polls the ngrok API for new endpoints with the `kubernetes` binding.
-When it detects your new `http://hello-world.default` endpoint, it provisions a `ClusterIP` Kubernetes service that routes directly to that endpoint.
+    ```bash
+    helm install ngrok-operator ngrok/ngrok-operator \
+    --namespace ngrok-operator \
+    --create-namespace \
+    --set ngrok.credentials.accessToken=$NGROK_ACCESS_TOKEN \
+    --set ngrok.features.bindings.enabled=true
+    ```
 
-<Tip>
-You can also start agent-based Kubernetes Endpoints with:
+        </Tab>
+        <Tab title="More secure">
 
-- The [SDKs](/agent-sdks/)
-- A second cluster
-- Cloud Endpoints with the [ngrok dashboard](https://dashboard.ngrok.com/endpoints)
-- The [API](/api)
-</Tip>
+    Create the namespace and a `Secret` resource with your access token.
+    The Operator reads one key per component, and both keys can hold the same token.
 
-## 3. Add Traffic Policy to manipulate requests (optional)
+    ```bash
+    kubectl create namespace ngrok-operator
+    kubectl create secret generic ngrok-operator-credentials \
+    --namespace ngrok-operator \
+    --from-literal=API_MANAGER_ACCESS_TOKEN=$NGROK_ACCESS_TOKEN \
+    --from-literal=AGENT_ACCESS_TOKEN=$NGROK_ACCESS_TOKEN
+    ```
 
-Kubernetes Endpoints support the entire breadth of [Traffic Policy](/traffic-policy), which lets you filter, manage, and orchestrate traffic as it passes between your local service and your cluster.
+    Next, install the Operator and reference the `Secret` resource.
 
-Because a Kubernetes Endpoint is only accessible inside of clusters where you've installed the ngrok Kubernetes Operator with your account's credentials, you don't need to add authentication.
-Instead, you can add a header to your local service's response to demo how it works.
+    ```bash
+    helm install ngrok-operator ngrok/ngrok-operator \
+    --namespace ngrok-operator \
+    --create-namespace \
+    --set ngrok.credentials.secret.name=ngrok-operator-credentials \
+    --set ngrok.features.bindings.enabled=true
+    ```
 
-```yaml title="hello-world.yaml"
-on_http_respons:
-  - actions:
-      - type: add-header
-        config:
-          headers:
-           x-hello-world: Hello, world!
-```
+        	</Tab>
 
-Run your Agent Endpoint again with the new Traffic Policy file.
+    </Tabs>
+  </Step>
 
-```bash
-ngrok http $PORT --url http://hello-world.default --binding kubernetes --traffic-policy-file hello-world.yaml
-```
+  <Step title="Start an Agent Endpoint">
 
-## 4. Start making requests
+    On your local machine, start a new Agent Endpoint, replacing `$PORT` with the port your upstream service listens on.
 
-You can now access your non-Kubernetes service from within your cluster.
-Test it out by running a temporary `curl` image on your cluster:
+    ```bash
+    ngrok http $PORT --url http://hello-world.default --binding kubernetes
+    ```
 
-```bash
-kubectl run -i --tty --rm debug --restart=Never --image=appropriate/curl -- /bin/sh
-```
+    The URL of a Kubernetes Endpoint has three parts, which determine how ngrok exposes it inside your cluster: the scheme (`http`, `tcp`, or `tls`), the service name, and the namespace.
+    In this example, ngrok provisions the `http://hello-world.default` URL into a Kubernetes service named `hello-world` in the `default` namespace.
 
-From within that new pod, `curl` your endpoint to get a response from your service.
+    Behind the scenes, your ngrok Kubernetes Operator continuously polls the ngrok API for new endpoints with the `kubernetes` binding.
+    When it detects your new `http://hello-world.default` endpoint, it provisions a `ClusterIP` Kubernetes service that routes directly to that endpoint.
 
-```bash
-curl -i http://hello-world.default
-```
+    <Tip>
+    You can also start agent-based Kubernetes Endpoints with:
 
-The `-i` flag outputs response headers, which will show any headers you added through your Traffic Policy.
+    - The [SDKs](/agent-sdks/)
+    - A second cluster
+    - Cloud Endpoints with the [ngrok dashboard](https://dashboard.ngrok.com/endpoints)
+    - The [API](/api)
+    </Tip>
+  </Step>
+
+  <Step title="Add Traffic Policy to manipulate requests (optional)">
+
+    Kubernetes Endpoints support the entire breadth of [Traffic Policy](/traffic-policy), which lets you filter, manage, and orchestrate traffic as it passes between your local service and your cluster.
+
+    Because a Kubernetes Endpoint is only accessible inside of clusters where you've installed the ngrok Kubernetes Operator with your account's credentials, you don't need to add authentication.
+    Instead, you can add a header to your local service's response to demo how it works.
+
+    ```yaml title="hello-world.yaml"
+    on_http_response:
+      - actions:
+          - type: add-headers
+            config:
+              headers:
+               x-hello-world: Hello, world!
+    ```
+
+    Run your Agent Endpoint again with the new Traffic Policy file.
+
+    ```bash
+    ngrok http $PORT --url http://hello-world.default --binding kubernetes --traffic-policy-file hello-world.yaml
+    ```
+  </Step>
+
+  <Step title="Start making requests">
+
+    You can now access your non-Kubernetes service from within your cluster.
+    Test it out by running a temporary `curl` image on your cluster:
+
+    ```bash
+    kubectl run -i --tty --rm debug --restart=Never --image=appropriate/curl -- /bin/sh
+    ```
+
+    From within that new pod, `curl` your endpoint to get a response from your service.
+
+    ```bash
+    curl -i http://hello-world.default
+    ```
+
+    The `-i` flag outputs response headers, which will show any headers you added through your Traffic Policy.
+  </Step>
+</Steps>
 
 ## What's next?
 
@@ -119,3 +173,9 @@ Kubernetes Endpoints also support [Traffic Policy](/traffic-policy):
   - [`verify-webhook`](/gateway/traffic-policy/actions/verify-webhook/)
 
 Finally, explore the [Traffic Inspector in your dashboard](https://dashboard.ngrok.com/traffic-inspector) for real-time observability of traffic flowing through your endpoint.
+
+<AiAgentNextStep prompts={[
+  "Which Kubernetes Operators are registered to my account?",
+  "Tell me about the traffic hitting one of my services.",
+  "Which of my endpoints are throwing 502s or 503s, and why?",
+]} />

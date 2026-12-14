@@ -19,7 +19,7 @@ By adding, modifying, or removing headers, you can:
 Headers contain critical metadata that helps control authentication, caching, routing, security, and debugging.
 Modifying headers at the gateway level ensures consistency without requiring upstream service changes.
 
-Key Benefits:
+Key benefits:
 
 - **Modify Requests Before They Reach Your Services:** Adjust headers at the network edge before requests hit your backend.
 - **Ensure API Compatibility:** Add or modify headers to meet the expectations of different backends.
@@ -35,7 +35,7 @@ Key Benefits:
 
 ### Adding request headers
 
-The following examples will add the `X-Request-Header: my-custom-value` header to requests before they are forwarded to the upstream.
+The following examples add the `X-Request-Header: my-custom-value` header to requests before they're forwarded to the upstream.
 
 
 <Tabs>
@@ -44,18 +44,18 @@ The following examples will add the `X-Request-Header: my-custom-value` header t
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: example-agent-endpoint
 spec:
-  url: https://example-hostname.ngrok.io
+  url: https://example-hostname.ngrok.app
   upstream:
     url: http://my-service.my-namespace:8080
   trafficPolicy:
     inline:
       on_http_request:
-          actions:
+        - actions:
             - type: add-headers
               config:
                 headers:
@@ -67,16 +67,16 @@ spec:
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: CloudEndpoint
 metadata:
   name: example-cloud-endpoint
 spec:
-  url: https://example-hostname.ngrok.io
+  url: https://example-hostname.ngrok.app
   trafficPolicy:
-    policy:
+    inline:
       on_http_request:
-          actions:
+        - actions:
             - type: add-headers
               config:
                 headers:
@@ -84,115 +84,123 @@ spec:
 ```
 </Tab>
 <Tab title="Ingress">
-💡 `Ingress` resources do not have native configuration for header manipulation, but they can be extended using a Traffic Policy.
+💡 `Ingress` resources don't have native configuration for header manipulation, but they can be extended using a Traffic Policy.
 
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
-### 1. Create an `NgrokTrafficPolicy`
+<Steps titleSize="h3">
+  <Step title="Create a TrafficPolicy">
 
-```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
-metadata:
-  name: example-tp
-  namespace: default
-spec:
-  policy:
-    on_http_request:
-        actions:
-          - type: add-headers
-            config:
-              headers:
-                X-Request-Header: my-custom-value
-```
+    ```yaml
+    apiVersion: ngrok.com/v1
+    kind: TrafficPolicy
+    metadata:
+      name: example-tp
+      namespace: default
+    spec:
+      policy:
+        on_http_request:
+          - actions:
+              - type: add-headers
+                config:
+                  headers:
+                    X-Request-Header: my-custom-value
+    ```
+  </Step>
 
-### 2. Use the `NgrokTrafficPolicy` on an `Ingress`
+  <Step title="Use the TrafficPolicy on an Ingress">
 
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  annotations:
-    k8s.ngrok.com/traffic-policy: example-tp
-  name: example-ingress
-  namespace: default
-spec:
-  ingressClassName: ngrok
-  rules:
-    - host: example-hostname.ngrok.io
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: example-service
-                port:
-                  number: 80
-```
+    ```yaml
+    apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      annotations:
+        ngrok.com/traffic-policy: example-tp
+      name: example-ingress
+      namespace: default
+    spec:
+      ingressClassName: ngrok
+      rules:
+        - host: example-hostname.ngrok.app
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: example-service
+                    port:
+                      number: 80
+    ```
+  </Step>
+</Steps>
 </Tab>
 <Tab title="Gateway API">
 ✅ Gateway API natively supports header manipulation, and this feature is fully supported by the ngrok Kubernetes Operator.
 
-### 1. Create a `Gateway`
+<Steps titleSize="h3">
+  <Step title="Create a Gateway">
 
-If you already have a `Gateway` you can use that instead
+    If you already have a `Gateway`, you can use that instead.
 
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: example-gateway
-  namespace: default
-spec:
-  gatewayClassName: ngrok
-  listeners:
-    - name: example-hostname
-      hostname: "example-hostname.ngrok.io"
-      port: 443
-      protocol: HTTPS
-```
-
-### 2. Create an `HTTPRoute` with the `RequestHeaderModifier` filter
-
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: example-route
-  namespace: default
-spec:
-  hostnames:
-  - example-hostname.ngrok.io
-  parentRefs:
-  - group: gateway.networking.k8s.io
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1
     kind: Gateway
-    name: example-gateway
-    namespace: default
-  rules:
-  - matches:
-      - path:
-          type: PathPrefix
-          value: /
-    backendRefs:
-      - group: ""
-        kind: Service
-        name: example-service
-        port: 8080
-        weight: 1
-    filters:
-    - type: RequestHeaderModifier
-      requestHeaderModifier:
-        add:
-        - name: X-Request-Header
-          value: "my-custom-value"
-```
+    metadata:
+      name: example-gateway
+      namespace: default
+    spec:
+      gatewayClassName: ngrok
+      listeners:
+        - name: example-hostname
+          hostname: "example-hostname.ngrok.app"
+          port: 443
+          protocol: HTTPS
+    ```
+  </Step>
+
+  <Step title="Create an HTTPRoute with the RequestHeaderModifier filter">
+
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: example-route
+      namespace: default
+    spec:
+      hostnames:
+      - example-hostname.ngrok.app
+      parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: example-gateway
+        namespace: default
+      rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - group: ""
+            kind: Service
+            name: example-service
+            port: 8080
+            weight: 1
+        filters:
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            add:
+            - name: X-Request-Header
+              value: "my-custom-value"
+    ```
+  </Step>
+</Steps>
 </Tab>
 </Tabs>
 
 ### Adding response headers
 
-The following examples will add the `X-Response-Header: my-custom-value` header to responses before they are sent to the clients.
+The following examples add the `X-Response-Header: my-custom-value` header to responses before they're sent to the clients.
 
 
 <Tabs>
@@ -201,18 +209,18 @@ The following examples will add the `X-Response-Header: my-custom-value` header 
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: example-agent-endpoint
 spec:
-  url: https://example-hostname.ngrok.io
+  url: https://example-hostname.ngrok.app
   upstream:
     url: http://my-service.my-namespace:8080
   trafficPolicy:
     inline:
       on_http_response:
-          actions:
+        - actions:
             - type: add-headers
               config:
                 headers:
@@ -224,16 +232,16 @@ spec:
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: CloudEndpoint
 metadata:
   name: example-cloud-endpoint
 spec:
-  url: https://example-hostname.ngrok.io
+  url: https://example-hostname.ngrok.app
   trafficPolicy:
-    policy:
+    inline:
       on_http_response:
-          actions:
+        - actions:
             - type: add-headers
               config:
                 headers:
@@ -241,115 +249,123 @@ spec:
 ```
 </Tab>
 <Tab title="Ingress">
-💡 `Ingress` resources do not have native configuration for header manipulation, but they can be extended using a Traffic Policy.
+💡 `Ingress` resources don't have native configuration for header manipulation, but they can be extended using a Traffic Policy.
 
 Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
-### 1. Create an `NgrokTrafficPolicy`
+<Steps titleSize="h3">
+  <Step title="Create a TrafficPolicy">
 
-```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
-metadata:
-  name: example-tp
-  namespace: default
-spec:
-  policy:
-    on_http_response:
-        actions:
-          - type: add-headers
-            config:
-              headers:
-                X-Response-Header: my-custom-value
-```
+    ```yaml
+    apiVersion: ngrok.com/v1
+    kind: TrafficPolicy
+    metadata:
+      name: example-tp
+      namespace: default
+    spec:
+      policy:
+        on_http_response:
+          - actions:
+              - type: add-headers
+                config:
+                  headers:
+                    X-Response-Header: my-custom-value
+    ```
+  </Step>
 
-### 2. Use the `NgrokTrafficPolicy` on an `Ingress`
+  <Step title="Use the TrafficPolicy on an Ingress">
 
-```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  annotations:
-    k8s.ngrok.com/traffic-policy: example-tp
-  name: example-ingress
-  namespace: default
-spec:
-  ingressClassName: ngrok
-  rules:
-    - host: example-hostname.ngrok.io
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: example-service
-                port:
-                  number: 80
-```
+    ```yaml
+    apiVersion: networking.k8s.io/v1
+    kind: Ingress
+    metadata:
+      annotations:
+        ngrok.com/traffic-policy: example-tp
+      name: example-ingress
+      namespace: default
+    spec:
+      ingressClassName: ngrok
+      rules:
+        - host: example-hostname.ngrok.app
+          http:
+            paths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: example-service
+                    port:
+                      number: 80
+    ```
+  </Step>
+</Steps>
 </Tab>
 <Tab title="Gateway API">
 ✅ Gateway API natively supports header manipulation, and this feature is fully supported by the ngrok Kubernetes Operator.
 
-### 1. Create a `Gateway`
+<Steps titleSize="h3">
+  <Step title="Create a Gateway">
 
-If you already have a `Gateway` you can use that instead
+    If you already have a `Gateway`, you can use that instead.
 
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: example-gateway
-  namespace: default
-spec:
-  gatewayClassName: ngrok
-  listeners:
-    - name: example-hostname
-      hostname: "example-hostname.ngrok.io"
-      port: 443
-      protocol: HTTPS
-```
-
-### 2. Create an `HTTPRoute` with the `ResponseHeaderModifier` filter
-
-```yaml
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: example-route
-  namespace: default
-spec:
-  hostnames:
-  - example-hostname.ngrok.io
-  parentRefs:
-  - group: gateway.networking.k8s.io
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1
     kind: Gateway
-    name: example-gateway
-    namespace: default
-  rules:
-  - matches:
-      - path:
-          type: PathPrefix
-          value: /
-    backendRefs:
-      - group: ""
-        kind: Service
-        name: example-service
-        port: 8080
-        weight: 1
-    filters:
-    - type: ResponseHeaderModifier
-      responseHeaderModifier:
-        add:
-        - name: X-Response-Header
-          value: "my-custom-value"
-```
+    metadata:
+      name: example-gateway
+      namespace: default
+    spec:
+      gatewayClassName: ngrok
+      listeners:
+        - name: example-hostname
+          hostname: "example-hostname.ngrok.app"
+          port: 443
+          protocol: HTTPS
+    ```
+  </Step>
+
+  <Step title="Create an HTTPRoute with the ResponseHeaderModifier filter">
+
+    ```yaml
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: example-route
+      namespace: default
+    spec:
+      hostnames:
+      - example-hostname.ngrok.app
+      parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: example-gateway
+        namespace: default
+      rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - group: ""
+            kind: Service
+            name: example-service
+            port: 8080
+            weight: 1
+        filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            add:
+            - name: X-Response-Header
+              value: "my-custom-value"
+    ```
+  </Step>
+</Steps>
 </Tab>
 </Tabs>
 
 ### Removing request headers
 
-The following examples will remove the `X-Trace-Id` header from requests before they are forwarded to the upstream if the header is present.
+The following examples remove the `X-Trace-Id` header from requests before they're forwarded to the upstream if the header is present.
 
 
 <Tabs>
@@ -358,18 +374,18 @@ The following examples will remove the `X-Trace-Id` header from requests before 
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
   ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+  apiVersion: ngrok.com/v1
   kind: AgentEndpoint
   metadata:
     name: example-agent-endpoint
   spec:
-    url: https://example-hostname.ngrok.io
+    url: https://example-hostname.ngrok.app
     upstream:
       url: http://my-service.my-namespace:8080
     trafficPolicy:
       inline:
         on_http_request:
-            actions:
+          - actions:
               - type: remove-headers
                 config:
                   headers:
@@ -381,16 +397,16 @@ The following examples will remove the `X-Trace-Id` header from requests before 
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
   ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+  apiVersion: ngrok.com/v1
   kind: CloudEndpoint
   metadata:
     name: example-cloud-endpoint
   spec:
-    url: https://example-hostname.ngrok.io
+    url: https://example-hostname.ngrok.app
     trafficPolicy:
-      policy:
+      inline:
         on_http_request:
-            actions:
+          - actions:
               - type: remove-headers
                 config:
                   headers:
@@ -398,112 +414,121 @@ The following examples will remove the `X-Trace-Id` header from requests before 
   ```
   </Tab>
   <Tab title="Ingress">
-  💡 `Ingress` resources do not have native configuration for header manipulation, but they can be extended using a Traffic Policy.
+  💡 `Ingress` resources don't have native configuration for header manipulation, but they can be extended using a Traffic Policy.
 
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
-  ### 1. Create an `NgrokTrafficPolicy`
+  <Steps titleSize="h3">
+    <Step title="Create a TrafficPolicy">
 
-  ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-  kind: NgrokTrafficPolicy
-  metadata:
-    name: example-tp
-    namespace: default
-  spec:
-    policy:
-      on_http_request:
-          actions:
-            - type: remove-headers
-              config:
-                headers:
-                  - X-Trace-Id
-  ```
+      ```yaml
+      apiVersion: ngrok.com/v1
+      kind: TrafficPolicy
+      metadata:
+        name: example-tp
+        namespace: default
+      spec:
+        policy:
+          on_http_request:
+            - actions:
+                - type: remove-headers
+                  config:
+                    headers:
+                      - X-Trace-Id
+      ```
+    </Step>
 
-  ### 2. Use the `NgrokTrafficPolicy` on an `Ingress`
+    <Step title="Use the TrafficPolicy on an Ingress">
 
-  ```yaml
-  apiVersion: networking.k8s.io/v1
-  kind: Ingress
-  metadata:
-    annotations:
-      k8s.ngrok.com/traffic-policy: example-tp
-    name: example-ingress
-    namespace: default
-  spec:
-    ingressClassName: ngrok
-    rules:
-      - host: example-hostname.ngrok.io
-        http:
-          paths:
-            - path: /
-              pathType: Prefix
-              backend:
-                service:
-                  name: example-service
-                  port:
-                    number: 80
-  ```
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        annotations:
+          ngrok.com/traffic-policy: example-tp
+        name: example-ingress
+        namespace: default
+      spec:
+        ingressClassName: ngrok
+        rules:
+          - host: example-hostname.ngrok.app
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: example-service
+                      port:
+                        number: 80
+      ```
+    </Step>
+  </Steps>
   </Tab>
   <Tab title="Gateway API">
   ✅ Gateway API natively supports header manipulation, and this feature is fully supported by the ngrok Kubernetes Operator.
-  ### 1. Create a `Gateway`
+  <Steps titleSize="h3">
+    <Step title="Create a Gateway">
 
-  If you already have a `Gateway` you can use that instead
+      If you already have a `Gateway`, you can use that instead.
 
-  ```yaml
-  apiVersion: gateway.networking.k8s.io/v1
-  kind: Gateway
-  metadata:
-    name: example-gateway
-    namespace: default
-  spec:
-    gatewayClassName: ngrok
-    listeners:
-      - name: example-hostname
-        hostname: "example-hostname.ngrok.io"
-        port: 443
-        protocol: HTTPS
-  ```
-
-  ### 2. Create an `HTTPRoute` with the `RequestHeaderModifier` filter
-
-  ```yaml
-  apiVersion: gateway.networking.k8s.io/v1
-  kind: HTTPRoute
-  metadata:
-    name: example-route
-    namespace: default
-  spec:
-    hostnames:
-    - example-hostname.ngrok.io
-    parentRefs:
-    - group: gateway.networking.k8s.io
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
-      name: example-gateway
-      namespace: default
-    rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - group: ""
-          kind: Service
-          name: example-service
-          port: 8080
-          weight: 1
-      filters:
-      - type: RequestHeaderModifier
-          remove:
-          - X-Trace-Id
-  ```
+      metadata:
+        name: example-gateway
+        namespace: default
+      spec:
+        gatewayClassName: ngrok
+        listeners:
+          - name: example-hostname
+            hostname: "example-hostname.ngrok.app"
+            port: 443
+            protocol: HTTPS
+      ```
+    </Step>
+
+    <Step title="Create an HTTPRoute with the RequestHeaderModifier filter">
+
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: example-route
+        namespace: default
+      spec:
+        hostnames:
+        - example-hostname.ngrok.app
+        parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: example-gateway
+          namespace: default
+        rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+          backendRefs:
+            - group: ""
+              kind: Service
+              name: example-service
+              port: 8080
+              weight: 1
+          filters:
+          - type: RequestHeaderModifier
+            requestHeaderModifier:
+              remove:
+              - X-Trace-Id
+      ```
+    </Step>
+  </Steps>
   </Tab>
 </Tabs>
 
 ### Removing response headers
 
-The following examples will remove the `Server` header from responses before they are sent to the clients if the header is present.
+The following examples remove the `Server` header from responses before they're sent to the clients if the header is present.
 
 <Tabs>
   <Tab title="AgentEndpoint">
@@ -511,18 +536,18 @@ The following examples will remove the `Server` header from responses before the
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
   ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+  apiVersion: ngrok.com/v1
   kind: AgentEndpoint
   metadata:
     name: example-agent-endpoint
   spec:
-    url: https://example-hostname.ngrok.io
+    url: https://example-hostname.ngrok.app
     upstream:
       url: http://my-service.my-namespace:8080
     trafficPolicy:
       inline:
         on_http_response:
-            actions:
+          - actions:
               - type: remove-headers
                 config:
                   headers:
@@ -534,16 +559,16 @@ The following examples will remove the `Server` header from responses before the
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
   ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+  apiVersion: ngrok.com/v1
   kind: CloudEndpoint
   metadata:
     name: example-cloud-endpoint
   spec:
-    url: https://example-hostname.ngrok.io
+    url: https://example-hostname.ngrok.app
     trafficPolicy:
-      policy:
+      inline:
         on_http_response:
-            actions:
+          - actions:
               - type: remove-headers
                 config:
                   headers:
@@ -551,107 +576,115 @@ The following examples will remove the `Server` header from responses before the
   ```
   </Tab>
   <Tab title="Ingress">
-  💡 `Ingress` resources do not have native configuration for header manipulation, but they can be extended using a Traffic Policy.
+  💡 `Ingress` resources don't have native configuration for header manipulation, but they can be extended using a Traffic Policy.
 
   Check out the [add headers](/gateway/traffic-policy/actions/add-headers/) and [remove headers](/gateway/traffic-policy/actions/remove-headers/) Traffic Policy action pages for more details about how they function and the parameters they accept.
 
-  ### 1. Create an `NgrokTrafficPolicy`
+  <Steps titleSize="h3">
+    <Step title="Create a TrafficPolicy">
 
-  ```yaml
-  apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-  kind: NgrokTrafficPolicy
-  metadata:
-    name: example-tp
-    namespace: default
-  spec:
-    policy:
-      on_http_response:
-          actions:
-            - type: remove-headers
-              config:
-                headers:
-                  - Server
-  ```
+      ```yaml
+      apiVersion: ngrok.com/v1
+      kind: TrafficPolicy
+      metadata:
+        name: example-tp
+        namespace: default
+      spec:
+        policy:
+          on_http_response:
+            - actions:
+                - type: remove-headers
+                  config:
+                    headers:
+                      - Server
+      ```
+    </Step>
 
-  ### 2. Use the `NgrokTrafficPolicy` on an `Ingress`
+    <Step title="Use the TrafficPolicy on an Ingress">
 
-  ```yaml
-  apiVersion: networking.k8s.io/v1
-  kind: Ingress
-  metadata:
-    annotations:
-      k8s.ngrok.com/traffic-policy: example-tp
-    name: example-ingress
-    namespace: default
-  spec:
-    ingressClassName: ngrok
-    rules:
-      - host: example-hostname.ngrok.io
-        http:
-          paths:
-            - path: /
-              pathType: Prefix
-              backend:
-                service:
-                  name: example-service
-                  port:
-                    number: 80
-  ```
+      ```yaml
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata:
+        annotations:
+          ngrok.com/traffic-policy: example-tp
+        name: example-ingress
+        namespace: default
+      spec:
+        ingressClassName: ngrok
+        rules:
+          - host: example-hostname.ngrok.app
+            http:
+              paths:
+                - path: /
+                  pathType: Prefix
+                  backend:
+                    service:
+                      name: example-service
+                      port:
+                        number: 80
+      ```
+    </Step>
+  </Steps>
   </Tab>
   <Tab title="Gateway API">
   ✅ Gateway API natively supports header manipulation, and this feature is fully supported by the ngrok Kubernetes Operator.
 
-  ### 1. Create a `Gateway`
+  <Steps titleSize="h3">
+    <Step title="Create a Gateway">
 
-  If you already have a `Gateway` you can use that instead
+      If you already have a `Gateway`, you can use that instead.
 
-  ```yaml
-  apiVersion: gateway.networking.k8s.io/v1
-  kind: Gateway
-  metadata:
-    name: example-gateway
-    namespace: default
-  spec:
-    gatewayClassName: ngrok
-    listeners:
-      - name: example-hostname
-        hostname: "example-hostname.ngrok.io"
-        port: 443
-        protocol: HTTPS
-  ```
-
-  ### 2. Create an `HTTPRoute` with the `ResponseHeaderModifier` filter
-
-  ```yaml
-  apiVersion: gateway.networking.k8s.io/v1
-  kind: HTTPRoute
-  metadata:
-    name: example-route
-    namespace: default
-  spec:
-    hostnames:
-    - example-hostname.ngrok.io
-    parentRefs:
-    - group: gateway.networking.k8s.io
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
-      name: example-gateway
-      namespace: default
-    rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
-        - group: ""
-          kind: Service
-          name: example-service
-          port: 8080
-          weight: 1
-      filters:
-      - type: ResponseHeaderModifier
-        responseHeaderModifier:
-          remove:
-          - Server
-  ```
+      metadata:
+        name: example-gateway
+        namespace: default
+      spec:
+        gatewayClassName: ngrok
+        listeners:
+          - name: example-hostname
+            hostname: "example-hostname.ngrok.app"
+            port: 443
+            protocol: HTTPS
+      ```
+    </Step>
+
+    <Step title="Create an HTTPRoute with the ResponseHeaderModifier filter">
+
+      ```yaml
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: example-route
+        namespace: default
+      spec:
+        hostnames:
+        - example-hostname.ngrok.app
+        parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: example-gateway
+          namespace: default
+        rules:
+        - matches:
+            - path:
+                type: PathPrefix
+                value: /
+          backendRefs:
+            - group: ""
+              kind: Service
+              name: example-service
+              port: 8080
+              weight: 1
+          filters:
+          - type: ResponseHeaderModifier
+            responseHeaderModifier:
+              remove:
+              - Server
+      ```
+    </Step>
+  </Steps>
   </Tab>
 </Tabs>

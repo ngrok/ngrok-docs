@@ -8,13 +8,20 @@ on:
   schedule:
     - cron: '30 10 * * *'  # 10:30 AM UTC daily (30 min after buildkite cron)
   workflow_dispatch: # Allow manual triggering
+  push:
+    branches:
+      - ngrokrock/dev-gen-changes
+
+concurrency:
+  group: auto-gen-docs-pr
+  cancel-in-progress: false
 
 jobs:
   check-and-create-pr:
     runs-on: ubuntu-latest
     steps:
       - name: Generate bot token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v2
+        uses: actions/create-github-app-token@v3.4.0
         id: generate-token
         with:
           app-id: ${{ secrets.NGROK_DOCS_BOT_APP_ID }}
@@ -22,13 +29,36 @@ jobs:
           owner: ${{ github.repository_owner }}
 
       - name: Checkout main branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           token: ${{ steps.generate-token.outputs.token }}
           ref: main
       - name: Fetch dev-gen-changes branch
         run: |
           git fetch origin ngrokrock/dev-gen-changes:ngrokrock/dev-gen-changes
+
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+
+      # The monorepo pushes data/generated/*.json. Build the pages from it on
+      # the same branch, so the PR holds both the data and the pages.
+      - name: Generate pages from monorepo data
+        run: |
+          git checkout ngrokrock/dev-gen-changes
+          for script in generate-error-pages generate-cli-pages generate-event-pages generate-api-scopes; do
+            if [ -f "custom/scripts/$script.js" ]; then
+              node "custom/scripts/$script.js"
+            fi
+          done
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name 'ngrok-docs-bot[bot]'
+            git config user.email 'ngrok-docs-bot[bot]@users.noreply.github.com'
+            git add -A
+            git commit -m 'docs: generate pages from monorepo data'
+            git push origin HEAD:refs/heads/ngrokrock/dev-gen-changes
+          fi
+          git checkout main
 
       - name: Check for changes
         id: check

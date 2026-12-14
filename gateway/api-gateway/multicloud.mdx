@@ -1,9 +1,9 @@
 ---
-title: Deploy a multicloud API gateway
+title: Deploy a Multicloud API Gateway
 description: In this tutorial, you'll learn how to load balance API services across multiple clouds and apply common multicloud traffic patterns.
 ---
 
-This guide walks you through a practical example of using the ngrok as an API gateway to securely expose and manage APIs running in Kubernetes clusters that span multiple cloud providers. 
+This guide walks you through a practical example of using ngrok as an API gateway to securely expose and manage APIs running in Kubernetes clusters that span multiple cloud providers. 
 
 In this scenario, you'll see how to unify access to services deployed in different environments, simplify connectivity, and enforce consistent security policies—all without the complexity of managing separate ingress solutions in each cloud.
 
@@ -11,52 +11,62 @@ In this scenario, you'll see how to unify access to services deployed in differe
 
 You run Acme Corp, which has long operated its core infrastructure in AWS, where a Kubernetes cluster hosts a suite of APIs critical to your customers. 
 
-Recently, Acme acquired a subsidiary (Betatech) that built its own platform in GCP, also relying on Kubernetes to power customer-facing services. Suddenly, Acme finds itself managing APIs in two separate clouds, each with its own networking stack, security controls, and exposure requirements. 
+Recently, Acme acquired a subsidiary (Betatech) that built its own platform in GCP, also relying on Kubernetes to power customer-facing services.
+Suddenly, Acme finds itself managing APIs in two separate clouds, each with its own networking stack, security controls, and exposure requirements. 
 
-In EKS, Acme runs a Catalog API, which provides product listings to customers, and an Orders API, which partners and users rely on to place and manage orders. In GKE, Betatech maintains an Inventory API, exposing stock levels and reservation capabilities, along with a Webhook Receiver API, which ingests real-time events from third-party systems.
+In EKS, Acme runs a Catalog API, which provides product listings to customers, and an Orders API, which partners and users rely on to place and manage orders.
+In GKE, Betatech maintains an Inventory API, exposing stock levels and reservation capabilities, along with a Webhook Receiver API, which ingests real-time events from third-party systems.
 
-You need a way to expose these APIs to the public internet without the complexity of juggling multiple cloud-specific solutions. This is where ngrok's API gateway comes into play with one secure and consistent entry point for all of your distributed services.
+You need a way to expose these APIs to the public internet without the complexity of juggling multiple cloud-specific solutions.
+This is where ngrok's API gateway comes into play with one secure and consistent entry point for all of your distributed services.
 
 ## Architectural reference
 
 <img src="./img/ngrok-multicloud-api-gateway-eks-gke-architecture.png" alt="Architecture diagram showing ngrok acting as a multicloud API gateway routing traffic from the public internet through a Traffic Policy layer to services running in AWS EKS and Google Cloud GKE clusters" width="4800" height="1913" />
 
-### What you'll need
+## What you'll need
 
-- An ngrok account. If you don't have one, [sign up](https://dashboard.ngrok.com/signup).
+- An ngrok account.
+  If you don't have one, [sign up](https://dashboard.ngrok.com/signup).
 - Two K8s clusters running on separate VMs (ideally each within a distinct cloud provider).
-    - Not running kubernetes? Try [installing the ngrok agent](/gateway/endpoints/agent-cli-quickstart/) in your cloud infrastructure directly.
-- [An ngrok API Key](https://dashboard.ngrok.com/api-keys/new). You'll need an account first.
+    - Not running Kubernetes? Try [installing the ngrok agent](/gateway/endpoints/agent-cli-quickstart/) in your cloud infrastructure directly.
+- [An ngrok access token](https://dashboard.ngrok.com/access-tokens).
+  You'll need an account first.
 
-## 1. Install the ngrok operator within each K8s cluster
+<Steps titleSize="h2">
+  <Step title="Install the ngrok operator within each K8s cluster">
 
-The [ngrok Kubernetes Operator](https://ngrok.com/docs/k8s/index#kubernetes-operator) lets you declaratively expose cluster Services through ngrok by reconciling simple manifests into managed, secure endpoints. Before you install the operator, save your ngrok authtoken and API key as environment variables. 
+    The [ngrok Kubernetes Operator](https://ngrok.com/docs/k8s/index#kubernetes-operator) lets you declaratively expose cluster Services through ngrok by reconciling simple manifests into managed, secure endpoints.
+    Before you install the operator, save your ngrok access token as the `NGROK_ACCESS_TOKEN` environment variable.
 
-To install the operator, run this command from inside each of your Kubernetes clusters that host your backend APIs:  
+    To install the operator, run this command from inside each of your Kubernetes clusters that host your backend APIs:  
 
-```bash
-helm install ngrok-operator ngrok/ngrok-operator \
---namespace ngrok-operator \
---create-namespace \
---set description="acme ngrok operator" \ # set this to "beta ngrok operator" for the other cluster
---set credentials.apiKey=$NGROK_API_KEY \ 
---set credentials.authtoken=$NGROK_AUTHTOKEN 
-```
+    ```bash
+    helm install ngrok-operator ngrok/ngrok-operator \
+    --namespace ngrok-operator \
+    --create-namespace \
+    --set ngrok.description="acme ngrok operator" \
+    --set ngrok.credentials.accessToken=$NGROK_ACCESS_TOKEN
+    ```
 
-## 2. Create an **internal** endpoint for each API
+    In the other cluster, set `ngrok.description` to `"beta ngrok operator"`.
+  </Step>
 
-Use the [`AgentEndpoint` CRD](https://ngrok.com/docs/k8s/crds/agentendpoint) to register an **internal** endpoint per API in each cluster. 
+  <Step title="Create an internal endpoint for each API">
 
-Internal endpoints are not internet-reachable; they're only targetable from other ngrok endpoints via the `forward-internal` Traffic Policy action—perfect for wiring a single public gateway to multiple cluster services. To make an endpoint internal, set `spec.bindings: ["internal"]` **and** end `spec.url` with `.internal`.
+    Use the [`AgentEndpoint` CRD](https://ngrok.com/docs/k8s/crds/agentendpoint) to register an **internal** endpoint per API in each cluster. 
 
-<Tabs>
+    Internal endpoints are not internet-reachable; they're only targetable from other ngrok endpoints via the `forward-internal` Traffic Policy action—perfect for wiring a single public gateway to multiple cluster services.
+    To make an endpoint internal, set `spec.bindings: ["internal"]` **and** end `spec.url` with `.internal`.
+
+    <Tabs>
 
 
-<Tab title="EKS">
+    <Tab title="EKS">
 
-```yaml title="agentendpoints-eks.yaml"
+    ```yaml title="agentendpoints-eks.yaml"
 # Orders API + Catalog API
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: catalog-internal
@@ -69,7 +79,7 @@ spec:
     url: http://catalog-svc.default:80
     
 ---
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: orders-internal
@@ -82,12 +92,12 @@ spec:
     url: http://orders-svc.default:8443
 ```
 
-</Tab>
+    </Tab>
 
-<Tab title="GKE">
+    <Tab title="GKE">
 ```yaml title="agentendpoints-gke.yaml"
 # agentendpoints-gke.yaml: Inventory API + Webhook API
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: inventory-internal
@@ -100,7 +110,7 @@ spec:
     url: http://inventory-svc.default:80
 
 ---
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: AgentEndpoint
 metadata:
   name: webhooks-internal
@@ -112,9 +122,9 @@ spec:
   upstream:
     url: http://webhook-svc.default:9000
 ```
-</Tab>
+    </Tab>
 
-</Tabs>
+    </Tabs>
 
 Now, apply each YAML config in each cluster:
 
@@ -123,89 +133,106 @@ kubectl apply -f agentendpoints-eks.yaml --context eks
 kubectl apply -f agentendpoints-gke.yaml --context gke
 ```
 
-## 3. Create a public Cloud Endpoint and attach Traffic Policy
+  </Step>
 
-Cloud Endpoints are persistent, always-on endpoints you manage centrally via the [dashboard](https://dashboard.ngrok.com/) or [API](https://ngrok.com/docs/api). Cloud Endpoints don't forward their traffic to an agent by default and instead only use their attached Traffic Policy to handle connections. 
+  <Step title="Create a public Cloud Endpoint and attach Traffic Policy">
 
-In this case, this single Cloud Endpoint will act as the gateway to receive incoming requests and  route them to the correct internal endpoint based on a header (`X-Acme-Api`) sent with the request.
+    Cloud Endpoints are persistent, always-on endpoints you manage centrally via the [dashboard](https://dashboard.ngrok.com/) or [API](https://ngrok.com/docs/api).
+    Cloud Endpoints don't forward their traffic to an agent by default and instead only use their attached Traffic Policy to handle connections. 
 
-Create a public Cloud Endpoint in the ngrok dashboard by navigating to endpoints and clicking **new** as shown in the screenshot below:
+    In this case, this single Cloud Endpoint acts as the gateway to receive incoming requests and route them to the correct internal endpoint based on a header (`X-Acme-Api`) sent with the request.
 
-<img src="./img/new-cloud-endpoint-public-binding-dialog.png" alt="ngrok dashboard New Cloud Endpoint dialog with Public binding selected and a custom domain URL" width="1376" height="1044" />
+    Create a public Cloud Endpoint in the ngrok dashboard by navigating to **Endpoints** and clicking **New**, as shown in the following screenshot:
 
-Now that you've created the Cloud Endpoint, you need to configure it to route to the correct internal endpoint based on the request header. Click on your Cloud Endpoint and replace the default Traffic Policy with: 
+    <img src="./img/new-cloud-endpoint-public-binding-dialog.png" alt="ngrok dashboard New Cloud Endpoint dialog with Public binding selected and a custom domain URL" width="1376" height="1044" />
 
-```yaml
-on_http_request:
-  actions:
-    - type: forward-internal
-      config:
-        url: https://${getReqHeader('X-Acme-Api')[0]}.internal
-```
+    Now that you've created the Cloud Endpoint, you need to configure it to route to the correct internal endpoint based on the request header.
+    Click on your Cloud Endpoint and replace the default Traffic Policy with: 
 
-This Traffic Policy will read the value of the request header for `X-Acme-Api` and route it to that corresponding internal endpoint. For example, a request sent with the header `X-Acme-Api: catalog-eks` will route to `https://catalog-eks.internal`, which is configured to point to the Catalog API in your EKS cluster. 
+    ```yaml
+    on_http_request:
+      - actions:
+          - type: forward-internal
+            config:
+              url: https://${getReqHeader('X-Acme-Api')[0]}.internal
+    ```
 
-## 4. Attach Traffic Policy to authenticate your Cloud Endpoint
+    This Traffic Policy reads the value of the request header for `X-Acme-Api` and routes it to that corresponding internal endpoint.
+    For example, a request sent with the header `X-Acme-Api: catalog-eks` routes to `https://catalog-eks.internal`, which is configured to point to the Catalog API in your EKS cluster. 
+  </Step>
 
-Traffic Policy is ngrok's configuration language for endpoints. In this example, the Traffic Policy for your Cloud Endpoint handles routing rules (seen in step 3), rate limiting, authentication, and firewall rules. A full list of available Traffic Policy actions can be seen [here](https://ngrok.com/docs/traffic-policy/actions/). Use these actions by themselves or layered on top of each other (executed sequentially from top to bottom). 
+  <Step title="Attach Traffic Policy to authenticate your Cloud Endpoint">
 
-Here's how your Traffic Policy YAML might look for your Cloud Endpoint:
+    Traffic Policy is ngrok's configuration language for endpoints.
+    In this example, the Traffic Policy for your Cloud Endpoint handles routing rules (seen in step 3), rate limiting, authentication, and firewall rules.
+    See the [full list of available Traffic Policy actions](https://ngrok.com/docs/traffic-policy/actions/).
+    Use these actions by themselves or layered on top of each other (executed sequentially from top to bottom). 
 
-```yaml
-on_http_request:
-  actions:
-    # apply rate limiting
-    - type: rate-limit
-      config:
-        name: Only allow 10 requests per second
-        algorithm: sliding_window
-        capacity: 10
-        rate: 1s
-        bucket_key:
-          - "conn.client_ip"
-    # apply OWASP Core Rule Set on request
-    - type: owasp-crs-request
-      config:
-        on_error: halt
-    # Block specific AI Bots and IPs on blocklist categorizations with IP Intel
-    - expressions:
-        - ("com.anthropic" in conn.client_ip.categories) || 
-          ("com.openai" in conn.client_ip.categories) ||
-          ("com.perplexity" in conn.client_ip.categories) || 
-          ('tor' in conn.client_ip.categories) ||
-          ('tor.exit' in conn.client_ip.categories) ||
-          ('proxy' in conn.client_ip.categories) ||
-          ('proxy.anonymous' in conn.client_ip.categories) ||
-          ('vpn' in conn.client_ip.categories)
-      actions:
-        - type: deny
-          config:
-            status_code: 404
-    # forward traffic to internal endpoint based on header
-    - type: forward-internal
-      config:
-        url: https://${getReqHeader('X-Acme-Api')[0]}.internal
-on_http_response:
-  actions:
-    # apply OWASP Core Rule Set on response
-    - type: owasp-crs-response
-      config:
-        on_error: halt
-```
+    Here's how your Traffic Policy YAML might look for your Cloud Endpoint:
 
-## 5. Load balance with endpoint pooling
+    ```yaml
+    on_http_request:
+      # apply rate limiting
+      - actions:
+          - type: rate-limit
+            config:
+              name: Only allow 600 requests per minute
+              algorithm: sliding_window
+              capacity: 600
+              rate: 60s
+              bucket_key:
+                - "conn.client_ip"
+      # apply OWASP Core Rule Set on request
+      - actions:
+          - type: owasp-crs-request
+            config:
+              on_error: halt
+      # Block specific AI Bots and IPs on blocklist categorizations with IP Intel
+      - expressions:
+          - "('com.anthropic' in conn.client_ip.categories) ||
+            ('com.openai' in conn.client_ip.categories) ||
+            ('com.perplexity' in conn.client_ip.categories) ||
+            ('tor' in conn.client_ip.categories) ||
+            ('tor.exit' in conn.client_ip.categories) ||
+            ('proxy' in conn.client_ip.categories) ||
+            ('proxy.anonymous' in conn.client_ip.categories) ||
+            ('vpn' in conn.client_ip.categories)"
+        actions:
+          - type: deny
+            config:
+              status_code: 404
+      # forward traffic to internal endpoint based on header
+      - actions:
+          - type: forward-internal
+            config:
+              url: https://${getReqHeader('X-Acme-Api')[0]}.internal
+    on_http_response:
+      # apply OWASP Core Rule Set on response
+      - actions:
+          - type: owasp-crs-response
+            config:
+              on_error: halt
+    ```
+  </Step>
 
-Load balancing at ngrok is done with [endpoint pooling](https://ngrok.com/docs/endpoints/endpoint-pooling/). When multiple ngrok endpoints are created with the same URL and with the *pooling_enabled* flag, ngrok automatically balances traffic across them. 
+  <Step title="Load balance with endpoint pooling">
 
-For AgentEndpoint resources, pooling is always on: if more than one agent creates the same internal URL, requests are balanced across them. 
+    ngrok handles load balancing with [endpoint pooling](https://ngrok.com/docs/endpoints/endpoint-pooling/).
+    When you create multiple ngrok endpoints with the same URL and with the *pooling_enabled* flag, ngrok automatically balances traffic across them. 
 
-Nothing changes in your Cloud Endpoint config—and ngrok now spreads requests across the pooled internal endpoints. 
+    For AgentEndpoint resources, pooling is always on: if more than one agent creates the same internal URL, requests are balanced across them. 
+
+    Nothing changes in your Cloud Endpoint config—and ngrok now spreads requests across the pooled internal endpoints. 
+  </Step>
+</Steps>
 
 ## Recap
 
-You've successfully unified your APIs across EKS and GKE. A single public ngrok Cloud Endpoint points to 2 pools of internal endpoints, and Traffic Policy is handling routing, authorization, and security. To recap:
+You've successfully unified your APIs across EKS and GKE.
+A single public ngrok Cloud Endpoint points to 2 pools of internal endpoints, and Traffic Policy handles routing, authorization, and security.
+To recap:
 
 - Installed the ngrok Kubernetes Operator in both clusters (EKS and GKE)
-- Created internal AgentEndpoints for Catalog, Orders, Inventory, and Webhooks using  AgentEndpoint CRDs.
+- Created internal AgentEndpoints for Catalog, Orders, Inventory, and Webhooks using AgentEndpoint CRDs.
 - Deployed one public Cloud Endpoint and routed by request headers to the correct internal backends with per-API security (rate limits, IP allowlists, OWASP).
-- Achieved load balancing & resilience via endpoint pooling by running multiple agent replicas.
+- Achieved load balancing and resilience via endpoint pooling by running multiple agent replicas.

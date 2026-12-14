@@ -6,11 +6,11 @@ description: Use ngrok with the Kubernetes Gateway API for advanced routing, pol
 
 import K8sPrereq from "/snippets/k8s/_prereq.mdx";
 import K8sSetup from "/snippets/k8s/_setup.mdx";
-import K8sGWAPI from "/snippets/k8s/_gateway-api.mdx";
 import K8sInstall from "/snippets/k8s/_install.mdx";
 import Domain from "/snippets/k8s/_domain.mdx";
 import K8sSample from "/snippets/k8s/_sample.mdx";
 import Request from "/snippets/k8s/_request.mdx";
+import AiAgentNextStep from "/snippets/shared/ai-agent-next-step.mdx";
 
 
 
@@ -33,146 +33,187 @@ Find more details on the [pricing page](https://ngrok.com/pricing), or, if you'r
 
 <K8sPrereq />
 
-## 1. Install the ngrok Kubernetes Operator
+<Steps titleSize="h2">
+  <Step title="Install the ngrok Kubernetes Operator">
 
-<K8sSetup />
-<K8sGWAPI />
-<K8sInstall />
+    <K8sSetup />
+    ## Install the Gateway API custom resource definitions
 
-## 2. Get your domain
+    You can select either the [standard or experimental](https://gateway-api.sigs.k8s.io/guides/) set of Gateway API CRDs depending on your preference.
+    Either version works with the ngrok Kubernetes Operator.
 
-<Domain />
+    <Tabs>
+      <Tab title="Standard">
 
-## 3. Deploy a sample service
+    ```bash
+    kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml
+    ```
 
-<K8sSample />
+      </Tab>
+      <Tab title="Experimental">
 
-## 4. Define your `Gateway` and `HTTPSRoute` resources
+    ```
+    kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/experimental-install.yaml
+    ```
 
-This manifest exposes the `tinyllama` sample service on `$YOUR_DOMAIN`.
-If you already have a different deployment on your cluster, you'll need to change the `backendRefs` name and port.
+      </Tab>
+    </Tabs>
 
-```yaml title="gwapi.yaml"
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: ngrok-gateway
-  namespace: default
-spec:
-  gatewayClassName: ngrok
-  listeners:
-    - name: http
-      protocol: HTTP
-      port: 80
-      hostname: "$NGROK_DOMAIN"
-      allowedRoutes:
-        namespaces:
-          from: All
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: tinyllama-route
-  namespace: default
-spec:
-  parentRefs:
-    - group: gateway.networking.k8s.io
-      kind: Gateway
+    After installing the Gateway API CRDs, create the following `GatewayClass` so that you can mark which Gateway API resources the ngrok Operator should handle:
+
+    ```bash
+    kubectl apply -f -<<EOF
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: GatewayClass
+    metadata:
+      name: ngrok
+    spec:
+      controllerName: ngrok.com/gateway-controller
+    EOF
+    ```
+    <K8sInstall />
+  </Step>
+
+  <Step title="Get your domain">
+
+    <Domain />
+  </Step>
+
+  <Step title="Deploy a sample service">
+
+    <K8sSample />
+  </Step>
+
+  <Step title="Define your Gateway and HTTPRoute resources">
+
+    This manifest exposes the `tinyllama` sample service on `$YOUR_DOMAIN`.
+    If you already have a different deployment on your cluster, you'll need to change the `backendRefs` name and port.
+
+    ```yaml title="gwapi.yaml"
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata:
       name: ngrok-gateway
       namespace: default
-  hostnames:
-    - "$NGROK_DOMAIN"
-  rules:
-    - matches:
-      - path:
-          type: PathPrefix
-          value: /
-      backendRefs:
-        - name: tinyllama
-          port: 80
-```
+    spec:
+      gatewayClassName: ngrok
+      listeners:
+        - name: https
+          protocol: HTTPS
+          port: 443
+          hostname: "$YOUR_DOMAIN"
+          allowedRoutes:
+            namespaces:
+              from: All
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: tinyllama-route
+      namespace: default
+    spec:
+      parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ngrok-gateway
+          namespace: default
+      hostnames:
+        - "$YOUR_DOMAIN"
+      rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /
+          backendRefs:
+            - name: tinyllama
+              port: 80
+    ```
 
-Apply the manifest with `kubectl apply -f gwapi.yaml`.
+    Apply the manifest with `kubectl apply -f gwapi.yaml`.
 
-The ngrok Kubernetes Operator watches your cluster for `Gateway` and `HTTPRoute` resources that reference the `ngrok` GatewayClass, and immediately provisions a new Agent Endpoint.
+    The ngrok Kubernetes Operator watches your cluster for `Gateway` and `HTTPRoute` resources that reference the `ngrok` GatewayClass, and immediately provisions a new Agent Endpoint.
 
-You can now send a request to `$NGROK_DOMAIN` with your browser or `curl`.
-Your Kubernetes service is now available to anyone on the public internet.
+    You can now send a request to `$YOUR_DOMAIN` with your browser or `curl`.
+    Your Kubernetes service is now available to anyone on the public internet.
+  </Step>
 
-## 4. Secure your app with Traffic Policy
+  <Step title="Secure your app with Traffic Policy">
 
-In cases where you need to restrict access to your API or app, [Traffic Policy](/traffic-policy) and the [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips) let you quickly allow only certain addresses to access your endpoint.
+    In cases where you need to restrict access to your API or app, [Traffic Policy](/traffic-policy) and the [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips) action let you quickly allow only certain addresses to access your endpoint.
 
-First, copy your public IP address via the [`ip4v.ngrok.com` mini-app](https://ipv4.ngrok.com/).
+    First, copy your public IP address via the [`ip4v.ngrok.com` mini-app](https://ipv4.ngrok.com/).
 
-To add the rule, create a new `NgrokTrafficPolicy` resource and add it to your `Gateway` resource as an annotation.
-This way, the rule runs on all requests matching any of the hostnames from the listeners on your `Gateway`.
-Be sure to replace `$YOUR_PUBLIC_IP` with the value you just copied.
+    To add the rule, create a new `TrafficPolicy` resource and add it to your `Gateway` resource as an annotation.
+    This way, the rule runs on all requests matching any of the hostnames from the listeners on your `Gateway`.
+    Be sure to replace `$YOUR_PUBLIC_IP` with the value you just copied.
 
-```yaml title="gwapi.yaml"
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
-metadata:
-  name: restrict-ips
-  namespace: default
-spec:
-  policy:
-    on_http_request:
-      - actions:
-          - type: restrict-ips
-            config:
-              enforce: true
-              allow:
-                - $YOUR_PUBLIC_IP
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: Gateway
-metadata:
-  name: ngrok-gateway
-  namespace: default
-  annotations:
-    k8s.ngrok.com/traffic-policy: restrict-ips
-spec:
-  gatewayClassName: ngrok
-  listeners:
-    - name: http
-      protocol: HTTP
-      port: 80
-      hostname: "$NGROK_DOMAIN"
-      allowedRoutes:
-        namespaces:
-          from: Same
----
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: tinyllama-route
-  namespace: default
-spec:
-  parentRefs:
-    - group: gateway.networking.k8s.io
-      kind: Gateway
+    ```yaml title="gwapi.yaml"
+    apiVersion: ngrok.com/v1
+    kind: TrafficPolicy
+    metadata:
+      name: restrict-ips
+      namespace: default
+    spec:
+      policy:
+        on_http_request:
+          - actions:
+              - type: restrict-ips
+                config:
+                  enforce: true
+                  allow:
+                    - $YOUR_PUBLIC_IP
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: Gateway
+    metadata:
       name: ngrok-gateway
       namespace: default
-  hostnames:
-    - "$NGROK_DOMAIN"
-  rules:
-    - matches:
-      - path:
-          type: PathPrefix
-          value: /
-      backendRefs:
-        - name: tinyllama
-          port: 80
-```
+      annotations:
+        ngrok.com/traffic-policy: restrict-ips
+    spec:
+      gatewayClassName: ngrok
+      listeners:
+        - name: https
+          protocol: HTTPS
+          port: 443
+          hostname: "$YOUR_DOMAIN"
+          allowedRoutes:
+            namespaces:
+              from: Same
+    ---
+    apiVersion: gateway.networking.k8s.io/v1
+    kind: HTTPRoute
+    metadata:
+      name: tinyllama-route
+      namespace: default
+    spec:
+      parentRefs:
+        - group: gateway.networking.k8s.io
+          kind: Gateway
+          name: ngrok-gateway
+          namespace: default
+      hostnames:
+        - "$YOUR_DOMAIN"
+      rules:
+        - matches:
+          - path:
+              type: PathPrefix
+              value: /
+          backendRefs:
+            - name: tinyllama
+              port: 80
+    ```
 
-Re-apply the manifest with `kubectl apply -f gwapi.yaml`.
+    Re-apply the manifest with `kubectl apply -f gwapi.yaml`.
 
-You can also add Traffic Policy as an [`ExtensionRef` filter](/gateway/k8s/guides/using-gwapi/#use-ngroktrafficpolicy-on-httproutes) if you want to run certain rules only on a single route.
+    You can also add Traffic Policy as an [`ExtensionRef` filter](/gateway/k8s/guides/using-gwapi/#use-trafficpolicy-on-httproutes) if you want to run certain rules only on a single route.
+  </Step>
 
-## 5. Start sending requests
+  <Step title="Start sending requests">
 
-<Request />
+    <Request />
+  </Step>
+</Steps>
 
 ## What's next?
 
@@ -190,3 +231,9 @@ For more ways to filter and manage traffic:
 - All [available actions](/gateway/traffic-policy/actions/)
 
 Finally, explore the [Traffic Inspector in your dashboard](https://dashboard.ngrok.com/traffic-inspector) for real-time observability of traffic flowing through your endpoint.
+
+<AiAgentNextStep prompts={[
+  "Which Kubernetes Operators are registered to my account?",
+  "Tell me about the traffic hitting one of my services.",
+  "Which of my endpoints are throwing 502s or 503s, and why?",
+]} />
