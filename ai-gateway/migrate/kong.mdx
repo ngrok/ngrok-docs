@@ -55,7 +55,7 @@ Your client code usually changes in three places: the base URL, the API key, and
     ```bash
     rg -n --hidden \
       -e 'apikey' -e 'x-api-key' -e 'X-Kong-' -e 'ai-cost-' \
-      -e 'default_headers' -e 'defaultHeaders' \
+      -e 'default_headers' -e 'defaultHeaders' -e 'template://' \
       -e '<KONG_PROXY_HOST>'
     ```
 
@@ -69,6 +69,7 @@ Your client code usually changes in three places: the base URL, the API key, and
     | `ANTHROPIC_BASE_URL` set to your Kong proxy | The base URL for the Anthropic SDK, Claude Code, and other agents |
     | `ai-cost-*` request headers | Cost tags, which have no equivalent; see [Map Kong headers](#map-kong-headers) |
     | Reads of `X-Kong-LLM-Model` or `X-AI-RateLimit-*` | See [Map Kong headers](#map-kong-headers) |
+    | `"messages": "{template://<name>}"` with `properties` | A `prompt` field with the [prompt's](/ai-gateway/guides/prompts) name as `id` and `properties` as `variables` |
     | Checks for HTTP `400` from Kong guardrails, or `429` from `ai-rate-limiting-advanced` | Error handling for blocked requests |
 
     ### Export your Kong config
@@ -97,6 +98,7 @@ Your client code usually changes in three places: the base URL, the API key, and
     | A route with `ai-proxy` or `ai-proxy-advanced` and its targets | AI Model | [Virtual models](/ai-gateway/guides/virtual-models) |
     | `ai-prompt-guard` and other guardrail plugins | AI Policies | [Firewall policies](/ai-gateway/concepts/firewall), in part |
     | `ai-mcp-proxy` | AI MCP Server | [MCP Gateway](/ai-gateway/mcp-gateway) servers |
+    | Templates in `ai-prompt-template` | Templates in the `ai-prompt-template` policy | [Prompts](/ai-gateway/guides/prompts) |
 
     Secret references in your Kong config, like `{vault://openai-vault/api-key}`, point to values in your vault.
     Look up the real values there, because ngrok.ai stores the values themselves.
@@ -503,7 +505,7 @@ These Kong features don't have an equivalent yet:
 | `ai-semantic-cache` and `proxy-cache` | Cache in your app. |
 | `ai-rate-limiting-advanced` token and cost limits, and budgets | Use account-wide [token limits](/ai-gateway/guides/account-settings#token-limits) and track spend per key with the [Usage API](/ai-gateway/observability), grouped by `accessKey`. |
 | `ai-sanitizer` PII redaction and partner guardrails | Redact in your app before sending. |
-| `ai-prompt-decorator`, `ai-prompt-template`, `ai-request-transformer`, and `ai-response-transformer` | Keep prompts and transforms in your code. |
+| `ai-prompt-decorator`, `ai-request-transformer`, and `ai-response-transformer` | Keep transforms in your code. For messages that `ai-prompt-decorator` adds before each request's messages, save them in a [prompt](/ai-gateway/guides/prompts) that your apps call by name. |
 | `ai-rag-injector` and `ai-prompt-compressor` | Run retrieval and compression in your app. |
 | `ai-mcp-proxy` REST-to-MCP conversion, Token Vault and AWS SigV4 upstream auth, and `ai-a2a-proxy` | Keep those routes on Kong. MCP Gateway forwards to existing MCP servers. |
 | OpenID Connect and JWT client auth | Give each app an access key. Dashboard sign-in supports [SSO](/iam/sso). |

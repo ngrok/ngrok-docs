@@ -62,11 +62,11 @@ Client code usually changes in three places: the base URL, the API key, and the 
 
     ### Export your Portkey objects
 
-    Save the objects that hold your routing and credentials with the [Portkey Admin API](https://docs.portkey.ai/docs/api-reference/admin-api/introduction).
+    Save the objects that hold your routing, credentials, and prompts with the [Portkey Admin API](https://docs.portkey.ai/docs/api-reference/admin-api/introduction).
     Run this once for each Portkey workspace, with an API key for that workspace:
 
     ```bash
-    for resource in configs integrations providers guardrails api-keys mcp-integrations mcp-servers; do
+    for resource in configs integrations providers guardrails api-keys mcp-integrations mcp-servers prompts; do
       curl -s "https://api.portkey.ai/v1/$resource" \
         -H "x-portkey-api-key: $PORTKEY_API_KEY" \
         > "portkey-$resource.json"
@@ -82,9 +82,13 @@ Client code usually changes in three places: the base URL, the API key, and the 
     | Configs (`pc-…`), in `portkey-configs.json` | [Virtual models](/ai-gateway/guides/virtual-models) |
     | Guardrails (`pg-…`), in `portkey-guardrails.json` | [Firewall policies](/ai-gateway/concepts/firewall), in part |
     | MCP integrations and MCP servers, in `portkey-mcp-integrations.json` and `portkey-mcp-servers.json` | [MCP Gateway](/ai-gateway/mcp-gateway) servers |
+    | Prompt templates (`pp-…`), in `portkey-prompts.json` | [Prompts](/ai-gateway/guides/prompts) |
 
     In `portkey-api-keys.json`, check each key's `defaults.config_id`.
     A key with a default config routes every request through that config, even when the app's code never mentions it.
+
+    `portkey-prompts.json` lists each prompt's name and model, but not its messages.
+    Copy the messages for each prompt from Portkey's Prompt Studio.
 
     If you manage Portkey with its Terraform provider, your state file already holds all of these.
   </Step>
@@ -451,7 +455,12 @@ Client code usually changes in three places: the base URL, the API key, and the 
     ```
     </CodeGroup>
 
-    Calls that only exist in the Portkey SDK, such as `portkey.prompts.completions.create` and `portkey.feedback`, have no equivalent.
+    To replace `portkey.prompts.completions.create`, save the template as a [prompt](/ai-gateway/guides/prompts) in ngrok.ai, then send a request with a `prompt` field that names it and sets its `variables`.
+    A request gets the version the `production` label points to, which matches Portkey's published version.
+    For Portkey's `@latest`, set `"label": "latest"`, and for `@12`, set `"version": 12`.
+    ngrok.ai fills in plain `{{name}}` variables only, so rewrite templates that use Mustache sections or partials.
+
+    Other calls that only exist in the Portkey SDK, such as `portkey.feedback`, have no equivalent.
 
     ### Anthropic SDK
 
@@ -624,7 +633,6 @@ Remove them, or replace them as follows:
 | PII redaction and partner guardrails | Redact in your app before sending. |
 | Weighted load balancing and conditional routing | Use an ordered virtual model, or a separate access key per route. |
 | Workspaces and in-app roles | Use an access key and configuration per team. Dashboard sign-in supports [SSO](/iam/sso). |
-| Prompt templates | Keep prompts in your code. |
 | Realtime and batch APIs | Call the provider directly. |
 | OpenTelemetry or log export | ngrok.ai has no push export. Read usage events with the [Usage API](/ai-gateway/observability). |
 | Terraform provider | Script setup with the [AI Gateway API](/ai-gateway/api-reference/overview) and its [OpenAPI spec](https://api.ngrok.ai/openapi.yaml). |
