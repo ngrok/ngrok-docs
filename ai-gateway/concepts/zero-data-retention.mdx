@@ -1,0 +1,226 @@
+---
+title: Zero Data Retention for the AI Gateway
+sidebarTitle: Zero Data Retention
+description: Learn how zero data retention stops ngrok.ai from storing prompts and completions, and how it limits routing to providers that keep no data.
+---
+
+Zero data retention (ZDR) is an account setting for the AI Gateway.
+It's for teams whose contracts or security reviews require that no one stores their prompts and completions.
+
+{/* LEGAL REVIEW (AIG-2906): the next three sentences state what ZDR promises. Don't publish until legal signs off. */}
+When ZDR is on, ngrok doesn't store the content of your requests and responses, and the gateway sends requests only to providers and models that keep no data.
+ngrok still keeps usage metadata, such as the model, token counts, cost, latency, and status, because billing and the [Activity](https://app.ngrok.ai/activity) page need it.
+The gateway refuses any request that it can't serve without data being kept, instead of sending it somewhere that keeps data.
+
+## What changes when ZDR is on
+
+{/* LEGAL REVIEW (AIG-2906): this section lists what ngrok deletes and what it keeps. */}
+- **Request capture:** [Request capture](/ai-gateway/guides/account-settings#request-capture) stays off and you can't turn it on, so Activity shows only metadata for new requests.
+- **Stored request data:** turning ZDR on deletes the prompts, completions, request and response bodies, and captured headers that ngrok stored for your account.
+- **Routing:** the gateway sends a request only to a provider and model that can serve it without keeping data, with ngrok's provider key or with a key you added and confirmed.
+  See [Which providers you can use](#which-providers-you-can-use).
+- **Features that keep data:** the gateway refuses request fields, tools, and endpoints that store data at the provider.
+  See [Features that ZDR refuses](#features-that-zdr-refuses).
+- **MCP gateway:** MCP servers can't use the **Full** capture level, and servers already set to **Full** capture nothing.
+- **Firewall:** you can't apply [Firewall](/ai-gateway/concepts/firewall) policies with decision rules, because Typesafe AI scores those rules.
+  Regex and tool rules still work.
+- **`ngrok/auto`:** [automatic model selection](/ai-gateway/guides/automatic-model-selection) skips its prompt classifier and picks from models that can serve the request without keeping data.
+
+ZDR doesn't remove:
+
+- Usage metadata, such as models, tokens, cost, key names, and virtual model names.
+- Events that the gateway sent before you turned ZDR on, which ngrok's event pipeline keeps for up to 7 days.
+- Data that a provider already holds, such as files you uploaded or responses a provider stored before you turned ZDR on.
+  Delete those with the provider.
+
+## Turn on zero data retention
+
+Only an account admin can turn ZDR on or off.
+If your contract with ngrok requires ZDR, ngrok can also turn it on and lock it for you.
+
+<Warning>
+Turning ZDR on deletes the request data that ngrok stored for your account, and you can't undo it.
+Requests to providers that don't support ZDR start to fail as soon as it's on.
+</Warning>
+
+### Via the dashboard
+
+1. Open [Settings > Data Retention](https://app.ngrok.ai/settings/data-retention) in app.ngrok.ai.
+2. Under **Zero Data Retention**, select **Show providers** and check that the providers you use are supported.
+3. Turn on **Zero data retention**.
+4. Review the dialog and select **Turn on and delete data**.
+
+The deletion runs in the background.
+A second pass 24 hours later deletes data from requests that were still running when you turned ZDR on.
+You can follow both passes under **Recent data deletions**.
+
+### Via the AI Gateway API
+
+Call the API with a [personal access token](/ai-gateway/concepts/access-keys) that belongs to an account admin.
+AI Gateway API keys and ngrok API keys can't change ZDR.
+
+```bash
+curl -X PUT https://api.ngrok.ai/gateway-config/zero-data-retention \
+  -H "Authorization: Bearer $NGROK_PAT" \
+  -H "Content-Type: application/json" \
+  -d '{ "enabled": true }'
+```
+
+The response shows whether ZDR is on and whether ngrok locked it:
+
+```json
+{ "enabled": true, "locked": false }
+```
+
+To see the deletion job, call `GET https://api.ngrok.ai/gateway-config/request-data-deletions`.
+`GET /gateway-config` also returns `zeroDataRetention` and `zeroDataRetentionLocked` to every member of the account.
+
+### Turn it off
+
+An account admin can turn ZDR off the same way, with `{ "enabled": false }` or the **Zero data retention** switch.
+Request capture stays off until someone turns it on again.
+
+When ngrok locked ZDR on, only ngrok can turn it off.
+The API returns `ERR_NGROK_AI_GATEWAY_ZERO_DATA_RETENTION_LOCKED`, and the dashboard asks you to contact ngrok support.
+
+## Which providers you can use
+
+Each provider can be ZDR in two ways, and the gateway checks them separately:
+
+- **Billed by ngrok:** the request uses ngrok's provider account and your [credits](/ai-gateway/concepts/credits).
+  It works only when ngrok's own account with that provider is set up for ZDR.
+- **Your own key:** the request uses a [provider key](/ai-gateway/guides/attaching-provider-keys) you added.
+  For most providers, a member of your account must [confirm the key](#confirm-your-provider-keys) first, because only you know whether your provider account has ZDR.
+
+To see which providers support ZDR for your account, open [Settings > Data Retention](https://app.ngrok.ai/settings/data-retention) and select **Show providers** under **Zero Data Retention**.
+The list shows each provider's support when billed by ngrok and with your own key, and the [List Models API](#check-that-a-request-kept-no-data) shows it for each model.
+
+A supported provider can still refuse a model or API that keeps data.
+For example, Anthropic's ZDR doesn't cover its OpenAI-compatible Chat Completions endpoint, so the gateway sends those requests only through the Messages API.
+Providers that train on API inputs or offer no ZDR, such as DeepSeek and MiniMax, stay blocked even if you confirm a key.
+
+[Custom providers](/ai-gateway/concepts/custom-providers) and Google Vertex AI service account keys aren't in that list.
+Their keys work only after a member confirms them.
+
+## Confirm your provider keys
+
+A confirmation is your statement that the provider account behind a key has zero data retention.
+ngrok records who confirmed each key and when, and the gateway uses the key for your requests only after that.
+The API calls a confirmation an attestation.
+
+### Who can confirm
+
+- **Account admins:** can always confirm keys.
+- **Developers:** can confirm keys only when an admin turns on **Let developers confirm keys** in [Settings > Data Retention](https://app.ngrok.ai/settings/data-retention).
+  Turning it off later keeps the keys that developers already confirmed.
+- **Read-only members and AI Gateway API keys:** can't confirm keys.
+
+### Via the dashboard
+
+1. Open the provider's page from [Providers](https://app.ngrok.ai/providers).
+   On a ZDR account, the **API keys** table has a **ZDR status** column, and blocked keys show **Needs confirmation**.
+2. Open the key's actions menu and select **Confirm zero data retention**.
+3. Read the statement for that provider, check the box, and optionally add a reference, such as a contract or ticket number.
+4. Select **Confirm**.
+
+The key's status changes to **Confirmed**.
+Select **Confirmation history** in the same menu to see every confirmation and clear for the key.
+
+### Via the AI Gateway API
+
+```bash
+curl -X PUT https://api.ngrok.ai/provider-keys/$PROVIDER_KEY_ID/zdr-attestation \
+  -H "Authorization: Bearer $NGROK_PAT" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "state": "attestedZdr",
+    "statementVersion": "2026-12",
+    "evidence": "OpenAI ZDR approval, ticket 12345"
+  }'
+```
+
+- `state` is `attestedZdr` when the provider account has ZDR, or `attestedNotZdr` to mark a key as keeping data.
+- `statementVersion` is a label you choose for the statement you agreed to.
+- `evidence` is optional, up to 1,024 characters.
+
+`DELETE` on the same path clears the confirmation, and `GET /provider-keys/{id}/zdr-attestation/history` lists the history.
+Each provider key returns its current state in `zeroDataRetention.state`.
+
+### Amazon Bedrock keys
+
+ngrok checks Bedrock keys with AWS instead of trusting the confirmation.
+When you confirm a Bedrock key, the gateway reads the Bedrock data retention mode in every region the key can reach, using the key's own credentials.
+The key's status changes to **Verified by ngrok** only when the mode is `none` in every region.
+
+The key needs the `bedrock:GetAccountDataRetention` permission.
+Without it, the check fails with `ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_AWS_ZDR_CHECK_DENIED`.
+
+### When a confirmation is cleared
+
+The gateway clears a confirmation when the key could point at a different provider account:
+
+- You rotate the key's secret.
+- You change a Bedrock key's region or role ARN.
+- You add a URL to the provider, such as a new base URL.
+
+Changing a key's name, description, or metadata doesn't clear it.
+After a clear, the key is blocked until a member confirms it again.
+
+## Check that a request kept no data
+
+To see which models your account can reach before you send a request, call the [List Models API](/ai-gateway/api-reference/models/list).
+On a ZDR account, each provider of a model has a `zero_data_retention` object:
+
+```json
+"zero_data_retention": {
+  "status": "needs_attestation",
+  "reason": "ngrok's account with this provider does not have zero data retention"
+}
+```
+
+- `eligible`: ngrok's key, or a key that needs no confirmation, can serve the model.
+- `needs_attestation`: only your own key can serve it, after you confirm the key.
+- `not_eligible`: no key can serve it, and `reason` says why.
+
+The [Models](https://app.ngrok.ai/models) page shows the same status in its **Zero data retention** column.
+
+After a request runs, open it from [Activity](https://app.ngrok.ai/activity).
+The request details show **No content was captured** with a note that ZDR is on, and the attempt names the provider and key that served it.
+
+When the gateway skips a model because it can't serve it without keeping data, it names the model in the `Ngrok-AIG-Rejected-Models` response header.
+When it skips every model, it returns [`ERR_NGROK_AI_GATEWAY_MODEL_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_model_zero_data_retention_unsupported), which names each provider and key it skipped and why.
+
+## Features that ZDR refuses
+
+On a ZDR account, the gateway sends `store: false` to every provider that accepts it, and refuses features that keep data at the provider.
+
+These request fields and tools return [`ERR_NGROK_AI_GATEWAY_FEATURE_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_feature_zero_data_retention_unsupported):
+
+| Refused | Examples |
+|---------|----------|
+| Stored state | `store: true`, `background`, `previous_response_id`, `conversation`, `item_reference`, reused containers |
+| Long prompt caching | `prompt_cache_retention` other than `in_memory` |
+| Audio output in Chat Completions | `audio`, `modalities` with audio, `messages[].audio.id` |
+| [Hosted tools](/ai-gateway/concepts/hosted-tools) that keep data | OpenAI `file_search` and `mcp`, Anthropic code execution and MCP connector, Gemini Search, Maps, and file search grounding |
+
+These endpoints return [`ERR_NGROK_AI_GATEWAY_ENDPOINT_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_endpoint_zero_data_retention_unsupported):
+
+- File uploads to `/v1/files`
+- `/v1/realtime` and Gemini Live sessions
+- `/v1/systemone` and `/v1/decisions`
+
+You can still list, read, and delete files you uploaded before ZDR was on.
+
+A request through an access key whose Firewall policy has decision rules returns [`ERR_NGROK_AI_GATEWAY_FIREWALL_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_firewall_zero_data_retention_unsupported).
+
+Settings that would store data return `409`:
+
+- Applying a Firewall policy with decision rules returns [`ERR_NGROK_AI_GATEWAY_FIREWALL_POLICY_ZERO_DATA_RETENTION_CONFLICT`](/errors/err_ngrok_ai_gateway_firewall_policy_zero_data_retention_conflict).
+- Turning on request capture, or setting an MCP server's capture level to `full`, returns [`ERR_NGROK_AI_GATEWAY_CAPTURE_ZERO_DATA_RETENTION_CONFLICT`](/errors/err_ngrok_ai_gateway_capture_zero_data_retention_conflict).
+
+## Next steps
+
+- [Bring your own provider key](/ai-gateway/guides/attaching-provider-keys): Add the keys you confirm for ZDR
+- [Configure account settings](/ai-gateway/guides/account-settings): Request capture and other account defaults
+- [Error codes](/ai-gateway/reference/error-codes): Every error the gateway returns
+- [Gateway configuration API reference](/ai-gateway/api-reference/gateway-config/get): Read ZDR status from the API
