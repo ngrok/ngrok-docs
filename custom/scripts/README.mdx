@@ -122,17 +122,23 @@ Run locally:
 pnpm run generate-errors-llms
 ```
 
-The **Update errors llms.txt** GitHub Action runs on PRs that change `errors/**` or the script, including the auto-generated docs PRs.
+The **Update generated llms.txt indexes** GitHub Action runs on PRs that change `errors/**`, `docs.json`, any `.mdx` page, the OpenAPI specs, or either llms.txt script, including the auto-generated docs PRs.
 It commits the regenerated files to the same PR branch when they change, the same way as the homepage changelog action.
 
 ## Docs llms.txt
 
 The root `llms.txt` replaces the one Mintlify generates, and it's written by hand.
-It links to Mintlify's generated `/_llms/` indexes for Gateway, AI Gateway, Integrations, and Reference.
-Mintlify gives the Start, Share Localhost, For AI Agents, and Pricing tabs no index.
+It links to one index per large section, which `generate-section-llms-txt.js` writes from the navigation in `docs.json`: `gateway/llms.txt`, `ai-gateway/llms.txt`, `integrations/llms.txt`, and `reference/llms.txt`.
+The Platform API pages get their own index at `reference/llms/platform-api/llms.txt`.
+Each index lists every page in its section, grouped by sidebar group, with the page description.
+Like Mintlify, the script skips hidden navigation groups and pages marked `noindex` or `hidden`.
+The same GitHub Action as the errors index regenerates these files and commits them to the PR branch, so don't edit them by hand.
+Run it locally with `pnpm run generate-section-llms`.
+
+The Start, Share Localhost, For AI Agents, and Pricing tabs have no generated index.
 `llms.txt` lists the Start, For AI Agents, and Pricing pages itself, and links to `share-localhost/llms.txt`, a hand-written index of the Share Localhost pages.
 
-`check-llms-txt.js` fails when a page in one of those tabs isn't linked from `llms.txt`, from an index in this repo it links to, or from a tab Mintlify indexes.
+`check-llms-txt.js` fails when a page in one of those tabs isn't linked from `llms.txt`, from an index in this repo it links to, or from a tab that has a generated index.
 It also fails when one of those files links to a docs page that doesn't exist or is marked `noindex` or `hidden`.
 The **CI Checks** GitHub Action runs it on every push.
 Run it locally:
