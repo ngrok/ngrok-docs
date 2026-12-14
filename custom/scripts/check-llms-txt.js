@@ -5,17 +5,17 @@
  *
  * Fails when:
  * - A page in one of the tabs listed in HAND_LISTED_TABS isn't covered.
- *   Mintlify gives these tabs no /_llms/ index, so a page counts as covered
- *   only when it's linked from llms.txt, from an index in this repo that
- *   llms.txt links to (such as share-localhost/llms.txt), or from the
- *   navigation of a tab that Mintlify does index (such as the identity and
- *   access pages, which are also in the Gateway tab).
+ *   generate-section-llms-txt.js writes no index for these tabs, so a page
+ *   counts as covered only when it's linked from llms.txt, from an index in
+ *   this repo that llms.txt links to (such as share-localhost/llms.txt), or
+ *   from the navigation of a tab that has a generated index (such as the
+ *   identity and access pages, which are also in the Gateway tab).
  * - llms.txt, or a repo index it links to, links to a docs page that doesn't
  *   exist or is marked noindex or hidden, or to a file that doesn't exist.
  *
  * Like Mintlify, the check skips hidden navigation groups and pages marked
- * noindex or hidden. It can't check the /_llms/ links, which Mintlify only
- * builds in production.
+ * noindex or hidden. It follows repo indexes that other repo indexes link to,
+ * such as reference/llms/platform-api/llms.txt.
  *
  * Usage: node custom/scripts/check-llms-txt.js
  */
@@ -49,9 +49,12 @@ const checkFile = (file) => {
   for (const [match] of fs.readFileSync(path.join(root, file), "utf8").matchAll(/https:\/\/ngrok\.com\/docs\/[^\s)<>`]+/g)) {
     const url = match.replace(/[.,;:]+$/, "");
     const rel = url.slice(DOCS_URL.length);
-    // Mintlify generates /_llms/ indexes and llms-full.txt at build time, so
-    // they aren't in the repo.
-    if (rel.startsWith("_llms/") || rel === "llms-full.txt") continue;
+    // Mintlify generates llms-full.txt at build time, so it isn't in the repo.
+    if (rel === "llms-full.txt") continue;
+    if (rel.startsWith("_llms/")) {
+      problems.push(`${file} links to ${url}, a Mintlify index. Link the index in this repo for that section instead.`);
+      continue;
+    }
     if (rel.endsWith(".md")) {
       const page = rel.slice(0, -".md".length);
       covered.add(page);
@@ -66,7 +69,14 @@ const checkFile = (file) => {
   return indexes;
 };
 
-for (const index of checkFile("llms.txt")) checkFile(index);
+const checked = new Set();
+const queue = ["llms.txt"];
+while (queue.length) {
+  const file = queue.shift();
+  if (checked.has(file)) continue;
+  checked.add(file);
+  queue.push(...checkFile(file));
+}
 
 // Collects the indexable pages of a navigation node, skipping hidden groups.
 const navPages = (node, pages = []) => {
