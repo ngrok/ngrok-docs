@@ -19,9 +19,11 @@ If you own both accounts, you'll do both parts.
 
 <Info>
 Private links are in Early Access for evaluation and feedback.
-[Request Early Access](https://dashboard.ngrok.com/early-access) before using the API.
 ngrok doesn't charge for private links during Early Access.
 AWS charges separately for [interface VPC endpoints and data processing](https://aws.amazon.com/privatelink/pricing/).
+Behavior, fields, and limits may change before General Availability.
+[Request Early Access](https://dashboard.ngrok.com/early-access) before using the API.
+If you're already using it, [send feedback](#send-feedback) about your experience.
 Support for AI Gateway and ngrok private endpoints is coming soon.
 </Info>
 
@@ -64,11 +66,13 @@ If you want requests to arrive only through a private link, [block requests from
 
 You'll need:
 
-- Early Access enabled on the ngrok account that owns your public endpoints.
-- An online public HTTPS endpoint, such as `https://api.example.com`, in that ngrok account.
+- [Early Access](https://dashboard.ngrok.com/early-access) enabled on the ngrok account that owns your public endpoints.
+- An online public HTTPS or [TLS endpoint](/gateway/endpoints/tls), such as `https://api.example.com` or `tls://service.example.com`, in that ngrok account.
   Use a public [Agent Endpoint](/gateway/endpoints/agent-endpoints) or public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints).
 - An ngrok [API key or access token](/api#authentication) and `curl`.
   Access tokens need `gateway:private-links:read` and `gateway:private-links:write`.
+
+This guide uses HTTPS for its application test examples.
 
 Ask your consumer to prepare:
 
@@ -94,10 +98,32 @@ There are two AWS regions to keep track of:
 | `us-west-1` | `us-west-1`<br />`us-west-2` |
 | `eu-central-1` | `eu-central-1`<br />`eu-west-1`<br />`eu-west-2`<br />`eu-west-3`<br />`eu-north-1` |
 
+If you need another region, [send feedback](#send-feedback) with your consumer VPC region and where you'd like ngrok to receive the connection.
+
 For example, a consumer with a VPC in `us-east-1` connects through the service in `us-east-2`.
 You put `us-east-2` in the private link's `regions` list and use it for the grant's `aws_region`.
 The consumer creates their VPC endpoint in `us-east-1`.
+
+```mermaid
+flowchart TB
+  accTitle: Cross-region private link connection
+  accDescr: A workload connects through a VPC endpoint in us-east-1 over the AWS backbone to ngrok's endpoint service in us-east-2.
+  Workload["Consumer workload<br/>VPC in us-east-1"] --> Endpoint["VPC endpoint<br/>us-east-1"]
+  Service["ngrok endpoint service<br/>us-east-2"]
+  Endpoint -- "AWS backbone" --> Service
+```
+
 Choosing a service region doesn't move your public endpoints or upstream services into that region.
+
+### AWS cross-region considerations
+
+AWS charges the consumer for cross-region data transfer in addition to the usual VPC endpoint charges.
+See [AWS PrivateLink cross-region pricing](https://aws.amazon.com/privatelink/pricing/#Cross-Region_Connectivity_Pricing).
+
+A cross-region connection doesn't require matching Availability Zones between the VPC and the service.
+For cross-region connections, avoid subnets in `use1-az3` and `usw1-az2`.
+AWS excludes those Availability Zone IDs from cross-region access.
+See [AWS cross-region considerations](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html#endpoint-service-cross-region) for the full list of excluded zones.
 
 ## Block internet traffic
 
@@ -148,7 +174,7 @@ For example, a consumer using an existing security group doesn't need permission
 | --- | --- |
 | Find the endpoint service and check the VPC endpoint's state | `ec2:DescribeVpcEndpointServices`, `ec2:DescribeVpcEndpoints` |
 | Create the interface VPC endpoint | `ec2:CreateVpcEndpoint` |
-| Connect to a service in another AWS region | `vpce:AllowMultiRegion` |
+| Connect to an endpoint service in another AWS region | `vpce:AllowMultiRegion` |
 | Create or adjust the security group, if needed | `ec2:CreateSecurityGroup`, `ec2:AuthorizeSecurityGroupIngress` |
 | Enable VPC DNS settings, if needed | `ec2:ModifyVpcAttribute` |
 | Create the Route 53 private hosted zone and DNS record described below | `route53:CreateHostedZone`, `route53:AssociateVPCWithHostedZone`, `route53:ChangeResourceRecordSets`, `ec2:DescribeVpcs` |
@@ -169,7 +195,7 @@ The consumer's permission boundaries and organization policies must also permit 
   <Step title="Create your private link">
     Set `NGROK_API_KEY` in your shell to your ngrok API key or access token.
     Choose `SERVICE_REGION` from the service-region column above and set `PUBLIC_HOSTNAME` to the hostname of your public endpoint.
-    Use just the hostname, such as `api.example.com`, without `https://`, a port, or a path.
+    Use just the hostname, such as `api.example.com`, without `https://` or `tls://`, a port, or a path.
 
     ```bash
     SERVICE_REGION="<SERVICE_REGION>"
@@ -184,6 +210,18 @@ The consumer's permission boundaries and organization policies must also permit 
         \"regions\": [\"$SERVICE_REGION\"],
         \"hostnames\": [\"$PUBLIC_HOSTNAME\"]
       }"
+    ```
+
+    This partial response shows the values you'll need next for a link created in `us-east-2`.
+    The ID and service name are illustrative. Use the values from your own response.
+
+    ```json
+    {
+      "id": "plinko_2xK7q9mN4pR6sT8uV1wX3yZ5aBc",
+      "service_names": {
+        "us-east-2": "com.amazonaws.vpce.us-east-2.vpce-svc-0123456789abcdef0"
+      }
+    }
     ```
 
     Save the response's `id` as `PRIVATE_LINK_ID` in your shell.
@@ -243,10 +281,7 @@ The consumer's permission boundaries and organization policies must also permit 
 
     Ask the consumer to choose subnets and a security group in their VPC.
     For a same-region connection, use the supported Availability Zones returned above.
-    A cross-region connection doesn't require matching Availability Zones between the VPC and the service.
-    For cross-region connections, avoid subnets in `use1-az3` and `usw1-az2`.
-    AWS excludes those Availability Zone IDs from cross-region access.
-    See [AWS cross-region considerations](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-share-your-services.html#endpoint-service-cross-region) for the full list of excluded zones.
+    For a cross-region connection, check the [Availability Zone exclusions](#aws-cross-region-considerations) before choosing subnets.
     Use at most one subnet per Availability Zone.
     To use multiple subnets, list their IDs after `--subnet-ids`.
 
@@ -335,6 +370,8 @@ The consumer's permission boundaries and organization policies must also permit 
     This is different from the endpoint service name used to create the VPC endpoint.
     Save the `HostedZoneId` from the same entry for the DNS record later in this step.
 
+    For a public HTTPS endpoint, have the consumer run this test.
+
     ```bash
     PUBLIC_HOSTNAME="<PUBLIC_ENDPOINT_HOSTNAME>"
     VPC_ENDPOINT_DNS="<REGIONAL_VPC_ENDPOINT_DNS_NAME>"
@@ -348,6 +385,10 @@ The consumer's permission boundaries and organization policies must also permit 
     `--connect-to` changes where curl connects while keeping your public hostname for TLS and HTTP.
     They should keep certificate verification enabled and use your public hostname in the URL, not the AWS DNS name.
 
+    For a `tls://` public endpoint, use a client for your application's protocol instead of the HTTPS curl test.
+    Connect to the VPC endpoint's regional DNS name on port 443 and send your public hostname as [TLS Server Name Indication, or SNI](/gateway/endpoints/tls#sni).
+    Verify the server certificate against your public hostname and confirm that the application responds as expected.
+
     Once the test works, ask the consumer to configure private DNS for each exposed public hostname.
 
     Have them create a Route 53 private hosted zone named after the public hostname, such as `api.example.com`, and associate it with their VPC.
@@ -359,7 +400,8 @@ The consumer's permission boundaries and organization policies must also permit 
     See [AWS guidance on routing traffic to a VPC endpoint](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/routing-to-vpc-interface-endpoint.html).
     Creating a private zone for the exact public hostname leaves other names in the parent domain unchanged.
 
-    Ask the consumer to run `curl "https://$PUBLIC_HOSTNAME"` from their VPC after configuring DNS.
+    After configuring DNS, ask the consumer to test again from their VPC using your public hostname.
+    For HTTPS, run `curl "https://$PUBLIC_HOSTNAME"`. For a `tls://` public endpoint, use the application's TLS client.
     It should reach the same application through their VPC endpoint.
     If you added the deny rule, also check that a request over the internet using public DNS can't reach the application.
   </Step>
@@ -396,6 +438,11 @@ Deleting your ngrok private link doesn't delete their AWS resources.
 
 ## Troubleshooting
 
+Ask the consumer to check their VPC endpoint's state with `aws ec2 describe-vpc-endpoints` in their AWS account and VPC region.
+Use the [status command in the grant step](#grant-access-to-the-consumers-vpc-endpoint) with their VPC endpoint ID.
+For a newly created VPC endpoint, `pendingAcceptance` means AWS is waiting for ngrok to accept the connection.
+After you create the grant, ngrok accepts the connection in the background. Wait for `available` before testing traffic.
+
 | Symptom | What to check |
 | --- | --- |
 | The ngrok API refuses access | Confirm Early Access is enabled and your access token has the required scopes. |
@@ -403,10 +450,26 @@ Deleting your ngrok private link doesn't delete their AWS resources.
 | AWS returns `UnauthorizedOperation` | Have the consumer check their IAM permissions. Cross-region connections also need `vpce:AllowMultiRegion`. |
 | Grant creation can't find the VPC endpoint | Check the VPC endpoint ID and use the service region for `aws_region`, not the consumer's VPC region. Confirm the consumer used the service name you supplied. |
 | The VPC endpoint stays in `pendingAcceptance` | Confirm you created its grant and allow time for ngrok to accept the connection in AWS. |
-| TLS fails or the connection closes | Have the consumer use your public hostname in the URL. Confirm the private link exposes that hostname and it belongs to a public endpoint in your ngrok account. |
+| TLS fails or the connection closes | Have the consumer send your public hostname as TLS SNI. Confirm the private link exposes that hostname and it belongs to a public endpoint in your ngrok account. |
 | ngrok returns an offline page | Bring the public endpoint online. A reserved domain in your account can return ngrok's offline page when it has no online public endpoint. |
 | The connection times out | Have the consumer check that their VPC endpoint is `available`, its security group allows TCP port 443 from the workload, and network ACLs permit return traffic. |
-| Requests still use the internet | Have the consumer check private DNS, zone association, both VPC DNS settings, and the workload's resolver. Retry the `--connect-to` test to check the private path separately. |
+| Requests still use the internet | Have the consumer check private DNS, zone association, both VPC DNS settings, and the workload's resolver. Repeat the [test before DNS configuration](#help-the-consumer-test-and-configure-dns) to check the private path separately. |
 
-For Early Access feedback or setup help, [contact ngrok support](https://ngrok.com/support) with your private link ID, service region, consumer VPC region, and VPC endpoint ID.
-Don't include API keys or access tokens.
+## Send feedback
+
+Early Access is a chance to evaluate private links and share what works and what doesn't.
+Bug reports, questions, region requests, and "I expected X" are all useful.
+
+- Open [Early Access](https://dashboard.ngrok.com/early-access) in your dashboard. If **Let us know** is available, use it and start your message with "Private Link".
+- If you have a shared Slack channel with ngrok, reply there or write to your ngrok contact.
+- If you're blocked or can't find the feedback option, email [support@ngrok.com](mailto:support@ngrok.com?subject=Private%20Link%20Early%20Access).
+
+For a problem, include the following details.
+
+- The step you were on.
+- The full error code and message, with credentials removed.
+- Your private link ID and VPC endpoint ID, if available.
+- The endpoint service region, consumer VPC region, and exact hostname you used.
+- The time it happened, including the timezone.
+
+Don't include API keys, access tokens, or other credentials.
