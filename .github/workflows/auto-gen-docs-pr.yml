@@ -46,6 +46,10 @@ jobs:
       - name: Generate pages from monorepo data
         run: |
           git checkout ngrokrock/dev-gen-changes
+          # The monorepo push can delete error pages itself. Restore them so the
+          # generator sees them as removed and adds their redirects.
+          git diff --name-only --diff-filter=D main HEAD -- 'errors/err_ngrok_*.mdx' \
+            | xargs -r git checkout main --
           for script in generate-error-pages generate-cli-pages generate-event-pages generate-api-scopes; do
             if [ -f "custom/scripts/$script.js" ]; then
               node "custom/scripts/$script.js"
