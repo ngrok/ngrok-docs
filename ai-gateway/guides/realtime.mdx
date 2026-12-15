@@ -8,11 +8,6 @@ The AI Gateway relays OpenAI Realtime and [Gemini Live](#gemini-live) sessions o
 Your server app keeps its SDK's realtime client and changes only the base URL.
 Each session shows in AI Gateway activity as one row, with the usage and cost of each response.
 
-<Warning>
-Realtime sessions aren't available yet.
-Until they are, the gateway answers `/v1/realtime` and the Gemini Live path with an unsupported-surface error.
-</Warning>
-
 OpenAI shuts down its text-to-speech models (`tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts`) on January 6, 2027, and the older `gpt-realtime`, `gpt-realtime-mini`, `gpt-4o-realtime`, and `gpt-4o-mini-realtime` models on January 20, 2027.
 OpenAI names `gpt-realtime-2.1` and `gpt-realtime-2.1-mini` as their replacements.
 If you move voice work to them, you can route it through the gateway from the start.
@@ -128,7 +123,7 @@ The session shows **Live** while it has written a response in the last 10 minute
 
 Each response counts as one request in Usage Overview.
 
-With [request capture](/ai-gateway/guides/account-settings#request-capture) on, open a response to see the session's events up to that response on the **Conversation** tab.
+With [request capture](/ai-gateway/guides/account-settings#request-capture) on, open a response to see the session's events since the previous response on the **Conversation** tab.
 A capture holds no audio: each audio item shows as a placeholder with its size and SHA-256 hash.
 
 ## Supported models
@@ -265,9 +260,11 @@ The gateway picks the provider key from that model, and Google answers with `set
 Gemini Live has no error message, so the gateway reports errors in the WebSocket close.
 The close reason has the form `[ERR_NGROK_XXXX] message`.
 The gateway reads the model from your first message, so it upgrades the connection before it checks the model and the provider key.
-A session it refuses at that point closes with code `1008`.
+A session it refuses at that point closes with code `1008`, or `1011` when the provider or the gateway fails.
 
-The [limits](#limits) of OpenAI sessions apply to Gemini Live sessions too, with the same close codes.
+The [limits](#limits) of OpenAI sessions apply to Gemini Live sessions too, with the same close codes, except session length.
+The gateway closes a Gemini Live session after 15 minutes.
+Google usually ends it first, after about 10 minutes, with `goAway`.
 Both kinds of session count toward the same concurrent session limit.
 
 ### Deploys and reconnects
