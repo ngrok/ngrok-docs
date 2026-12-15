@@ -1,16 +1,16 @@
 ---
-title: Use OpenAI Realtime Sessions with the AI Gateway
+title: Use Realtime Sessions with the AI Gateway
 sidebarTitle: Realtime Sessions
-description: Open OpenAI Realtime voice sessions through the AI Gateway over WebSocket with your own OpenAI key, and see each response in AI Gateway activity.
+description: Open OpenAI Realtime and Gemini Live voice sessions through the AI Gateway over WebSocket with your own provider key, and see each response in AI Gateway activity.
 ---
 
-The AI Gateway relays OpenAI Realtime sessions over WebSocket.
-Your server app keeps the OpenAI SDK's realtime client and changes only the base URL.
+The AI Gateway relays OpenAI Realtime and [Gemini Live](#gemini-live) sessions over WebSocket.
+Your server app keeps its SDK's realtime client and changes only the base URL.
 Each session shows in AI Gateway activity as one row, with the usage and cost of each response.
 
 <Warning>
 Realtime sessions aren't available yet.
-Until they are, the gateway answers `/v1/realtime` with an unsupported-surface error.
+Until they are, the gateway answers `/v1/realtime` and the Gemini Live path with an unsupported-surface error.
 </Warning>
 
 OpenAI shuts down its text-to-speech models (`tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts`) on January 6, 2027, and the older `gpt-realtime`, `gpt-realtime-mini`, `gpt-4o-realtime`, and `gpt-4o-mini-realtime` models on January 20, 2027.
@@ -19,7 +19,7 @@ If you move voice work to them, you can route it through the gateway from the st
 See [OpenAI's deprecations](https://developers.openai.com/api/docs/deprecations).
 
 <Note>
-Realtime sessions use your own OpenAI key (BYOK).
+Realtime sessions use your own provider key (BYOK): an OpenAI key for OpenAI Realtime, and a Google key for Gemini Live.
 The gateway never sends a session to an ngrok-managed key.
 </Note>
 
@@ -136,10 +136,12 @@ A capture holds no audio: each audio item shows as a placeholder with its size a
 | Provider | Models |
 | -------- | ------ |
 | OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-2`, `gpt-realtime-1.5` |
+| Google | `gemini-3.8-live`, `gemini-3.8-live-extended-thinking` |
 
-You must name a model in the `model` query parameter.
+On OpenAI, you must name a model in the `model` query parameter.
+On Gemini Live, you name it in the first message.
 Sessions can't use `ngrok/auto` or a model on a [custom provider](/ai-gateway/concepts/custom-providers).
-If the access key has no OpenAI provider key, the handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
+If the access key has no OpenAI provider key, an OpenAI handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
 
 ## Limits
 
@@ -174,9 +176,122 @@ If the session closes while a response is still running, the gateway asks OpenAI
 Input audio transcription (`session.audio.input.transcription`) passes through to OpenAI.
 OpenAI bills it to your key, and the gateway charges no processing fee for it.
 
+## Gemini Live
+
+The gateway also relays [Gemini Live](https://ai.google.dev/gemini-api/docs/live) sessions.
+Gemini Live uses your own Google key only, so attach a [Google provider key](/ai-gateway/guides/attaching-provider-keys) to your access key.
+The other items in [Before you start](#before-you-start) apply too.
+
+### Connect
+
+Point Google's Gen AI SDK at `https://gateway.ngrok.ai` and pass your access key as the API key.
+The SDK connects to `wss://gateway.ngrok.ai/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent`.
+The gateway also serves the `v1` and `v1alpha` versions of this path.
+
+<CodeGroup>
+```python Python highlight={8-12}
+import asyncio
+import os
+
+from google import genai
+from google.genai import types
+
+client = genai.Client(
+    api_key=os.environ["NGROK_AI_GATEWAY_KEY"],
+    http_options=types.HttpOptions(
+        base_url="https://gateway.ngrok.ai",
+        api_version="v1beta",
+    ),
+)
+
+config = types.LiveConnectConfig(
+    response_modalities=[types.Modality.AUDIO],
+    output_audio_transcription=types.AudioTranscriptionConfig(),
+)
+
+async def main():
+    async with client.aio.live.connect(model="gemini-3.8-live", config=config) as session:
+        await session.send_client_content(
+            turns=types.Content(role="user", parts=[types.Part(text="Say hello.")]),
+            turn_complete=True,
+        )
+        async for message in session.receive():
+            content = message.server_content
+            if content and content.output_transcription and content.output_transcription.text:
+                print(content.output_transcription.text, end="", flush=True)
+
+asyncio.run(main())
+```
+
+```typescript TypeScript highlight={3-9}
+import { GoogleGenAI, Modality } from "@google/genai";
+
+const client = new GoogleGenAI({
+  apiKey: process.env.NGROK_AI_GATEWAY_KEY,
+  httpOptions: {
+    baseUrl: "https://gateway.ngrok.ai",
+    apiVersion: "v1beta",
+  },
+});
+
+const session = await client.live.connect({
+  model: "gemini-3.8-live",
+  config: { responseModalities: [Modality.AUDIO], outputAudioTranscription: {} },
+  callbacks: {
+    onmessage: (message) => {
+      const text = message.serverContent?.outputTranscription?.text;
+      if (text) process.stdout.write(text);
+      if (message.serverContent?.turnComplete) session.close();
+    },
+    onerror: (event) => console.error(event.message),
+    onclose: (event) => console.log(`\nClosed: ${event.code} ${event.reason}`),
+  },
+});
+
+session.sendClientContent({
+  turns: [{ role: "user", parts: [{ text: "Say hello." }] }],
+  turnComplete: true,
+});
+```
+</CodeGroup>
+
+To connect without the SDK, open a WebSocket to the URL above.
+Send your access key in the `x-goog-api-key` header or the `key` query parameter.
+Send a `setup` message first, with the model in `setup.model`, such as `{"setup":{"model":"models/gemini-3.8-live"}}`.
+The gateway picks the provider key from that model, and Google answers with `setupComplete`.
+
+### Errors
+
+Gemini Live has no error message, so the gateway reports errors in the WebSocket close.
+The close reason has the form `[ERR_NGROK_XXXX] message`.
+The gateway reads the model from your first message, so it upgrades the connection before it checks the model and the provider key.
+A session it refuses at that point closes with code `1008`.
+
+The [limits](#limits) of OpenAI sessions apply to Gemini Live sessions too, with the same close codes.
+Both kinds of session count toward the same concurrent session limit.
+
+### Deploys and reconnects
+
+When ngrok deploys the gateway, it sends a `goAway` message with the time left before it closes the session with code `1001`.
+Google sends `goAway` the same way before it ends a connection, after about 10 minutes.
+Handle both the same way: reconnect when you get `goAway`.
+To keep the conversation, turn on [session resumption](https://ai.google.dev/gemini-api/docs/live-session#session-resumption) and pass the latest handle when you reconnect.
+
+### Activity and billing
+
+The gateway writes usage each time Google reports usage, once at the end of each turn.
+A Gemini Live session shows in [Activity](https://app.ngrok.ai/activity) as one row, as an OpenAI session does.
+Open it to see each turn with its time and cost.
+Each turn counts as one request in Usage Overview.
+Google bills your key for the model's usage, and your credits pay the gateway [processing fee](/ai-gateway/faq#how-much-is-the-processing-fee) on the tokens of each turn.
+
+With [request capture](/ai-gateway/guides/account-settings#request-capture) on, each turn holds the session's messages since the previous turn.
+A capture holds no media: each run of input audio, each output audio, and each image or video frame shows as a placeholder.
+
 ## Related
 
 - [OpenAI SDK](/ai-gateway/sdks/openai)
+- [Google Gen AI SDK](/ai-gateway/sdks/google)
 - [Bring your own keys](/ai-gateway/concepts/bring-your-own-keys)
 - [Error codes](/ai-gateway/reference/error-codes)
 - [Debugging](/ai-gateway/guides/debugging)
