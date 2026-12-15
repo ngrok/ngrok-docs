@@ -4,12 +4,15 @@ sidebarTitle: Why a Request Failed Over
 description: Trace one AI Gateway request through every upstream attempt to see which providers it tried, in what order, and which one served it.
 ---
 
-The AI Gateway may make several attempts before returning a response. The response alone doesn’t show how many attempts were made. This guide shows you how to use a response header to find each attempt and see what happened.
+The AI Gateway may make several attempts before returning a response.
+The response alone doesn’t show how many attempts the gateway made.
+This guide shows you how to use a response header to find each attempt and see what happened.
 
 <Steps titleSize="h2">
   <Step title="Read the attempt count off the response">
 
-    Every response where the gateway tried at least one provider includes the `Ngrok-AIG-Attempts` header, which shows how many attempts were made. A value greater than `1` means the first attempt failed and the gateway tried again.
+    Every response where the gateway tried at least one provider includes the `Ngrok-AIG-Attempts` header, which shows how many attempts the gateway made.
+    A value greater than `1` means the first attempt failed and the gateway tried again.
 
     ```bash
     curl -i https://gateway.ngrok.ai/v1/chat/completions \
@@ -17,7 +20,7 @@ The AI Gateway may make several attempts before returning a response. The respon
       -H "Content-Type: application/json" \
       -d '{
         "model": "gpt-4o",
-        "models": ["anthropic:claude-sonnet-4-5", "google:gemini-3.6-flash"],
+        "models": ["anthropic:claude-sonnet-5-5", "google:gemini-3.6-flash"],
         "messages": [{"role": "user", "content": "Hello"}]
       }'
     ```
@@ -29,7 +32,8 @@ The AI Gateway may make several attempts before returning a response. The respon
     ngrok-aig-model: gemini-3.6-flash
     ```
 
-    The AI Gateway made three attempts. The third candidate in the list handled the request after the first two candidates failed.
+    The AI Gateway made three attempts.
+    The third candidate in the list handled the request after the first two candidates failed.
 
     <Note>
     Use the `Ngrok-AIG-Model` response header to identify the model that handled your request.
@@ -101,18 +105,23 @@ The AI Gateway may make several attempts before returning a response. The respon
     }
     ```
 
-    This endpoint lets you only view requests from your account. It cannot modify them. If a request belongs to another account, the endpoint returns “not found” instead of “forbidden.”
+    This endpoint lets you only view requests from your account.
+    It can't modify them.
+    If a request belongs to another account, the endpoint returns “not found” instead of “forbidden.”
   </Step>
 
   <Step title="Check why the AI Gateway retried or stopped">
 
-    For each attempt, check `completion` to see how it ended and `retryAction` to see what the AI Gateway decided to do next. Use `served` to identify the attempt that returned the response to your client.
+    For each attempt, check `completion` to see how it ended and `retryAction` to see what the AI Gateway decided to do next.
+    Use `served` to identify the attempt that returned the response to your client.
 
     ### Identify the attempt that returned the response
 
-    Look for `served: true`. At most one attempt per request has this value.
+    Look for `served: true`.
+    At most one attempt per request has this value.
 
-    Do not assume the last attempt returned a response. A request can end with a failed attempt that did not produce a response for your client.
+    Don't assume the last attempt returned a response.
+    A request can end with a failed attempt that didn't produce a response for your client.
 
     ### Check how each attempt ended
 
@@ -136,12 +145,15 @@ The AI Gateway may make several attempts before returning a response. The respon
     | `next_backend` | The provider or model failed, so the gateway tried the next model in the failover list. |
     | `managed_fallback` | A customer-owned key failed, so the gateway switched to an ngrok-managed key. |
     | `retry_same_backend` | The provider requested a retry using `Retry-After`, so the gateway waited and retried the same backend. |
-    | `fail_fast` | The failure could not be retried, so the gateway stopped. |
+    | `fail_fast` | The gateway couldn't retry the failure, so it stopped. |
     | `exhausted` | No candidates remained to try. |
 
-    `retryAction` is optional. It is absent from attempts recorded before the gateway began storing retry decisions.
+    `retryAction` is optional.
+    It's absent from attempts the gateway recorded before it began storing retry decisions.
 
-    In the example above, `next_key` on attempt 1 means the first OpenAI key failed authentication, so the gateway tried the second OpenAI key. That key hit a rate limit and no keys were left, so `next_backend` on attempt 2 means the gateway moved to the next model in the failover list. Check each attempt’s error details to see why it failed.
+    In the example above, `next_key` on attempt 1 means the first OpenAI key failed authentication, so the gateway tried the second OpenAI key.
+    That key hit a rate limit and no keys were left, so `next_backend` on attempt 2 means the gateway moved to the next model in the failover list.
+    Check each attempt’s error details to see why it failed.
   </Step>
 </Steps>
 
@@ -151,13 +163,13 @@ The AI Gateway may make several attempts before returning a response. The respon
 |------------------------|------------|
 | `next_key` on every OpenAI attempt | Add more [provider keys](/ai-gateway/guides/attaching-provider-keys) for that provider, or raise your quota with them |
 | `next_backend` on the first candidate every time | Your primary model is the wrong default. Reorder the [fallback list](/ai-gateway/guides/configure-fallback-models) |
-| A single `fail_fast` attempt | The request itself was rejected. Check the status code and the [error code](/ai-gateway/reference/error-codes); failover would not have helped |
+| A single `fail_fast` attempt | The request itself was rejected. Check the status code and the [error code](/ai-gateway/reference/error-codes); failover wouldn't have helped |
 | `exhausted` at the end | Every candidate failed. Widen the candidate list or attach credentials for more providers |
-| `managed_fallback` you did not expect | Your own key is failing and ngrok.ai credits are absorbing the traffic. Check the key |
+| `managed_fallback` you didn't expect | Your own key is failing and ngrok.ai credits are absorbing the traffic. Check the key |
 
-## What this endpoint does not include
+## What this endpoint doesn't include
 
-This endpoint does not include captured request and response bodies, which could contain sensitive information.
+This endpoint doesn't include captured request and response bodies, which could contain sensitive information.
 
 ## Next steps
 

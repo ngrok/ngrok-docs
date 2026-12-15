@@ -79,6 +79,7 @@ ngrok start foo bar baz
 | [diagnose](#ngrok-diagnose)    | diagnose connection issues                                          |
 | [http](#ngrok-http)    | start an HTTP tunnel                                          |
 | [service](#ngrok-service)    | run and control an ngrok service on a target operating system                                          |
+| [setup](#ngrok-setup)    | set up other tools to work with ngrok                                          |
 | [start](#ngrok-start)    | start endpoints or tunnels by name from the configuration file                                          |
 | [tcp](#ngrok-tcp)    | start a TCP tunnel                                          |
 | [tls](#ngrok-tls)    | start a TLS tunnel                                          |
@@ -531,6 +532,105 @@ ngrok service stop
 
 | Flag              | Description                             |
 | ----------------- | --------------------------------------- |
+|  `--config` | path to config files; they are merged if multiple |
+
+
+## ngrok setup
+
+The setup command configures other tools on this machine to work with ngrok.
+It writes only when you run it, and it never prompts.
+
+### SubCommands
+
+| Command                         | Description                                                   |
+| ------------------------------- | ------------------------------------------------------------- |
+| [ai-agents](#ngrok-setup-ai-agents)    | add ngrok skills and the ngrok MCP server to coding agents                                          |
+
+### Flags
+
+| Flag              | Description                             |
+| ----------------- | --------------------------------------- |
+|  `--config` | path to config files; they are merged if multiple |
+
+
+## ngrok setup ai-agents
+
+Add the ngrok skills and the ngrok MCP server (https://mcp.ngrok.com/mcp)
+to the coding agents on this machine. With no argument, it adds both.
+
+A coding agent is found when its config directory exists, such as
+~/.claude or ~/.codex. Harness names: claude_code, codex, copilot, cursor,
+opencode, pi, amp. ngrok lists other coding agents that it finds, but
+does not set them up yet.
+
+The MCP server is registered through each coding agent's own CLI. Sign-in
+opens a browser, so it stays your step: when ngrok adds the entry, the
+output prints the command after "next:". A re-run that finds the entry
+already there does not print it again.
+
+With --remove, it takes out what it added, as its record file lists: the
+skill directories it installed and the MCP entries it registered. It
+leaves the rest alone, so an MCP entry or a skill directory that you added
+stays. A skill directory or an MCP entry that was edited since ngrok added
+it also stays, and the output says how to remove it by hand. --remove
+cannot be combined with --force.
+
+Each ngrok agent session sends ngrok the names of the coding agents on
+this machine and the one that started ngrok. It also sends the version
+of the ngrok skills from this command and the coding agents that have
+its MCP server. Each run of this command, except with --dry-run, sends
+what it did. When an ngrok skill starts an endpoint or calls the ngrok
+API, ngrok also sends the name of that skill. This is optional
+telemetry. To stop it, set optional_telemetry: false in the agent config
+file, or set NGROK_OPTIONAL_TELEMETRY=false. The data that every ngrok
+agent sends when it starts and connects does not change.
+
+Exits 0 when every coding agent found is handled, skips included.
+Exits 1 when no coding agent is found, when --harness names a coding
+agent that is not found, or when a fetch or a write fails. With --remove,
+a coding agent that is no longer found is not an error: ngrok still takes
+out what the record lists for it, and a record that lists nothing exits 0.
+
+### Usage
+
+```sh
+ngrok setup ai-agents [mcp|skills] [flags]
+```
+
+### Example
+
+```sh
+# skills and MCP into every coding agent found
+ngrok setup ai-agents
+
+# skills only
+ngrok setup ai-agents skills
+
+# MCP into two coding agents
+ngrok setup ai-agents mcp --harness claude_code,codex
+
+# print the plan; write nothing
+ngrok setup ai-agents --dry-run
+
+# replace skill directories that ngrok did not install
+ngrok setup ai-agents skills --force
+
+# unregister the MCP everywhere ngrok added it
+ngrok setup ai-agents mcp --remove
+
+# take out everything ngrok added
+ngrok setup ai-agents --remove
+```
+
+### Flags
+
+| Flag              | Description                             |
+| ----------------- | --------------------------------------- |
+|  `--dry-run` | print the plan; write nothing |
+|  `--force` | replace skill directories and MCP entries that ngrok did not add, or that were edited; install skills even for a coding agent that an ngrok plugin already gives them |
+|  `--harness` | comma-separated harness names to set up, for example claude_code,codex (default: every harness found) |
+|  `--remove` | take out what ngrok added, as its record file lists, instead of installing |
+|  `--verbose` | print the full output of each coding agent CLI that failed |
 |  `--config` | path to config files; they are merged if multiple |
 
 

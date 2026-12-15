@@ -16,6 +16,8 @@ export const PromptList = ({ prompts }) => {
 					<button
 						type="button"
 						onClick={() => copy(index)}
+						data-ph-capture-attribute-docs-cta="prompt-copy"
+						data-ph-capture-attribute-docs-cta-prompt={prompt}
 						aria-label={copied === index ? "Copied" : "Copy prompt"}
 						title={copied === index ? "Copied" : "Copy prompt"}
 						className="shrink-0 cursor-pointer rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-100"

@@ -590,7 +590,7 @@
                   "full_name": "ngrok api agents list",
                   "short_name": "list",
                   "short_description": "List the Agents of the account",
-                  "long_description": "List the Agents of the account. A soft-deleted Agent is listed only while it is online; retired Agents are not listed. Where live sessions are listed, online Agents come first: connected Agents and a durable: false Agent for each live session that is not linked to a record, the most recent started_at first; then disconnected Agents, the most recent last_seen first (created_at for one that never connected); otherwise the list is the records only, newest first. Take before_id from next_page_uri only. A filter is refused for now.",
+                  "long_description": "List the Agents of the account. A soft-deleted Agent is listed only while it is online; retired Agents are not listed. Where live sessions are listed, online Agents come first: connected Agents and a durable: false Agent for each live session that is not linked to a record, the most recent started_at first; then disconnected Agents, the most recent last_seen first (created_at for one that never connected); otherwise the list is the records only, newest first. Take before_id from next_page_uri only. A filter keeps the order. While live sessions cannot be read, an unfiltered first page lists the records only, and a filtered list returns 503. A later page of a list that showed live sessions also returns 503; retry the request.",
                   "usage": "ngrok api agents list [flags]",
                   "docs_link": "#ngrok-api-agents-list",
                   "flags": [
@@ -602,7 +602,7 @@
                     {
                       "full_name": "filter",
                       "short_name": "",
-                      "description": "A CEL expression to filter the list results. Supports logical and comparison operators to match on fields such as id, metadata, created_at, and more. See ngrok API Filtering for syntax and field details: https://ngrok.com/docs/api/api-filtering (https://ngrok.com/docs/api/api-filtering)."
+                      "description": "A CEL expression to filter the list results. Supports logical and comparison operators to match on name, durable, status, os, arch, region, agent_version, client_type, metadata and principal.id. See ngrok API Filtering for syntax and field details: https://ngrok.com/docs/api/api-filtering (https://ngrok.com/docs/api/api-filtering)."
                     },
                     {
                       "full_name": "limit",
@@ -649,6 +649,52 @@
                       "full_name": "require-owner",
                       "short_name": "",
                       "description": "if true, only the principal that owns the Agent can restore it. Other callers, an account admin included, get an error that names the owner."
+                    },
+                    {
+                      "full_name": "api-key",
+                      "short_name": "",
+                      "description": "API key to use"
+                    },
+                    {
+                      "full_name": "config",
+                      "short_name": "",
+                      "description": "path to config files; they are merged if multiple"
+                    },
+                    {
+                      "full_name": "log",
+                      "short_name": "",
+                      "description": "path to log file, 'stdout', 'stderr' or 'false'"
+                    },
+                    {
+                      "full_name": "log-format",
+                      "short_name": "",
+                      "description": "log record format: 'term', 'logfmt', 'json'"
+                    },
+                    {
+                      "full_name": "log-level",
+                      "short_name": "",
+                      "description": "logging level: 'debug', 'info', 'warn', 'error', 'crit'"
+                    }
+                  ],
+                  "sub_commands": null
+                },
+                {
+                  "full_name": "ngrok api agents update",
+                  "short_name": "update",
+                  "short_description": "Update the name or metadata of an Agent by ID; a field left out keeps its value.",
+                  "long_description": "Update the name or metadata of an Agent by ID; a field left out keeps its value. Only the owner or an account admin may update it; others get 403.",
+                  "usage": "ngrok api agents update \u003cid\u003e [flags]",
+                  "docs_link": "#ngrok-api-agents-update",
+                  "flags": [
+                    {
+                      "full_name": "metadata",
+                      "short_name": "",
+                      "description": "arbitrary user-defined machine-readable data of this Agent. optional, max 4096 bytes. An empty value clears it."
+                    },
+                    {
+                      "full_name": "name",
+                      "short_name": "",
+                      "description": "human-readable name of this Agent, generated by the server if none is given. max 255 bytes. An empty name returns 400."
                     },
                     {
                       "full_name": "api-key",
@@ -3859,7 +3905,7 @@
                     {
                       "full_name": "acl",
                       "short_name": "",
-                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. The only allowed ACL rule at this time is the bind rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. A rule of '*' is equivalent to no acl at all and will explicitly permit all actions."
+                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. ACL rules include the bind rule and the traffic_policy:deny rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. The traffic_policy:deny rule stops the token from setting a Traffic Policy on its agent endpoints. Without it, an agent can use a Traffic Policy to forward traffic to any other endpoint in the account. This is true even when bind rules restrict the endpoints it can create. A rule of '*' permits all binds. It does not override traffic_policy:deny."
                     },
                     {
                       "full_name": "description",
@@ -4053,7 +4099,7 @@
                     {
                       "full_name": "acl",
                       "short_name": "",
-                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. The only allowed ACL rule at this time is the bind rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. A rule of '*' is equivalent to no acl at all and will explicitly permit all actions."
+                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. ACL rules include the bind rule and the traffic_policy:deny rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. The traffic_policy:deny rule stops the token from setting a Traffic Policy on its agent endpoints. Without it, an agent can use a Traffic Policy to forward traffic to any other endpoint in the account. This is true even when bind rules restrict the endpoints it can create. A rule of '*' permits all binds. It does not override traffic_policy:deny."
                     },
                     {
                       "full_name": "description",
@@ -18909,7 +18955,7 @@
                     {
                       "full_name": "acl",
                       "short_name": "",
-                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. The only allowed ACL rule at this time is the bind rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. A rule of '*' is equivalent to no acl at all and will explicitly permit all actions."
+                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. ACL rules include the bind rule and the traffic_policy:deny rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. The traffic_policy:deny rule stops the token from setting a Traffic Policy on its agent endpoints. Without it, an agent can use a Traffic Policy to forward traffic to any other endpoint in the account. This is true even when bind rules restrict the endpoints it can create. A rule of '*' permits all binds. It does not override traffic_policy:deny."
                     },
                     {
                       "full_name": "description",
@@ -19103,7 +19149,7 @@
                     {
                       "full_name": "acl",
                       "short_name": "",
-                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. The only allowed ACL rule at this time is the bind rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. A rule of '*' is equivalent to no acl at all and will explicitly permit all actions."
+                      "description": "optional list of ACL rules. If unspecified, the credential will have no restrictions. ACL rules include the bind rule and the traffic_policy:deny rule. The bind rule allows the caller to restrict what domains, addresses, and labels the token is allowed to bind. For example, to allow the token to open a tunnel on example.ngrok.io your ACL would include the rule bind:example.ngrok.io. Bind rules for domains may specify a leading wildcard to match multiple domains with a common suffix. For example, you may specify a rule of bind:*.example.com which will allow x.example.com, y.example.com, *.example.com, etc. Bind rules for labels may specify a wildcard key and/or value to match multiple labels. For example, you may specify a rule of bind:*=example which will allow x=example, y=example, etc. The traffic_policy:deny rule stops the token from setting a Traffic Policy on its agent endpoints. Without it, an agent can use a Traffic Policy to forward traffic to any other endpoint in the account. This is true even when bind rules restrict the endpoints it can create. A rule of '*' permits all binds. It does not override traffic_policy:deny."
                     },
                     {
                       "full_name": "description",
@@ -21135,6 +21181,64 @@
             }
           ],
           "sub_commands": null
+        },
+        {
+          "full_name": "ngrok setup",
+          "short_name": "setup",
+          "short_description": "set up other tools to work with ngrok",
+          "long_description": "The setup command configures other tools on this machine to work with ngrok.\nIt writes only when you run it, and it never prompts.",
+          "docs_link": "#ngrok-setup",
+          "flags": [
+            {
+              "full_name": "config",
+              "short_name": "",
+              "description": "path to config files; they are merged if multiple"
+            }
+          ],
+          "sub_commands": [
+            {
+              "full_name": "ngrok setup ai-agents",
+              "short_name": "ai-agents",
+              "short_description": "add ngrok skills and the ngrok MCP server to coding agents",
+              "long_description": "Add the ngrok skills and the ngrok MCP server (https://mcp.ngrok.com/mcp)\nto the coding agents on this machine. With no argument, it adds both.\n\nA coding agent is found when its config directory exists, such as\n~/.claude or ~/.codex. Harness names: claude_code, codex, copilot, cursor,\nopencode, pi, amp. ngrok lists other coding agents that it finds, but\ndoes not set them up yet.\n\nThe MCP server is registered through each coding agent's own CLI. Sign-in\nopens a browser, so it stays your step: when ngrok adds the entry, the\noutput prints the command after \"next:\". A re-run that finds the entry\nalready there does not print it again.\n\nWith --remove, it takes out what it added, as its record file lists: the\nskill directories it installed and the MCP entries it registered. It\nleaves the rest alone, so an MCP entry or a skill directory that you added\nstays. A skill directory or an MCP entry that was edited since ngrok added\nit also stays, and the output says how to remove it by hand. --remove\ncannot be combined with --force.\n\nEach ngrok agent session sends ngrok the names of the coding agents on\nthis machine and the one that started ngrok. It also sends the version\nof the ngrok skills from this command and the coding agents that have\nits MCP server. Each run of this command, except with --dry-run, sends\nwhat it did. When an ngrok skill starts an endpoint or calls the ngrok\nAPI, ngrok also sends the name of that skill. This is optional\ntelemetry. To stop it, set optional_telemetry: false in the agent config\nfile, or set NGROK_OPTIONAL_TELEMETRY=false. The data that every ngrok\nagent sends when it starts and connects does not change.\n\nExits 0 when every coding agent found is handled, skips included.\nExits 1 when no coding agent is found, when --harness names a coding\nagent that is not found, or when a fetch or a write fails. With --remove,\na coding agent that is no longer found is not an error: ngrok still takes\nout what the record lists for it, and a record that lists nothing exits 0.",
+              "example": "# skills and MCP into every coding agent found\nngrok setup ai-agents\n\n# skills only\nngrok setup ai-agents skills\n\n# MCP into two coding agents\nngrok setup ai-agents mcp --harness claude_code,codex\n\n# print the plan; write nothing\nngrok setup ai-agents --dry-run\n\n# replace skill directories that ngrok did not install\nngrok setup ai-agents skills --force\n\n# unregister the MCP everywhere ngrok added it\nngrok setup ai-agents mcp --remove\n\n# take out everything ngrok added\nngrok setup ai-agents --remove",
+              "usage": "ngrok setup ai-agents [mcp|skills] [flags]",
+              "docs_link": "#ngrok-setup-ai-agents",
+              "flags": [
+                {
+                  "full_name": "dry-run",
+                  "short_name": "",
+                  "description": "print the plan; write nothing"
+                },
+                {
+                  "full_name": "force",
+                  "short_name": "",
+                  "description": "replace skill directories and MCP entries that ngrok did not add, or that were edited; install skills even for a coding agent that an ngrok plugin already gives them"
+                },
+                {
+                  "full_name": "harness",
+                  "short_name": "",
+                  "description": "comma-separated harness names to set up, for example claude_code,codex (default: every harness found)"
+                },
+                {
+                  "full_name": "remove",
+                  "short_name": "",
+                  "description": "take out what ngrok added, as its record file lists, instead of installing"
+                },
+                {
+                  "full_name": "verbose",
+                  "short_name": "",
+                  "description": "print the full output of each coding agent CLI that failed"
+                },
+                {
+                  "full_name": "config",
+                  "short_name": "",
+                  "description": "path to config files; they are merged if multiple"
+                }
+              ],
+              "sub_commands": null
+            }
+          ]
         },
         {
           "full_name": "ngrok start",
