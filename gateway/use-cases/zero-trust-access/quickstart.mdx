@@ -1,0 +1,90 @@
+---
+title: Zero Trust Access Quickstart
+sidebarTitle: Quickstart
+description: Put a private web app behind a Google sign-in in a few minutes, using a Cloud Endpoint that checks each visitor before it forwards to your app.
+---
+
+This quickstart puts a web app behind a Google sign-in that only you can pass.
+You'll create an internal endpoint for the app, a public Cloud Endpoint as the way in, and a Traffic Policy that checks who's asking before it forwards anything.
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+  The [free plan](/pricing-limits/free-plan-limits/) works for this quickstart.
+- The [ngrok agent](/gateway/endpoints/agent-cli-quickstart/) installed on the machine that runs your app.
+- A web app to protect.
+  This quickstart uses an app on port `8080`.
+- A Google account.
+
+<Steps titleSize="h2">
+  <Step title="Start an internal endpoint for your app">
+
+    On the machine that runs your app, start an internal Agent Endpoint.
+    Replace `8080` with the port your app listens on.
+
+    ```bash
+    ngrok http 8080 --url https://my-app.internal
+    ```
+
+    The agent connects out to ngrok on port 443, so your firewall stays closed to inbound traffic.
+    Nothing can reach `https://my-app.internal` until a Cloud Endpoint forwards to it.
+  </Step>
+
+  <Step title="Create a Cloud Endpoint that requires sign-in">
+
+    Go to the [**Endpoints** section](https://dashboard.ngrok.com/endpoints?sortBy=updatedAt&orderBy=desc) of the ngrok dashboard, then click **New +** and **Cloud Endpoint**.
+    In the **URL** field, enter your account's [dev domain](/gateway/domains/#dev-domains), which the [**Domains** section](https://dashboard.ngrok.com/domains) lists.
+
+    While viewing your new Cloud Endpoint, replace the default policy in the Traffic Policy editor with this one.
+    Replace `<YOUR_EMAIL>` with the address of your Google account.
+
+    ```yaml
+    on_http_request:
+      - name: RequireSignIn
+        actions:
+          - type: oauth
+            config:
+              provider: google
+      - name: DenyEveryoneElse
+        expressions:
+          - "actions.ngrok.oauth.identity.email != '<YOUR_EMAIL>'"
+        actions:
+          - type: deny
+            config:
+              status_code: 403
+      - name: ForwardToApp
+        actions:
+          - type: forward-internal
+            config:
+              url: https://my-app.internal
+    ```
+
+    The first rule sends every visitor to Google to sign in, through ngrok's managed Google OAuth app.
+    The second answers anyone who isn't you with a `403`.
+    The third forwards the requests that are left to the internal endpoint from step 1.
+
+    <Warning>
+    The sign-in rule only proves that a visitor has a Google account.
+    The deny rule is what limits access to you, so keep both rules above the rule that forwards.
+    </Warning>
+  </Step>
+
+  <Step title="Try it out">
+
+    Open `https://<YOUR_DEV_DOMAIN>` in a private browser window.
+    ngrok redirects you to Google.
+    On the free plan, ngrok also shows an [interstitial page](/pricing-limits/free-plan-limits/#removing-the-interstitial-page), and you click **Visit** to continue.
+
+    Sign in with your account to see your app.
+    Sign in with any other Google account, and ngrok returns a `403` without sending the request to your machine.
+
+    To switch accounts while you test, visit `https://<YOUR_DEV_DOMAIN>/ngrok/logout` to clear your session.
+  </Step>
+</Steps>
+
+## What's next
+
+- [Require sign-in for an internal app](/gateway/use-cases/zero-trust-access/identity-provider) to let in everyone at your organization, use your own identity provider, and limit how long a session lasts.
+- [Authenticate services with mutual TLS](/gateway/use-cases/zero-trust-access/mutual-tls) when the caller is a program instead of a person.
+- [Reach SSH or a database](/gateway/use-cases/zero-trust-access/ssh-database) when the service speaks TCP instead of HTTP.
+- [Read how zero trust access works](/gateway/use-cases/zero-trust-access/how-it-works) to see what ngrok checks at each hop.
