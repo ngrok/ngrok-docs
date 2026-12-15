@@ -20,10 +20,12 @@
  *   node custom/scripts/generate-error-pages.js           write the files
  *   node custom/scripts/generate-error-pages.js --check   fail if any file is stale
  *   node custom/scripts/generate-error-pages.js --missing list codes with no prose
+ *   node custom/scripts/generate-error-pages.js --base main   also redirect pages deleted since main
  */
 
 const fs = require("fs");
 const path = require("path");
+const { execFileSync } = require("child_process");
 const { root, readOptional, loadData, writeOrCheck, orphanedProse, addRedirects } = require("./lib/generated-docs");
 
 const pagesDir = path.join(root, "errors");
@@ -178,7 +180,25 @@ function main() {
     .filter((f) => /^err_ngrok_.+\.mdx$/.test(f) && !slugs.has(f.slice("err_ngrok_".length, -4)))
     .map((f) => path.join(pagesDir, f));
 
-  const renames = check ? new Map() : findRenames(stale, errors.filter((err) => !fs.existsSync(pageFile(err.slug))));
+  // With --base, pages that exist on that ref count as existing, even if the
+  // branch already deleted or added them (the monorepo push writes pages too).
+  const baseIndex = process.argv.indexOf("--base");
+  const base = baseIndex === -1 ? null : process.argv[baseIndex + 1];
+  const basePages = base ? pagesOnRef(base) : null;
+  const existed = (slug) => (basePages ? basePages.has(slug) : fs.existsSync(pageFile(slug)));
+
+  // Removed pages, with their text for rename detection.
+  const slugOf = (file) => path.basename(file, ".mdx").slice("err_ngrok_".length);
+  const removed = stale.map((file) => ({ slug: slugOf(file), text: () => fs.readFileSync(file, "utf8") }));
+  if (basePages) {
+    for (const slug of basePages) {
+      if (!slugs.has(slug) && !fs.existsSync(pageFile(slug))) {
+        removed.push({ slug, text: () => git("show", `${base}:errors/err_ngrok_${slug}.mdx`) });
+      }
+    }
+  }
+
+  const renames = check ? new Map() : findRenames(removed, errors.filter((err) => !existed(err.slug)));
   for (const [oldSlug, newSlug] of renames) moveProse(oldSlug, newSlug);
 
   const orphans = [...orphanedProse(detailsDir, "err_ngrok_", slugs), ...orphanedProse(pageHeadsDir, "err_ngrok_", slugs)];
@@ -189,10 +209,9 @@ function main() {
   writeOrCheck({ name: "error page", script: "generate-error-pages", want, stale, orphans });
 
   // A removed page redirects to the error it was renamed to, or else to the error list.
-  if (!check && stale.length) {
+  if (!check && removed.length) {
     addRedirects(
-      stale.map((file) => {
-        const oldSlug = path.basename(file, ".mdx").slice("err_ngrok_".length);
+      removed.map(({ slug: oldSlug }) => {
         const newSlug = renames.get(oldSlug);
         return [`/errors/err_ngrok_${oldSlug}`, newSlug ? `/errors/err_ngrok_${newSlug}` : "/errors/reference"];
       }),
@@ -202,13 +221,13 @@ function main() {
 
 // A removed error is a rename when exactly one newly added error has the same
 // message. Returns a Map of old slug to new slug.
-function findRenames(stalePages, addedErrors) {
+function findRenames(removed, addedErrors) {
   const renames = new Map();
-  for (const file of stalePages) {
-    const message = fs.readFileSync(file, "utf8").match(/with this message:\n\n```text\n([\s\S]*?)\n```/)?.[1];
+  for (const { slug, text } of removed) {
+    const message = text().match(/with this message:\n\n```text\n([\s\S]*?)\n```/)?.[1];
     const matches = addedErrors.filter((err) => err.message_plain === message);
     if (message !== undefined && matches.length === 1) {
-      renames.set(path.basename(file, ".mdx").slice("err_ngrok_".length), matches[0].slug);
+      renames.set(slug, matches[0].slug);
     }
   }
   // Two removed errors that match the same new error are ambiguous, so neither is a rename.
@@ -217,6 +236,18 @@ function findRenames(stalePages, addedErrors) {
     if (targets.indexOf(newSlug) !== targets.lastIndexOf(newSlug)) renames.delete(oldSlug);
   }
   return renames;
+}
+
+const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
+
+// Slugs of the error pages on a git ref.
+function pagesOnRef(ref) {
+  return new Set(
+    git("ls-tree", "--name-only", ref, "errors/")
+      .split("\n")
+      .map((file) => file.match(/^errors\/err_ngrok_(.+)\.mdx$/)?.[1])
+      .filter(Boolean),
+  );
 }
 
 // Moves the hand-written prose of a renamed error to its new name.
