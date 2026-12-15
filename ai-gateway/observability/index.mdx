@@ -4,7 +4,8 @@ sidebarTitle: Overview
 description: Track AI Gateway usage with the Usage API, and look up any single request by its ID in app.ngrok.ai to see what happened to it.
 ---
 
-Monitor AI Gateway usage from [app.ngrok.ai](https://app.ngrok.ai) and the AI Gateway API.
+The AI Gateway records the provider, model, token counts, and cost of every request it sends to a provider.
+Use that record to track token usage and cost per provider, per access key, and per request, from [app.ngrok.ai](https://app.ngrok.ai) and the AI Gateway API.
 
 <CardGroup cols={2}>
   <Card title="Usage" icon="chart-line" href="/ai-gateway/observability/index#usage-api">
@@ -36,6 +37,10 @@ curl "https://api.ngrok.ai/usage/overview?startTime=2026-10-01T00:00:00Z&groupBy
 The overview returns daily cost, request, and error series for the window.
 `startTime` is required.
 Group by `provider` (the default) or `accessKey`.
+
+To track cost per customer, team, or workload, give each one its own [access key](/ai-gateway/concepts/access-keys) and group by `accessKey`.
+The gateway doesn't enforce a budget per access key.
+To limit spend for the whole account, use prepaid [credits](/ai-gateway/concepts/credits) and the spending limit of [automatic top-up](/ai-gateway/concepts/credits#automatic-top-up), and set account-wide [token limits](/ai-gateway/guides/account-settings#token-limits) to cap the size of each request.
 
 [List individual usage events](/ai-gateway/api-reference/usage/list) to see one record per upstream attempt.
 Each event reports the provider, model, status code, token counts, and a per-attempt cost breakdown.
@@ -94,15 +99,15 @@ Without it, the **Conversation**, **Request**, and **Response** tabs show **No c
 
 ### Limits
 
-- **Retention**: captured headers and bodies are kept for 30 days.
+- **Retention:** captured headers and bodies are kept for 30 days.
   Request metadata, including attempts, timing, tokens, and cost, is kept for 90 days, so older requests still show their attempts after their bodies expire.
-- **Size**: each captured body stores up to 4 MB, and each set of headers up to 16 KiB.
+- **Size:** each captured body stores up to 4 MB, and each set of headers up to 16 KiB.
   The panel warns you when content past the limit is unavailable.
-- **Redaction**: credential headers such as `Authorization`, `x-api-key`, `x-goog-api-key`, and `Cookie` are redacted and show as **Redacted**.
+- **Redaction:** credential headers such as `Authorization`, `x-api-key`, `x-goog-api-key`, and `Cookie` are redacted and show as **Redacted**.
   On the **Request** tab, `Authorization` shows the name and ID of the access key that made the request instead.
   Bodies, including prompts and completions, are stored as sent.
-- **Rejected requests**: a request the gateway rejects before it calls a provider, for example because your credit balance is empty or the access key is invalid, has no attempts, so it doesn't appear in the Activity list.
-- **Not in the API**: captured headers and bodies are available in app.ngrok.ai and through the [ngrok MCP server](/mcp-server/ai-gateway), not through the AI Gateway API.
+- **Rejected requests:** a request the gateway rejects before it calls a provider, for example because your credit balance is empty or the access key is invalid, has no attempts, so it doesn't appear in the Activity list.
+- **Not in the API:** captured headers and bodies are available in app.ngrok.ai and through the [ngrok MCP server](/mcp-server/ai-gateway), not through the AI Gateway API.
   To read attempts from code, use [`GET /usage/requests/{requestId}`](/ai-gateway/api-reference/usage/request-attempts).
 
 **Have feedback?** Email [niji@ngrok.ai](mailto:niji@ngrok.ai) with observability requests.

@@ -75,4 +75,45 @@ function orphanedProse(dir, prefix, keys) {
     .map((file) => path.join(dir, file));
 }
 
-module.exports = { root, readOptional, loadData, writeOrCheck, orphanedProse };
+// Adds a docs.json redirect for each [source, destination] in `redirects`, so
+// a page the generator deletes keeps working at its old URL. A source that
+// already has a redirect is left alone. An existing redirect that points at a
+// new source is repointed, so redirects never chain. The redirects are edited
+// as text, so the rest of docs.json keeps its formatting.
+function addRedirects(redirects) {
+  const file = path.join(root, "docs.json");
+  let text = fs.readFileSync(file, "utf8");
+  const existing = JSON.parse(text).redirects;
+  const sources = new Set(existing.map((r) => r.source));
+
+  for (const [source, destination] of redirects) {
+    text = text.replaceAll(`"destination": ${JSON.stringify(source)}`, `"destination": ${JSON.stringify(destination)}`);
+  }
+
+  const added = [...redirects].filter(([source]) => !sources.has(source));
+  if (added.length) {
+    const arrayStart = text.indexOf("[", text.indexOf('"redirects": ['));
+    let arrayEnd = arrayStart;
+    for (let depth = 0, inString = false; ; arrayEnd++) {
+      const char = text[arrayEnd];
+      if (inString) {
+        if (char === "\\") arrayEnd++;
+        else if (char === '"') inString = false;
+      } else if (char === '"') inString = true;
+      else if (char === "[") depth++;
+      else if (char === "]" && --depth === 0) break;
+    }
+    const entries = added.map(
+      ([source, destination]) =>
+        `    {\n      "source": ${JSON.stringify(source)},\n      "destination": ${JSON.stringify(destination)}\n    }`,
+    );
+    const before = text.slice(0, arrayEnd).trimEnd();
+    const separator = before.endsWith("[") ? "\n" : ",\n";
+    text = before + separator + entries.join(",\n") + "\n  " + text.slice(arrayEnd);
+  }
+
+  fs.writeFileSync(file, text);
+  for (const [source, destination] of added) console.log(`Redirected ${source} to ${destination}`);
+}
+
+module.exports = { root, readOptional, loadData, writeOrCheck, orphanedProse, addRedirects };

@@ -590,7 +590,7 @@
                   "full_name": "ngrok api agents list",
                   "short_name": "list",
                   "short_description": "List the Agents of the account",
-                  "long_description": "List the Agents of the account. A soft-deleted Agent is listed only while it is online; retired Agents are not listed. Where live sessions are listed, online Agents come first: connected Agents and a durable: false Agent for each live session that is not linked to a record, the most recent started_at first; then disconnected Agents, the most recent last_seen first (created_at for one that never connected); otherwise the list is the records only, newest first. Take before_id from next_page_uri only. A filter keeps the order. Where live sessions are listed, a filter returns 503 while they cannot be read.",
+                  "long_description": "List the Agents of the account. A soft-deleted Agent is listed only while it is online; retired Agents are not listed. Where live sessions are listed, online Agents come first: connected Agents and a durable: false Agent for each live session that is not linked to a record, the most recent started_at first; then disconnected Agents, the most recent last_seen first (created_at for one that never connected); otherwise the list is the records only, newest first. Take before_id from next_page_uri only. A filter keeps the order. While live sessions cannot be read, an unfiltered first page lists the records only, and a filtered list returns 503. A later page of a list that showed live sessions also returns 503; retry the request.",
                   "usage": "ngrok api agents list [flags]",
                   "docs_link": "#ngrok-api-agents-list",
                   "flags": [
@@ -21181,6 +21181,64 @@
             }
           ],
           "sub_commands": null
+        },
+        {
+          "full_name": "ngrok setup",
+          "short_name": "setup",
+          "short_description": "set up other tools to work with ngrok",
+          "long_description": "The setup command configures other tools on this machine to work with ngrok.\nIt writes only when you run it, and it never prompts.",
+          "docs_link": "#ngrok-setup",
+          "flags": [
+            {
+              "full_name": "config",
+              "short_name": "",
+              "description": "path to config files; they are merged if multiple"
+            }
+          ],
+          "sub_commands": [
+            {
+              "full_name": "ngrok setup ai-agents",
+              "short_name": "ai-agents",
+              "short_description": "add ngrok skills and the ngrok MCP server to coding agents",
+              "long_description": "Add the ngrok skills and the ngrok MCP server (https://mcp.ngrok.com/mcp)\nto the coding agents on this machine. With no argument, it adds both.\n\nA coding agent is found when its config directory exists, such as\n~/.claude or ~/.codex. Harness names: claude_code, codex, copilot, cursor,\nopencode, pi, amp. ngrok lists other coding agents that it finds, but\ndoes not set them up yet.\n\nThe MCP server is registered through each coding agent's own CLI. Sign-in\nopens a browser, so it stays your step: when ngrok adds the entry, the\noutput prints the command after \"next:\". A re-run that finds the entry\nalready there does not print it again.\n\nWith --remove, it takes out what it added, as its record file lists: the\nskill directories it installed and the MCP entries it registered. It\nleaves the rest alone, so an MCP entry or a skill directory that you added\nstays. A skill directory or an MCP entry that was edited since ngrok added\nit also stays, and the output says how to remove it by hand. --remove\ncannot be combined with --force.\n\nEach ngrok agent session sends ngrok the names of the coding agents on\nthis machine and the one that started ngrok. It also sends the version\nof the ngrok skills from this command and the coding agents that have\nits MCP server. Each run of this command, except with --dry-run, sends\nwhat it did. When an ngrok skill starts an endpoint or calls the ngrok\nAPI, ngrok also sends the name of that skill. This is optional\ntelemetry. To stop it, set optional_telemetry: false in the agent config\nfile, or set NGROK_OPTIONAL_TELEMETRY=false. The data that every ngrok\nagent sends when it starts and connects does not change.\n\nExits 0 when every coding agent found is handled, skips included.\nExits 1 when no coding agent is found, when --harness names a coding\nagent that is not found, or when a fetch or a write fails. With --remove,\na coding agent that is no longer found is not an error: ngrok still takes\nout what the record lists for it, and a record that lists nothing exits 0.",
+              "example": "# skills and MCP into every coding agent found\nngrok setup ai-agents\n\n# skills only\nngrok setup ai-agents skills\n\n# MCP into two coding agents\nngrok setup ai-agents mcp --harness claude_code,codex\n\n# print the plan; write nothing\nngrok setup ai-agents --dry-run\n\n# replace skill directories that ngrok did not install\nngrok setup ai-agents skills --force\n\n# unregister the MCP everywhere ngrok added it\nngrok setup ai-agents mcp --remove\n\n# take out everything ngrok added\nngrok setup ai-agents --remove",
+              "usage": "ngrok setup ai-agents [mcp|skills] [flags]",
+              "docs_link": "#ngrok-setup-ai-agents",
+              "flags": [
+                {
+                  "full_name": "dry-run",
+                  "short_name": "",
+                  "description": "print the plan; write nothing"
+                },
+                {
+                  "full_name": "force",
+                  "short_name": "",
+                  "description": "replace skill directories and MCP entries that ngrok did not add, or that were edited; install skills even for a coding agent that an ngrok plugin already gives them"
+                },
+                {
+                  "full_name": "harness",
+                  "short_name": "",
+                  "description": "comma-separated harness names to set up, for example claude_code,codex (default: every harness found)"
+                },
+                {
+                  "full_name": "remove",
+                  "short_name": "",
+                  "description": "take out what ngrok added, as its record file lists, instead of installing"
+                },
+                {
+                  "full_name": "verbose",
+                  "short_name": "",
+                  "description": "print the full output of each coding agent CLI that failed"
+                },
+                {
+                  "full_name": "config",
+                  "short_name": "",
+                  "description": "path to config files; they are merged if multiple"
+                }
+              ],
+              "sub_commands": null
+            }
+          ]
         },
         {
           "full_name": "ngrok start",
