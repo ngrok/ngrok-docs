@@ -43,7 +43,9 @@ To change the explanation on an error page, edit its file in `custom/errors/` an
    Marking the PR ready for review also requests reviews from the docs maintainers listed in [`CODEOWNERS`](.github/CODEOWNERS).
    They may suggest changes or make additional edits to your PR so that it meets the docs standards.
 1. **Merge.**
-   Once a maintainer approves the PR and all checks pass, it's merged into `main` and deployed.
+   Once a maintainer approves the PR and all checks pass, you're free to merge it into `main` at any time.
+   Merged changes deploy to the live docs automatically.
+   If you opened the PR from a fork, a maintainer merges it for you.
 
 ## Tracking calls to action
 
