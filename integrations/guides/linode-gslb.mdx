@@ -38,7 +38,8 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
 
     You can reserve your domain in one of two ways: with the [ngrok API](/api/), or in the [ngrok dashboard](https://dashboard.ngrok.com/domains).
 
-    With the ngrok API, reserve your domain on the [`/reserved_domains` endpoint](/api-reference/reserveddomains/list) using the `NGROK_API_KEY` and `NGROK_DOMAIN` variables you exported.
+    With the ngrok API, reserve your domain on the [`/reserved_domains` endpoint](/api-reference/reserveddomains/list) using the `NGROK_API_KEY` variable you exported.
+    Replace `YOUR_NGROK_DOMAIN` with your domain here and in the rest of this guide.
 
     ```bash
     curl \
@@ -46,13 +47,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
       -H "Authorization: Bearer ${NGROK_API_KEY}" \
       -H "Content-Type: application/json" \
       -H "Ngrok-Version: 2" \
-      -d '{"description":"Linode Load Balancing","domain":"'${NGROK_DOMAIN}'"}'
-    ```
-
-    Export a variable for your domain, which you use in the following API calls.
-
-    ```bash
-    export NGROK_DOMAIN=YOUR_NGROK_DOMAIN
+      -d '{"description":"Linode Load Balancing","domain":"YOUR_NGROK_DOMAIN"}'
     ```
 
     <Tip title="Custom domains within ngrok">
@@ -100,7 +95,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
     ```bash
     jq -n \
       --arg tp "$(cat policy.yaml)" \
-      --arg url "https://${NGROK_DOMAIN}" \
+      --arg url "https://YOUR_NGROK_DOMAIN" \
       '{"type":"cloud","url":$url,"description":"Linode GSLB","traffic_policy":$tp}' | \
     curl \
       -X POST https://api.ngrok.com/endpoints \
@@ -110,11 +105,8 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
       -d @-
     ```
 
-    Export the `id` from the response for future use.
-
-    ```bash
-    export ENDPOINT_ID=ep_...
-    ```
+    Save the `id` from the response, which starts with `ep_`.
+    Later steps call it `YOUR_ENDPOINT_ID`.
 
     If you open a tab and navigate to `https://YOUR_NGROK_DOMAIN` right now, you'll see a 503 from ngrok.
     You've successfully created an endpoint, but don't yet have any ngrok agents running to receive traffic.
@@ -172,7 +164,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
     Ping your demo API at `YOUR_NGROK_DOMAIN/api` to see which backend responds.
 
     ```bash
-    curl ${NGROK_DOMAIN}/api
+    curl YOUR_NGROK_DOMAIN/api
     [{"id":"1cf26269-ce8b-4f16-91f1-fdf7bc6d9e80","dc":"atlanta"}]
     ```
 
@@ -181,7 +173,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
     ```bash
     for i in `seq 1 20`; do \
       curl  \
-        -X GET "${NGROK_DOMAIN}/api" ; \
+        -X GET "YOUR_NGROK_DOMAIN/api" ; \
       done
     ```
 
@@ -253,7 +245,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
       --arg tp "$(cat policy.yaml)" \
       '{"traffic_policy":$tp}' | \
     curl \
-      -X PATCH "https://api.ngrok.com/endpoints/${ENDPOINT_ID}" \
+      -X PATCH "https://api.ngrok.com/endpoints/YOUR_ENDPOINT_ID" \
       -H "Authorization: Bearer ${NGROK_API_KEY}" \
       -H "Content-Type: application/json" \
       -H "Ngrok-Version: 2" \

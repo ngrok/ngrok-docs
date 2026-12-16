@@ -36,13 +36,8 @@ ngrok's GSLB works on top of DigitalOcean's internal load balancers for addition
 
     You can reserve your domain in one of two ways: with the [ngrok API](/api/), or in the [ngrok dashboard](https://dashboard.ngrok.com/domains).
 
-    With the ngrok API, reserve your domain on the [`/reserved_domains` endpoint](/api-reference/reserveddomains/list) using the `NGROK_API_KEY` and `NGROK_DOMAIN` variables you exported.
-
-    Export a variable for your new domain, which you use in the following API calls.
-
-    ```bash
-    export NGROK_DOMAIN=YOUR_NGROK_DOMAIN
-    ```
+    With the ngrok API, reserve your domain on the [`/reserved_domains` endpoint](/api-reference/reserveddomains/list) using the `NGROK_API_KEY` variable you exported.
+    Replace `YOUR_NGROK_DOMAIN` with your domain here and in the rest of this guide.
 
     ```bash
     curl \
@@ -50,7 +45,7 @@ ngrok's GSLB works on top of DigitalOcean's internal load balancers for addition
       -H "Authorization: Bearer ${NGROK_API_KEY}" \
       -H "Content-Type: application/json" \
       -H "Ngrok-Version: 2" \
-      -d '{"description":"DigitalOcean Load Balancing","domain":"'${NGROK_DOMAIN}'"}'
+      -d '{"description":"DigitalOcean Load Balancing","domain":"YOUR_NGROK_DOMAIN"}'
     ```
 
     <Tip title="Custom domains within ngrok">
@@ -87,17 +82,14 @@ ngrok's GSLB works on top of DigitalOcean's internal load balancers for addition
       -H "Content-Type: application/json" \
       -H "Ngrok-Version: 2" \
       --data "$(jq -n \
-        --arg url "https://${NGROK_DOMAIN}" \
+        --arg url "https://YOUR_NGROK_DOMAIN" \
         --rawfile policy policy.yaml \
         '{type:"cloud",url:$url,description:"DigitalOcean GSLB",traffic_policy:$policy}'
       )"
     ```
 
-    Export the `id` from the response for use in optional step 5.
-
-    ```bash
-    export ENDPOINT_ID=ep_...
-    ```
+    Save the `id` from the response, which starts with `ep_`.
+    Optional step 5 calls it `YOUR_ENDPOINT_ID`.
 
     If you open `https://YOUR_NGROK_DOMAIN` now, you'll see an error from ngrok: the domain and endpoint configuration exist, but there are no ngrok agents connected yet.
     You can go to the [Endpoints dashboard](https://dashboard.ngrok.com/endpoints) to see your endpoint.
@@ -151,7 +143,7 @@ ngrok's GSLB works on top of DigitalOcean's internal load balancers for addition
     You can now ping your demo API at `YOUR_NGROK_DOMAIN/api` to see which agent responds.
 
     ```bash
-    curl ${NGROK_DOMAIN}/api
+    curl YOUR_NGROK_DOMAIN/api
     [{"id":"1cf26269-ce8b-4f16-91f1-fdf7bc6d9e80","dc":"nyc"}]
     ```
 
@@ -160,7 +152,7 @@ ngrok's GSLB works on top of DigitalOcean's internal load balancers for addition
     ```bash
     for i in `seq 1 20`; do \
       curl  \
-        -X GET "${NGROK_DOMAIN}/api" ; \
+        -X GET "YOUR_NGROK_DOMAIN/api" ; \
       done
     ```
 
@@ -228,7 +220,7 @@ Apply the updated policy to your Cloud Endpoint:
 
 ```bash
 curl \
-  -X PATCH "https://api.ngrok.com/endpoints/${ENDPOINT_ID}" \
+  -X PATCH "https://api.ngrok.com/endpoints/YOUR_ENDPOINT_ID" \
   -H "Authorization: Bearer ${NGROK_API_KEY}" \
   -H "Content-Type: application/json" \
   -H "Ngrok-Version: 2" \
@@ -294,7 +286,7 @@ Apply the weighted policy to your Cloud Endpoint:
 
 ```bash
 curl \
-  -X PATCH "https://api.ngrok.com/endpoints/${ENDPOINT_ID}" \
+  -X PATCH "https://api.ngrok.com/endpoints/YOUR_ENDPOINT_ID" \
   -H "Authorization: Bearer ${NGROK_API_KEY}" \
   -H "Content-Type: application/json" \
   -H "Ngrok-Version: 2" \
