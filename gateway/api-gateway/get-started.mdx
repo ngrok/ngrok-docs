@@ -26,7 +26,7 @@ In this tutorial, you'll learn how to implement ngrok as an API gateway with the
 
 - **A domain**: This can be your free dev domain, or if you're on a paid plan, one that you choose [in the ngrok dashboard](https://dashboard.ngrok.com/domains) or with the [ngrok API](/api-reference/reserveddomains/create).
   Pay-as-you-go plans allow you to bring your own [custom branded domain](/gateway/domains/custom-domains), like `https://api.example.com`.
-  - This guide refers to this domain as `$YOUR_DOMAIN`.
+  - This guide refers to this domain as `YOUR_DOMAIN`.
 - (optional) **An access token**: Create an [ngrok access token](/iam/access-tokens#create-an-access-token) with `endpoints:write` and `domains:write` to manage your Cloud Endpoints through the API.
 
 ### Deploy a demo API service (optional)
@@ -106,12 +106,12 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
                       url: https://abc.internal
         		```
 
-        	Create a Cloud Endpoint on `$YOUR_DOMAIN`, passing your `policy.yaml` file as an option.
+        	Create a Cloud Endpoint on `YOUR_DOMAIN`, passing your `policy.yaml` file as an option.
 
         	```bash
         	ngrok api endpoints create \
         	--bindings public \
-        	--url https://$YOUR_DOMAIN
+        	--url https://YOUR_DOMAIN
         		--traffic-policy "$(cat policy.yaml)"
         	```
 
@@ -125,7 +125,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     Send the following request to test it out:
 
     ```bash
-    curl -X GET https://$YOUR_DOMAIN
+    curl -X GET https://YOUR_DOMAIN
     ```
 
     If you're using the demo API, you'll see a response like:
@@ -169,8 +169,8 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 
     The rules below:
 
-    1. Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/abc` and forward them to your internal Agent Endpoint at `https://abc.internal`.
-    2. Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/xyz` and forward them to your internal Agent Endpoint at `https://xyz.internal`.
+    1. Filter for requests arriving on _only_ `https://YOUR_DOMAIN/abc` and forward them to your internal Agent Endpoint at `https://abc.internal`.
+    2. Filter for requests arriving on _only_ `https://YOUR_DOMAIN/xyz` and forward them to your internal Agent Endpoint at `https://xyz.internal`.
 
     You can also [route by other properties](/gateway/examples/route-requests), like subdomains and headers.
 
@@ -223,7 +223,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
         	Update your Cloud Endpoint.
 
         	```bash
-        	ngrok api endpoints update <CLOUD_ENDPOINT_ID> \
+        	ngrok api endpoints update YOUR_CLOUD_ENDPOINT_ID \
         		--traffic-policy "$(cat policy.yaml)"
         	```
 
@@ -234,19 +234,19 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     You can now `curl` different paths to see your requests routed to the appropriate upstream API service.
 
     ```bash
-    curl https://$YOUR_DOMAIN/abc
+    curl https://YOUR_DOMAIN/abc
     ```
 
     You should get a response like:
 
     ```
-    {"message":"Hello from service abc!","host":"$YOUR_DOMAIN","req_headers":{"host":"$YOUR_DOMAIN","user-agent":"curl/8.7.1","accept":"*/*","accept-encoding":"gzip"},"method":"GET","url":"/abc","time":"2025-03-04T01:10:25.812Z","status":200}
+    {"message":"Hello from service abc!","host":"YOUR_DOMAIN","req_headers":{"host":"YOUR_DOMAIN","user-agent":"curl/8.7.1","accept":"*/*","accept-encoding":"gzip"},"method":"GET","url":"/abc","time":"2025-03-04T01:10:25.812Z","status":200}
     ```
 
-    And when you run `curl https://$YOUR_DOMAIN/xyz`?
+    And when you run `curl https://YOUR_DOMAIN/xyz`?
 
     ```
-    {"message":"Hello from service xyz!","host":"$YOUR_DOMAIN","req_headers":{"host":"$YOUR_DOMAIN","user-agent":"curl/8.7.1","accept":"*/*","accept-encoding":"gzip"},"method":"GET","url":"/xyz","time":"2025-03-04T01:10:25.812Z","status":200}
+    {"message":"Hello from service xyz!","host":"YOUR_DOMAIN","req_headers":{"host":"YOUR_DOMAIN","user-agent":"curl/8.7.1","accept":"*/*","accept-encoding":"gzip"},"method":"GET","url":"/xyz","time":"2025-03-04T01:10:25.812Z","status":200}
     ```
   </Step>
 
@@ -277,7 +277,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     - Log in to your [Auth0 tenant dashboard](https://manage.auth0.com/dashboard).
     - Select **Applications > APIs**, then **+ Create API**.
     - Name your API whatever you'd like.
-    - Replace the value of the Identifier field with `$YOUR_DOMAIN`.
+    - Replace the value of the Identifier field with `YOUR_DOMAIN`.
     - Leave the default values for **JSON Web Token (JWT) Profile** and **JSON Web Token Signing Algorithm**.
     - Select **Create**.
     - Navigate to your application and select the **Test** tab, where you can find a signed, fully functional JWT and examples of how to programmatically generate more.
@@ -297,10 +297,10 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
             config:
               issuer:
                 allow_list:
-                  - value: "https://<YOUR_AUTH0_TENANT_ID>.<YOUR_AUTH0_REGION>.auth0.com/"
+                  - value: "https://YOUR_AUTH0_TENANT_ID.YOUR_AUTH0_REGION.auth0.com/"
               audience:
                 allow_list:
-                  - value: "https://$YOUR_DOMAIN"
+                  - value: "https://YOUR_DOMAIN"
               http:
                 tokens:
                   - type: "jwt"
@@ -313,7 +313,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
                 keys:
                   sources:
                     additional_jkus:
-                      - "https://<YOUR_AUTH0_TENANT_ID>.<YOUR_AUTH0_REGION>.auth0.com/.well-known/jwks.json"
+                      - "https://YOUR_AUTH0_TENANT_ID.YOUR_AUTH0_REGION.auth0.com/.well-known/jwks.json"
       - expressions:
           - "req.url.path.startsWith('/abc')"
         actions:
@@ -363,10 +363,10 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     ```
 
     Ready to test your rate limit in action?
-    Run the following command after replacing `$YOUR_DOMAIN` and the path, if relevant.
+    Run the following command after replacing `YOUR_DOMAIN` and the path, if relevant.
 
     ```bash
-    for i in `seq 1 50`; do curl -X GET -w '%{http_code}' https://$YOUR_DOMAIN/abc ; done
+    for i in `seq 1 50`; do curl -X GET -w '%{http_code}' https://YOUR_DOMAIN/abc ; done
     ```
 
     You'll see a few normal responses until you hit the rate limit, and then you'll see `429` errors.
