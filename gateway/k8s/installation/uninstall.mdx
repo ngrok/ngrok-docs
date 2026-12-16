@@ -181,12 +181,12 @@ Delete the legacy `ngrok.k8s.ngrok.com` one first, if it exists: while it exists
 
 ```bash
 # 1. Remove the legacy KubernetesOperator, if any (clear its finalizer if the delete hangs)
-kubectl delete kubernetesoperators.ngrok.k8s.ngrok.com <release-name> -n <namespace> --ignore-not-found --timeout=60s ||
-  kubectl patch kubernetesoperators.ngrok.k8s.ngrok.com <release-name> -n <namespace> \
+kubectl delete kubernetesoperators.ngrok.k8s.ngrok.com YOUR_RELEASE_NAME -n YOUR_NAMESPACE --ignore-not-found --timeout=60s ||
+  kubectl patch kubernetesoperators.ngrok.k8s.ngrok.com YOUR_RELEASE_NAME -n YOUR_NAMESPACE \
     --type=merge -p '{"metadata":{"finalizers":null}}'
 
 # 2. Trigger the drain
-kubectl delete kubernetesoperators.ngrok.com <release-name> -n <namespace> --wait=true
+kubectl delete kubernetesoperators.ngrok.com YOUR_RELEASE_NAME -n YOUR_NAMESPACE --wait=true
 ```
 
 This causes the operator to stop reconciling objects and begin draining custom resources, respecting the `ngrok.features.cleanup.drainPolicy` set during installation. Once the `KubernetesOperator` resource is deleted, you can proceed to uninstall the operator and CRDs however you see fit.
@@ -213,11 +213,11 @@ After uninstalling, your cluster may be in different states depending on how the
 The `pre-delete` helm hook runs as a Kubernetes Job. To view its logs:
 
 ```bash
-# List jobs in the operator namespace (the cleanup job will have a name like <release>-cleanup)
+# List jobs in the operator namespace (the cleanup job will have a name like YOUR_RELEASE_NAME-cleanup)
 kubectl get jobs -n ngrok-operator
 
 # View the job's pod logs
-kubectl logs -n ngrok-operator job/<release-name>-cleanup
+kubectl logs -n ngrok-operator job/YOUR_RELEASE_NAME-cleanup
 ```
 
 ### Viewing Operator drain logs
@@ -233,7 +233,7 @@ kubectl logs -n ngrok-operator deploy/ngrok-operator-manager | grep -i "drain\|c
 The `KubernetesOperator` custom resource reports the current state of the drain process in its status:
 
 ```bash
-kubectl get kubernetesoperators.ngrok.com <release-name> -n <namespace> -o yaml
+kubectl get kubernetesoperators.ngrok.com YOUR_RELEASE_NAME -n YOUR_NAMESPACE -o yaml
 ```
 
 The drain-related status fields are:

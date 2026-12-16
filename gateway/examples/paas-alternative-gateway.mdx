@@ -25,7 +25,7 @@ With this setup, you can:
   <Step title="Create endpoints for your application instances">
 
     Start multiple [Agent Endpoints](/gateway/endpoints/agent-endpoints/) with the same URL to create an endpoint pool for automatic load balancing.
-    Replace `$PORT` with your application ports.
+    Replace `YOUR_PORT` with your application ports.
     You can also use one of the [SDKs](/agent-sdks) or the [Kubernetes Operator](/k8s).
 
     If you only have one instance now, you can add additional replicas later for redundancy through load balancing.
@@ -34,13 +34,13 @@ With this setup, you can:
       <Tab title="Agent CLI">
         ```bash
         # Instance 1
-        ngrok http $PORT --url https://service.internal --pooling-enabled
+        ngrok http YOUR_PORT --url https://service.internal --pooling-enabled
 
         # Instance 2 (optional)
-        ngrok http $PORT --url https://service.internal --pooling-enabled
+        ngrok http YOUR_PORT --url https://service.internal --pooling-enabled
 
         # Instance 3 (optional)
-        ngrok http $PORT --url https://service.internal --pooling-enabled
+        ngrok http YOUR_PORT --url https://service.internal --pooling-enabled
         ```
       </Tab>
       <Tab title="FastAPI">
@@ -112,14 +112,14 @@ By using the same URL with `--pooling-enabled`, ngrok automatically creates an [
 # OAuth client secret for app authentication
 ngrok api secrets create \
   --name "oauth-client-secret" \
-  --value "your_oauth_client_secret_here" \
-  --vault-id "$VAULT_ID"
+  --value "YOUR_OAUTH_CLIENT_SECRET" \
+  --vault-id "YOUR_VAULT_ID"
 
 # API key for admin access
 ngrok api secrets create \
   --name "admin-api-key" \
-  --value "your_admin_api_key_here" \
-  --vault-id "$VAULT_ID"
+  --value "YOUR_ADMIN_API_KEY" \
+  --vault-id "YOUR_VAULT_ID"
 ```
 
   </Step>
@@ -129,9 +129,9 @@ ngrok api secrets create \
     While viewing your new Cloud Endpoint in the dashboard, copy the policy below and paste it into the Traffic Policy editor.
     Make sure you change each of the following values:
 
-    - `$GITHUB_CLIENT_ID`: Replace with your GitHub OAuth app client ID
-    - `$YOUR_ADMIN_EMAIL`: Replace with your admin email address for OAuth access
-    - `$YOUR_ADMIN_USERNAME`: Replace with the username for API authentication
+    - `YOUR_GITHUB_CLIENT_ID`: Replace with your GitHub OAuth app client ID
+    - `YOUR_ADMIN_EMAIL`: Replace with your admin email address for OAuth access
+    - `YOUR_ADMIN_USERNAME`: Replace with the username for API authentication
     - `https://service.internal`: Replace with your actual pooled endpoint URL
 
     ```yaml
@@ -175,7 +175,7 @@ ngrok api secrets create \
           - type: oauth
             config:
               provider: google
-              client_id: "$GITHUB_CLIENT_ID"
+              client_id: "YOUR_GITHUB_CLIENT_ID"
               client_secret: "${secrets.get('paas-gateway', 'oauth-client-secret')}"
               scopes:
                 - https://www.googleapis.com/auth/userinfo.email
@@ -183,7 +183,7 @@ ngrok api secrets create \
       # Restrict admin access to specific email
       - expressions:
           - "req.url.path.startsWith('/admin')"
-          - "actions.ngrok.oauth.identity.email != '$YOUR_ADMIN_EMAIL'"
+          - "actions.ngrok.oauth.identity.email != 'YOUR_ADMIN_EMAIL'"
         actions:
           - type: custom-response
             config:
@@ -199,7 +199,7 @@ ngrok api secrets create \
           - type: basic-auth
             config:
               credentials:
-                - "$YOUR_ADMIN_USERNAME:${secrets.get('paas-gateway', 'admin-api-key')}"
+                - "YOUR_ADMIN_USERNAME:${secrets.get('paas-gateway', 'admin-api-key')}"
               realm: "API Access"
 
       # Forward to your application pool (automatic load balancing)
@@ -248,20 +248,20 @@ ngrok api secrets create \
 
     ```bash
 # Test WAF with a potentially malicious request
-curl https://$NGROK_DOMAIN/files?name=../../../../etc/passwd"
+curl https://YOUR_NGROK_DOMAIN/files?name=../../../../etc/passwd"
 
 # Test admin authentication (will redirect to OAuth)
-curl "https://$NGROK_DOMAIN/admin/dashboard"
+curl "https://YOUR_NGROK_DOMAIN/admin/dashboard"
 
 # Test API authentication (basic auth with base64 encoded credentials)
-# First, base64 encode the $YOUR_ADMIN_USERNAME:your_admin_api_key_here pair
+# First, base64 encode the YOUR_ADMIN_USERNAME:YOUR_ADMIN_API_KEY pair
 # Example: admin:secret-api-key becomes YWRtaW46c2VjcmV0LWFwaS1rZXk=
 curl -H "Authorization: Basic YWRtaW46c2VjcmV0LWFwaS1rZXk=" \
-     "https://$NGROK_DOMAIN/api/stats"
+     "https://YOUR_NGROK_DOMAIN/api/stats"
 
 # Test bot blocking (should get 404)
 curl -H "User-Agent: GPTBot" \
-     "https://$NGROK_DOMAIN/"
+     "https://YOUR_NGROK_DOMAIN/"
 ```
 
   </Step>
