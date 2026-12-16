@@ -35,10 +35,12 @@ To change the explanation on an error page, edit its file in `custom/errors/` an
 1. **Open your PR as a draft.**
    CI checks, including Vale linting, link checks, and Traffic Policy validation, run on drafts, so you can fix any failures before anyone reviews.
    Mintlify also builds a preview deployment you can use to check your changes.
-1. **Mark the PR ready for review.**
+1. **Mark the PR ready for review when you're done writing.**
    When you do, the style guide bot edits the changed pages to follow the style guide and pushes an "Apply style guide" commit to your branch.
    Pull or rebase onto that commit before you push anything else.
-   The bot runs only once per PR, and it doesn't run on PRs from forks.
+   The bot runs only once per PR, when you mark it ready, and it doesn't run again on commits you push afterward.
+   Finish your writing and revisions before you mark the PR ready, so the bot styles your final changes.
+   The bot doesn't run on PRs from forks.
 1. **Wait for review.**
    Marking the PR ready for review also requests reviews from the docs maintainers listed in [`CODEOWNERS`](.github/CODEOWNERS).
    They may suggest changes or make additional edits to your PR so that it meets the docs standards.
