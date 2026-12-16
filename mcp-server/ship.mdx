@@ -141,6 +141,36 @@ Naming it in full works better than asking the AI agent to list your apps and pi
     The workflow still builds and pushes the image for each push.
     When you resume it, Ship checks the branch again, so the latest commit can deploy right away.
   </Accordion>
+  <Accordion title="Put an environment to sleep when it's idle">
+    ```txt wrap
+    Put the main environment of my Ship app YOUR_APP_NAME to sleep after 1 hour without traffic.
+    ```
+
+    ```txt wrap
+    Turn off idle sleep for the main environment of my Ship app YOUR_APP_NAME.
+    ```
+
+    The AI agent calls `ship_update_environment` with the idle time, from 30 minutes to 3 days, or with zero to turn sleep off.
+    A sleeping environment runs no replicas, and the next HTTP request to its URL wakes it.
+    `ship_list_environments` reports a sleeping environment's state as `sleeping`.
+    See [Idle sleep](/ship/how-it-works#idle-sleep) for what the waking request gets and which environments can sleep.
+  </Accordion>
+  <Accordion title="Create a compute pool">
+    ```txt wrap
+    Create a Ship compute pool named YOUR_POOL_NAME on DigitalOcean Droplets, with one s-2vcpu-2gb Droplet in nyc1.
+    ```
+
+    Swap in your own pool name, provider, instance type, and region.
+    The AI agent finds your linked cloud account with `ship_list_integrations`, reads the choices with `ship_get_compute_pool_options`, and calls `ship_create_compute_pool`.
+    If the cloud account isn't linked yet, `ship_link_compute_provider` sends you a dashboard link to link it.
+
+    The tool tells the AI agent to get your approval of the region, instance type, and node count first, because your cloud provider bills you for what the pool creates.
+    Provisioning continues after the tool returns, so ask again to see when the pool is available.
+    In testing, one `s-2vcpu-2gb` Droplet in `nyc1` was available in under three minutes.
+
+    Creating a pool isn't safe to repeat.
+    If the request fails or times out, ask the AI agent to list your compute pools before it tries again.
+  </Accordion>
   <Accordion title="Check a compute pool and change its node count">
     ```txt wrap
     Is my Ship compute pool available?
@@ -203,7 +233,7 @@ The **Type** column uses the markers that [How to read the tables](/mcp-server/t
 | `ship_update_app`<br />Updates an app's settings, or enables or disables the app and its environments. | Destructive | `ship:apps:write` |
 | `ship_create_environment`<br />Creates an environment and turns on continuous delivery for it. | Changes | `ship:apps:write` |
 | `ship_update_environment`<br />Updates an environment's configuration, tracked branch, enabled state, or continuous delivery. | Destructive | `ship:apps:write` |
-| `ship_create_compute_pool`<br />Creates a compute pool in a linked cloud account. This tool fails today, as [Limits](#limits) explains. | Changes | `ship:apps:write` |
+| `ship_create_compute_pool`<br />Creates a compute pool in a linked cloud account, which your cloud provider bills you for. | Changes | `ship:apps:write` |
 | `ship_update_compute_pool`<br />Changes the node count of each node pool in a running compute pool. | Destructive | `ship:apps:write` |
 
 To read one app, environment, rollout, deployment, replica, compute pool, or integration in full, the AI agent uses [`get_resource`](/mcp-server/tools#get-and-delete-any-resource) with its ID.
@@ -212,9 +242,6 @@ To read one app, environment, rollout, deployment, replica, compute pool, or int
 
 - **Deleting:** no tool deletes an app, an environment, or a compute pool, and `delete_resource` doesn't accept their IDs.
   Delete them in the ngrok dashboard.
-- **Creating a compute pool:** your AI agent can't create a compute pool through the MCP server yet.
-  The request fails with an error that says your credentials are missing the `service-users:write` scope.
-  Create the pool in the ngrok dashboard, as [Compute pools](/ship/compute-pools) describes.
 - **Amazon ECS:** `ship_create_compute_pool` has no option for an Amazon ECS compute pool.
   Create one in the ngrok dashboard.
 - **Rollback and redeploy:** no tool rolls an environment back to an earlier release or redeploys the live one.
