@@ -62,6 +62,8 @@ An attribute on a wrapper element applies to every click inside it.
 The page comes from the event's `$current_url`.
 Mintlify tabs need no attribute: their autocapture events include the tab's `id`, which Mintlify builds from the tab title.
 
-## Reporting problems
+## Support
 
-To report a problem with the documentation, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+This repository is for the ngrok documentation only.
+To report a problem with the docs, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+For help with ngrok itself, visit [ngrok support](https://ngrok.com/support).

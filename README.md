@@ -142,6 +142,8 @@ See the [Mintlify docs](https://mintlify.com/docs/) for the nuances.
 
 CI fails a PR that deletes an `.mdx` page without adding a redirect for it.
 
-## Looking for support?
+## Support
 
-To report a problem with the documentation, open a new [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+This repository is for the ngrok documentation only.
+To report a problem with the docs, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+For help with ngrok itself, visit [ngrok support](https://ngrok.com/support).
