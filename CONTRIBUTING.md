@@ -1,7 +1,7 @@
-# Contributing to the ngrok documentation
+# Contributing to the ngrok Documentation
 
 Thank you for your interest in contributing to the ngrok documentation.
-We welcome contributions from the community and are grateful for your help in making the docs better.
+The docs team welcomes contributions from the community and is grateful for your help in making the docs better.
 
 All contributors must follow the [code of conduct](CODE_OF_CONDUCT.md).
 
