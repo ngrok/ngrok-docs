@@ -13,14 +13,23 @@ python3 custom/scripts/fetch-homepage-changelog.py
 python3 -m unittest discover -s custom/scripts/tests -p 'test_homepage_changelog.py'
 ```
 
-The **Update homepage changelog** GitHub Action runs daily at 14:00 UTC, and you can run it manually.
-When the generated snippet changes, it opens or updates a **Refresh homepage changelog** PR from the `docs/auto-update-homepage-changelog` branch.
-It rebuilds that branch from `main` on every run, and it never pushes to contributors' PR branches.
-It uses the `NGROK_DOCS_BOT_APP_ID` and `NGROK_DOCS_BOT_PRIVATE_KEY` secrets so the bot's PR triggers CI and Mintlify previews.
+The **Update homepage changelog** GitHub Action runs when a PR opens, receives a commit, reopens, or becomes ready for review.
+It updates the same PR branch only when the generated content changes.
+It uses the existing `NGROK_DOCS_BOT_APP_ID` and `NGROK_DOCS_BOT_PRIVATE_KEY` secrets so the bot commit can trigger CI and Mintlify previews.
+The bot's follow-up run produces no commit if the feed is unchanged.
+Fork and Dependabot PRs don't receive automatic updates.
 
-On a PR that changes the script, its tests, or the workflow, the action only runs the tests.
+The action checks out the event's exact head commit and uses a normal push.
+If someone updates the branch during the run, the push fails instead of overwriting their work; the newer PR event starts another run.
 
-Failed requests, malformed feeds, invalid entry URLs or dates, and feeds with fewer than three distinct entries fail the run and leave the previous snippet intact.
+Failed requests, malformed feeds, invalid entry URLs or dates, and feeds with fewer than three distinct entries fail the check and leave the previous snippet intact.
+Require the `refresh` job in branch protection if merges must wait for a successful refresh.
+Otherwise, a failed check doesn't itself prevent a merge.
+
+This is a PR-time snapshot, not a Mintlify build hook.
+An unchanged PR doesn't refresh merely because it merges or Mintlify rebuilds it.
+The workflow doesn't add a schedule, a separate PR, or a direct push to the deployment branch.
+The first successful fetch replaces the committed initial snapshot.
 
 ## Image sizes
 
