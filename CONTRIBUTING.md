@@ -65,4 +65,3 @@ Mintlify tabs need no attribute: their autocapture events include the tab's `id`
 ## Reporting problems
 
 To report a problem with the documentation, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
-For questions about ngrok itself, use the [ngrok Community](https://github.com/ngrok/ngrok).

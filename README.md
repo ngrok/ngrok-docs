@@ -144,5 +144,4 @@ CI fails a PR that deletes an `.mdx` page without adding a redirect for it.
 
 ## Looking for support?
 
-For bug reports, feature requests, questions, and community support, open an issue or discussion in the [ngrok Community](https://github.com/ngrok/ngrok).
 To report a problem with the documentation, open a new [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
