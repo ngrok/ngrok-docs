@@ -194,22 +194,19 @@ The consumer's permission boundaries and organization policies must also permit 
 <Steps titleSize="h3">
   <Step title="Create your private link">
     Set `NGROK_API_KEY` in your shell to your ngrok API key or access token.
-    Choose `SERVICE_REGION` from the service-region column above and set `PUBLIC_HOSTNAME` to the hostname of your public endpoint.
+    Replace `YOUR_SERVICE_REGION` with a region from the service-region column above and `YOUR_PUBLIC_HOSTNAME` with the hostname of your public endpoint.
     Use just the hostname, such as `api.example.com`, without `https://` or `tls://`, a port, or a path.
 
     ```bash
-    SERVICE_REGION="<SERVICE_REGION>"
-    PUBLIC_HOSTNAME="<PUBLIC_ENDPOINT_HOSTNAME>"
-
     curl --fail-with-body https://api.ngrok.com/aws_private_links \
       -H "Authorization: Bearer $NGROK_API_KEY" \
       -H "Ngrok-Version: 2" \
       -H "Content-Type: application/json" \
-      --data "{
-        \"name\": \"customer-api\",
-        \"regions\": [\"$SERVICE_REGION\"],
-        \"hostnames\": [\"$PUBLIC_HOSTNAME\"]
-      }"
+      --data '{
+        "name": "customer-api",
+        "regions": ["YOUR_SERVICE_REGION"],
+        "hostnames": ["YOUR_PUBLIC_HOSTNAME"]
+      }'
     ```
 
     This partial response shows the values you'll need next for a link created in `us-east-2`.
@@ -224,9 +221,9 @@ The consumer's permission boundaries and organization policies must also permit 
     }
     ```
 
-    Save the response's `id` as `PRIVATE_LINK_ID` in your shell.
+    The response's `id` is your private link ID, which later steps call `YOUR_PRIVATE_LINK_ID`.
     The `service_names` object maps each service region to its AWS endpoint service name.
-    Copy the value for your chosen `SERVICE_REGION` to share with the consumer.
+    Copy the value for your service region to share with the consumer.
     Always use the returned value rather than constructing a service name.
 
     Your private link doesn't create public endpoints or configure DNS.
@@ -235,21 +232,19 @@ The consumer's permission boundaries and organization policies must also permit 
   </Step>
 
   <Step title="Allow the consumer's AWS account">
-    Set `CONSUMER_AWS_ACCOUNT_ID` to the twelve-digit AWS account ID your consumer supplied.
+    Replace `CONSUMER_AWS_ACCOUNT_ID` with the twelve-digit AWS account ID your consumer supplied.
     If you're connecting your own VPC, use your own AWS account ID.
 
     ```bash
-    CONSUMER_AWS_ACCOUNT_ID="<CONSUMER_AWS_ACCOUNT_ID>"
-
     curl --fail-with-body https://api.ngrok.com/aws_private_link_allowed_accounts \
       -H "Authorization: Bearer $NGROK_API_KEY" \
       -H "Ngrok-Version: 2" \
       -H "Content-Type: application/json" \
-      --data "{
-        \"private_link_id\": \"$PRIVATE_LINK_ID\",
-        \"consumer_aws_account_id\": \"$CONSUMER_AWS_ACCOUNT_ID\",
-        \"name\": \"Consumer production\"
-      }"
+      --data '{
+        "private_link_id": "YOUR_PRIVATE_LINK_ID",
+        "consumer_aws_account_id": "CONSUMER_AWS_ACCOUNT_ID",
+        "name": "Consumer production"
+      }'
     ```
 
     ngrok applies the permission to AWS in the background.
@@ -262,17 +257,13 @@ The consumer's permission boundaries and organization policies must also permit 
     If you're also the consumer, run them with your AWS credentials.
 
     Have the consumer replace all three values below.
-    `SERVICE_NAME` must be the exact value you supplied, and `VPC_REGION` must be the region of their VPC.
+    `SERVICE_NAME` and `SERVICE_REGION` must be the exact values you supplied, and `VPC_REGION` must be the region of their VPC.
 
     ```bash
-    SERVICE_NAME="<SERVICE_NAME>"
-    SERVICE_REGION="<SERVICE_REGION>"
-    VPC_REGION="<VPC_REGION>"
-
     aws ec2 describe-vpc-endpoint-services \
-      --region "$VPC_REGION" \
-      --service-regions "$SERVICE_REGION" \
-      --service-names "$SERVICE_NAME" \
+      --region VPC_REGION \
+      --service-regions SERVICE_REGION \
+      --service-names SERVICE_NAME \
       --query 'ServiceDetails[0].{ServiceRegion:ServiceRegion,AvailabilityZones:AvailabilityZones}'
     ```
 
@@ -287,13 +278,13 @@ The consumer's permission boundaries and organization policies must also permit 
 
     ```bash
     aws ec2 create-vpc-endpoint \
-      --region "$VPC_REGION" \
+      --region VPC_REGION \
       --vpc-endpoint-type Interface \
-      --vpc-id "<VPC_ID>" \
-      --service-name "$SERVICE_NAME" \
-      --service-region "$SERVICE_REGION" \
-      --subnet-ids "<SUBNET_ID>" \
-      --security-group-ids "<SECURITY_GROUP_ID>" \
+      --vpc-id VPC_ID \
+      --service-name SERVICE_NAME \
+      --service-region SERVICE_REGION \
+      --subnet-ids SUBNET_ID \
+      --security-group-ids SECURITY_GROUP_ID \
       --no-private-dns-enabled
     ```
 
@@ -302,37 +293,32 @@ The consumer's permission boundaries and organization policies must also permit 
   </Step>
 
   <Step title="Grant access to the consumer's VPC endpoint">
-    In your shell, set `VPC_ENDPOINT_ID` to the ID the consumer sent you.
-    Keep `SERVICE_REGION` set to the service region from step 1, even if the consumer's VPC is in another region.
+    Replace `VPC_ENDPOINT_ID` with the ID the consumer sent you.
+    Use the service region from step 1 for `YOUR_SERVICE_REGION`, even if the consumer's VPC is in another region.
 
     ```bash
-    VPC_ENDPOINT_ID="<VPC_ENDPOINT_ID>"
-
     curl --fail-with-body https://api.ngrok.com/aws_private_link_grants \
       -H "Authorization: Bearer $NGROK_API_KEY" \
       -H "Ngrok-Version: 2" \
       -H "Content-Type: application/json" \
-      --data "{
-        \"private_link_id\": \"$PRIVATE_LINK_ID\",
-        \"aws_region\": \"$SERVICE_REGION\",
-        \"vpc_endpoint_id\": \"$VPC_ENDPOINT_ID\"
-      }"
+      --data '{
+        "private_link_id": "YOUR_PRIVATE_LINK_ID",
+        "aws_region": "YOUR_SERVICE_REGION",
+        "vpc_endpoint_id": "VPC_ENDPOINT_ID"
+      }'
     ```
 
     ngrok checks the VPC endpoint's owning AWS account and accepts its connection in the background.
     A VPC endpoint can belong to only one private link in a service region.
     To expose several public endpoints through the same VPC endpoint, include them on that private link.
 
-    Ask the consumer to set `VPC_ENDPOINT_ID` to their VPC endpoint ID and `VPC_REGION` to their VPC's region.
+    Ask the consumer to replace `VPC_ENDPOINT_ID` with their VPC endpoint ID and `VPC_REGION` with their VPC's region.
     Have them run this in their AWS account until its state is `available`.
 
     ```bash
-    VPC_ENDPOINT_ID="<VPC_ENDPOINT_ID>"
-    VPC_REGION="<VPC_REGION>"
-
     aws ec2 describe-vpc-endpoints \
-      --region "$VPC_REGION" \
-      --vpc-endpoint-ids "$VPC_ENDPOINT_ID" \
+      --region VPC_REGION \
+      --vpc-endpoint-ids VPC_ENDPOINT_ID \
       --query 'VpcEndpoints[0].{State:State,DNS:DnsEntries}' \
       --output json
     ```
@@ -356,29 +342,26 @@ The consumer's permission boundaries and organization policies must also permit 
       "DNS": [
         {
           "DnsName": "vpce-0123456789abcdef0.vpce-svc-0123456789abcdef0.us-east-2.vpce.amazonaws.com",
-          "HostedZoneId": "<HOSTED_ZONE_ID>"
+          "HostedZoneId": "HOSTED_ZONE_ID"
         },
         {
           "DnsName": "vpce-0123456789abcdef0-us-east-2a.vpce-svc-0123456789abcdef0.us-east-2.vpce.amazonaws.com",
-          "HostedZoneId": "<HOSTED_ZONE_ID>"
+          "HostedZoneId": "HOSTED_ZONE_ID"
         }
       ]
     }
     ```
 
-    Have the consumer copy the regional `DnsName` from their own output into `VPC_ENDPOINT_DNS` below.
+    Have the consumer replace `VPC_ENDPOINT_DNS_NAME` below with the regional `DnsName` from their own output.
     This is different from the endpoint service name used to create the VPC endpoint.
     Save the `HostedZoneId` from the same entry for the DNS record later in this step.
 
     For a public HTTPS endpoint, have the consumer run this test.
 
     ```bash
-    PUBLIC_HOSTNAME="<PUBLIC_ENDPOINT_HOSTNAME>"
-    VPC_ENDPOINT_DNS="<REGIONAL_VPC_ENDPOINT_DNS_NAME>"
-
     curl --verbose --connect-timeout 10 --max-time 30 \
-      --connect-to "$PUBLIC_HOSTNAME:443:$VPC_ENDPOINT_DNS:443" \
-      "https://$PUBLIC_HOSTNAME"
+      --connect-to YOUR_PUBLIC_HOSTNAME:443:VPC_ENDPOINT_DNS_NAME:443 \
+      https://YOUR_PUBLIC_HOSTNAME
     ```
 
     Have the consumer confirm that curl connects to a private IP from their VPC endpoint and returns your application's expected response.
@@ -401,7 +384,7 @@ The consumer's permission boundaries and organization policies must also permit 
     Creating a private zone for the exact public hostname leaves other names in the parent domain unchanged.
 
     After configuring DNS, ask the consumer to test again from their VPC using your public hostname.
-    For HTTPS, run `curl "https://$PUBLIC_HOSTNAME"`. For a `tls://` public endpoint, use the application's TLS client.
+    For HTTPS, run `curl https://YOUR_PUBLIC_HOSTNAME`. For a `tls://` public endpoint, use the application's TLS client.
     It should reach the same application through their VPC endpoint.
     If you added the deny rule, also check that a request over the internet using public DNS can't reach the application.
   </Step>
