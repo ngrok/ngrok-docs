@@ -66,7 +66,9 @@ The style guide covers language preferences, formatting rules, and Vale-specific
 
 ## Creating content
 
-A page's file path determines its URL.
+A page's URL comes from its file path relative to the repo root.
+In production, ngrok serves every page under `/docs/`, so `/example/page1/` is live at `https://ngrok.com/docs/example/page1/`.
+Preview deployments don't use the `/docs/` prefix.
 To create a page that exists at the URL path `/example/page1/`, you can create your `.mdx` file at either of the following file paths:
 
 - `/example/page1.mdx`
