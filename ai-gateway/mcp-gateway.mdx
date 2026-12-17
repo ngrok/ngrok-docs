@@ -18,7 +18,8 @@ To give one MCP server of your own a public HTTPS URL with an ngrok endpoint and
 
 ## How it works
 
-1. You register each upstream MCP server with a **label**, such as `docs`, its HTTPS URL, and how the gateway authenticates to it.
+1. You register each upstream MCP server with a **label**, such as `docs`, its URL, and how the gateway authenticates to it.
+   The URL is a public HTTPS URL or an ngrok internal endpoint for a server in a private network.
 2. The gateway syncs each server's tool catalog.
 3. Your agent connects to `https://mcp.ngrok.ai` with an access key.
    It sees the tools of every server the key may reach, named `<label>__<tool>`, such as `docs__search`.
@@ -29,7 +30,15 @@ Use it when a client should see only that server's tools, without the `<label>__
 
 ## Set up an MCP gateway
 
-You need an MCP server with a public HTTPS URL.
+You need an MCP server that speaks Streamable HTTP and that the gateway can reach in one of two ways:
+
+| Where the server runs | Upstream URL | Setup |
+|---|---|---|
+| On the public internet | Its public HTTPS URL, such as `https://docs.example.com/mcp` | Follow the steps below |
+| In a private network, such as a VPC, on-prem data center, or a customer's environment | An ngrok [internal endpoint](/gateway/endpoints/internal-endpoints), such as `https://mcp.acme.internal/mcp`, served by an ngrok agent that dials out from that network | [Connect a private MCP server](/ai-gateway/guides/mcp-gateway-private-network), then follow the steps below |
+
+A private IP address or private hostname, such as `http://10.0.4.12:8000`, isn't a valid upstream.
+The gateway refuses private addresses, so put an ngrok agent in that network and use an internal endpoint.
 
 <Steps titleSize="h3">
   <Step title="Register a server">
@@ -151,7 +160,7 @@ The gateway refuses a billable call before it reaches the upstream, and **Activi
 | Call timeout | Up to 900 seconds per server |
 | Tool name length | 128 bytes |
 | Transport | Streamable HTTP. SSE-only and stdio servers aren't supported. |
-| Upstream URL | `https://`, with no credentials, query, or fragment, on a public host or an [ngrok internal endpoint](/gateway/endpoints/internal-endpoints) (`.internal`, where `http://` also works) |
+| Upstream URL | `https://`, with no credentials, query, or fragment, on a public host or an [ngrok internal endpoint](/gateway/endpoints/internal-endpoints) (`.internal`, where `http://` also works) on the same ngrok account. Private IP addresses and private hostnames aren't allowed; see [Connect a private MCP server](/ai-gateway/guides/mcp-gateway-private-network). |
 
 ## Manage servers with the API
 
@@ -190,6 +199,7 @@ The [ngrok MCP server](/mcp-server) has AI Gateway tools that manage MCP servers
 
 - [Access key configurations](/ai-gateway/guides/access-key-configurations)
 - [Use MCP Gateway with Code Mode](/ai-gateway/guides/mcp-code-mode)
+- [Connect a private MCP server](/ai-gateway/guides/mcp-gateway-private-network)
 - [Credits](/ai-gateway/concepts/credits)
 - [Expose an MCP Server](/gateway/use-cases/api-gateway/expose-mcp-server), for one MCP server behind an ngrok endpoint
 - [ngrok MCP server](/mcp-server)

@@ -128,9 +128,9 @@ const collectSections = (node, trail, sections, seen) => {
   if (pages.length) sections.push({ trail, pages });
   for (const child of children) {
     const name = child.group || child.anchor || child.item;
-    // An anchor that repeats its tab's name, or Reference's generic anchor,
-    // adds nothing to the heading.
-    const skip = !name || name === trail[trail.length - 1] || (child.anchor && name === "Reference");
+    // An anchor that repeats its tab's name, or a menu item's anchor (a
+    // sidebar label such as "SDKs"), adds nothing to the heading.
+    const skip = !name || name === trail[trail.length - 1] || (child.anchor && node.item);
     collectSections(child, skip ? trail : [...trail, name], sections, seen);
   }
   return sections;

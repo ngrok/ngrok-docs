@@ -66,7 +66,7 @@ Even though Amazon Bedrock is a **built-in provider**, it still requires you to 
     curl -X POST https://api.ngrok.ai/provider-keys \
       -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
       -H "Content-Type: application/json" \
-      -d '{"providerId": "bedrock", "name": "Bedrock eu-west-1", "value": "<BEDROCK_API_KEY>", "aws": {"region": "eu-west-1"}}'
+      -d '{"providerId": "bedrock", "name": "Bedrock eu-west-1", "value": "YOUR_BEDROCK_API_KEY", "aws": {"region": "eu-west-1"}}'
     ```
 
     The API refuses a region where Bedrock doesn't run.
@@ -132,7 +132,7 @@ If you replace it with a narrower policy, the key's IAM user needs at least thes
       ],
       "Resource": [
         "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:<ACCOUNT_ID>:inference-profile/*"
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*"
       ]
     },
     {
@@ -186,12 +186,12 @@ Before you start, [turn on model access](#setup) in the AWS account that holds t
 
     ```bash
     aws cloudformation deploy \
-      --template-file <STACK_NAME>.yaml \
-      --stack-name <STACK_NAME> \
+      --template-file YOUR_STACK_NAME.yaml \
+      --stack-name YOUR_STACK_NAME \
       --capabilities CAPABILITY_NAMED_IAM
     ```
 
-    The dialog fills in `<STACK_NAME>`: `ngrok-ai-gateway-` followed by the key's ID, with each `_` replaced by `-`.
+    The dialog fills in `YOUR_STACK_NAME`: `ngrok-ai-gateway-` followed by the key's ID, with each `_` replaced by `-`.
     The template gives the role the same name.
     In the AWS console, choose **Upload a template file**, and acknowledge that the stack creates IAM resources with custom names.
     Copy the role's ARN from the stack's `RoleArn` output.
@@ -252,13 +252,13 @@ To open the dialog again, open the key's actions menu and choose **Set up role**
     Use one stack or Terraform root per key.
 
     ```bash
-    curl -s https://api.ngrok.ai/provider-keys/<KEY_ID> \
+    curl -s https://api.ngrok.ai/provider-keys/YOUR_KEY_ID \
       -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
       | jq -r .setup.cloudFormationTemplate > ngrok-role.yaml
 
     aws cloudformation deploy \
       --template-file ngrok-role.yaml \
-      --stack-name <STACK_NAME> \
+      --stack-name YOUR_STACK_NAME \
       --capabilities CAPABILITY_NAMED_IAM
     ```
   </Step>
@@ -268,10 +268,10 @@ To open the dialog again, open the key's actions menu and choose **Set up role**
     The `aws` object needs `region` too, so send the key's region:
 
     ```bash
-    curl -X PATCH https://api.ngrok.ai/provider-keys/<KEY_ID> \
+    curl -X PATCH https://api.ngrok.ai/provider-keys/YOUR_KEY_ID \
       -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
       -H "Content-Type: application/json" \
-      -d '{"aws": {"region": "us-east-1", "roleArn": "arn:aws:iam::<ACCOUNT_ID>:role/<ROLE_NAME>"}}'
+      -d '{"aws": {"region": "us-east-1", "roleArn": "arn:aws:iam::YOUR_ACCOUNT_ID:role/YOUR_ROLE_NAME"}}'
     ```
 
     ngrok checks the role before it saves the ARN.
@@ -298,9 +298,9 @@ The trust policy names the ngrok principal and requires the key's external ID:
   "Statement": [
     {
       "Effect": "Allow",
-      "Principal": { "AWS": "<NGROK_PRINCIPAL_ARN>" },
+      "Principal": { "AWS": "NGROK_PRINCIPAL_ARN" },
       "Action": "sts:AssumeRole",
-      "Condition": { "StringEquals": { "sts:ExternalId": "<EXTERNAL_ID>" } }
+      "Condition": { "StringEquals": { "sts:ExternalId": "YOUR_EXTERNAL_ID" } }
     }
   ]
 }
@@ -327,7 +327,7 @@ The role's policy allows the bearer token and the two invoke actions:
       ],
       "Resource": [
         "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:<ACCOUNT_ID>:inference-profile/*"
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*"
       ]
     }
   ]

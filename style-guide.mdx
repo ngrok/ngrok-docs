@@ -20,11 +20,6 @@ Did Vale send you here because of a style issue in your docs PR?
 See the [Vale rules](#vale-rules) section for more information about how to resolve it.
 </Info>
 
-## LLM skill files
-
-The [`.skills` directory](https://github.com/ngrok/ngrok-docs/tree/main/.skills) contains skill files for various documentation tasks.
-When writing or editing docs, you can provide these files as context to the LLM of your choice to help standardize the style and ensure your work conforms to the style guide.
-
 ## Voice, tone, and style
 
 ### Basics
@@ -53,16 +48,30 @@ On the screen that follows, choose your binding and protocol then click **Confir
 Then there will be another screen where you'll be able to choose your binding and protocol.
     - *[When? Immediately, or at some later time?]*
 
-Future tense is fine for conditional statements, where an "if" or "when" clause makes the timing clear and "will" describes the result.
-Don't rewrite these into present tense: the result usually reads stiffer and no clearer.
+This rule targets one problem: "will" making the order of steps or events unclear.
+It isn't a ban on "will," "you'll," or "should."
+Leave the following cases alone, because rewriting them into present tense makes them read stiffer and sometimes changes what they mean:
 
+- **Expected results:** "You should see" and "you'll see" after a command or action tell the reader what to check.
+"Should" isn't future tense, and dropping it turns a check into a flat claim that reads as wrong when the reader's output differs.
+- **Conditionals:** An "if" or "when" clause already makes the timing clear, so "will" can describe the result.
+- **Requirements:** "You'll need to" or "you need to" both work, so don't change one to the other or to a bare command.
+- **Real future events:** A scheduled deprecation, an expiring certificate, or something the reader learns later in the guide.
+
+For example:
+
+- ✅ Run the command.
+You should see the new URL in the output.
+- ❌ Run the command.
+You see the new URL in the output.
+    - *[Reads like a statement of fact instead of a check. "Should" is doing real work here.]*
 - ✅ If you're logged into the 1Password app, you'll see a permission request.
 Otherwise, you'll need to authenticate first.
 - ❌ If you're logged into the 1Password app, the app shows you a permission request.
 Otherwise, authenticate first, then you see the request.
     - *[The conditional already says when. Forcing present tense makes it clunky.]*
 
-Future tense is also fine for things that genuinely happen later, such as a scheduled deprecation or an expiring certificate.
+When in doubt, keep the original wording.
 
 ### Write to "you" the reader
 
@@ -126,17 +135,17 @@ This makes it much easier to do line-by-line reviews on GitHub.
 It also prevents contributors from adding arbitrary line-wrapping breaks in the middle of sentences, which (along with complicating the review process) can lead to a poor experience for others who may be using different window sizes or screen resolutions. 
 (If you're inclined to add line-wrapping breaks to your Markdown, please configure your IDE to automatically wrap text for you instead.)
 
-Consider reviewing a paragraph like this on GH:
+Consider reviewing a paragraph like this on GitHub:
 
-> `1` A Domain's primary responsibility is to enable you to create [public endpoints](https://ngrok.com/docs/endpoints/public-endpoints/) with a hostname matching the domain. These are called "matching endpoints". For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
+> `1` A Domain's primary responsibility is to enable you to create [public endpoints](/gateway/endpoints/public-endpoints) with a hostname matching the domain. These are called "matching endpoints". For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
 > 
 
 - ❌ This can be annoying to add suggestions to—I really want to put that period inside of the quotes in that second sentence, but because it's all on one line, I have to leave a suggestion for the entire paragraph just to propose this tiny fix. 
-And if I need to make multiple suggestions elsewhere in the paragraph, it becomes difficult to track what's changed in the GH UI.
+And if I need to make multiple suggestions elsewhere in the paragraph, it becomes difficult to track what's changed in the GitHub UI.
 
 Compare with this style:
 
-> `1` A Domain's primary responsibility is to enable you to create [public endpoints](https://ngrok.com/docs/endpoints/public-endpoints/) with a hostname matching the domain. 
+> `1` A Domain's primary responsibility is to enable you to create [public endpoints](/gateway/endpoints/public-endpoints) with a hostname matching the domain. 
 `2` These are called "matching endpoints". 
 `3` For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
 > 
@@ -207,17 +216,47 @@ Custom domains are only available on the Pay-as-you-go plan.
 </Info>
 ```
 
+### Placeholders
+
+<Tip>
+*Favor `YOUR_API_KEY` instead of `<API_KEY>`, `$API_KEY`, `{API_KEY}`, or `your-api-key`.*
+</Tip>
+
+When a code sample or command needs a value from the reader, write the placeholder in uppercase snake case with nothing around it.
+Add the `YOUR_` prefix only when the value belongs to the reader, such as their API key, domain, or port.
+Leave it off for values that belong to someone or something else, such as `CLIENT_IP`, `FRIEND_IP`, or `NGROK_PRINCIPAL_ARN`.
+In prose, put the placeholder in inline code and tell the reader where the value comes from.
+
+- ✅ `ngrok config add-authtoken YOUR_AUTHTOKEN`
+- ❌ `ngrok config add-authtoken <AUTHTOKEN>`
+    - *[In a shell, `<` and `>` are redirects, so pasting this as-is fails with a confusing error.]*
+- ❌ `curl https://$NGROK_DOMAIN/api`
+    - *[If the reader never set `NGROK_DOMAIN`, the shell silently expands it to nothing.]*
+- ❌ `"client_secret": "your_client_secret_here"`
+    - *[Lowercase placeholders look like real values and are easy to miss.]*
+
+Use the same name for the same value everywhere on a page, including the prose that tells the reader to replace it.
+
+A few cases aren't placeholders, so leave them alone:
+
+- **Credentials in environment variables:** If the page tells the reader to run `export NGROK_API_KEY=YOUR_API_KEY`, later commands can use `$NGROK_API_KEY`, which keeps the secret out of shell history.
+Don't do this for anything else.
+Put an ordinary value like a region, domain, or ID straight into the command as a placeholder, not into a shell variable the reader has to set first.
+- **Format notation:** Angle brackets are fine when prose describes the shape of a value rather than giving a command to paste, such as `localhost:<port>` or `<scheme>://<service>.<namespace>`.
+- **Traffic Policy interpolation:** `${...}` in Traffic Policy is CEL syntax, not a placeholder.
+- **Sample output and runtime text:** Don't change values in an API response, CLI output, or error message, because readers compare them with what they see.
+
 ## Grammar and mechanics
 
 ### Abbreviations and acronyms
 
-If there's a chance your reader won't recognize an abbreviation or acronym, spell if out the first time you mention it on the page. 
+If there's a chance your reader won't recognize an abbreviation or acronym, spell it out the first time you mention it on the page. 
 Then use the short version for all other references. 
 If the acronym is well known (like API or HTML), don't spell it out.
 
 ### Contractions
 
-They're great! 
+Use them.
 Don't be afraid to use them—they make your text more friendly and informal (in a good way). 
 
 - ✅ "If you're interested in using feature x…"
@@ -284,33 +323,24 @@ Name the product and the task, and put a short name in `sidebarTitle` if the sid
 - ✅ `title: Use Cursor with the AI Gateway` and `sidebarTitle: Cursor`
 - ❌ `title: Cursor`
 
-<Error>
-‼️ Do not use an `h1` / `#` tag to add a title to the page—use the `title` meta prop:
+Don't use an `h1` (`#`) heading to add a title to the page.
+Use the `title` frontmatter field instead:
 
-```yaml
----
-✅ title: Title Example
----
-```
+- ✅ `title: Title Example`
+- ❌ `# Title Example`
 
-❌ `# Title Example`
-
-Use sentence case for all other headers on the page (`h2`-`h6`):
-
-- ✅ `## Installation and setup`
-- ❌ `## Installation And Setup`
-</Error>
+Use sentence case for all other headings on the page (`h2`-`h6`), as described in [Heading capitalization](#heading-capitalization).
 
 ### Screenshots
 
 ✋ **Avoid screenshots.** 
-When screenshots go out of the date, they create a frustrating user experience. 
+When screenshots go out of date, they create a frustrating user experience. 
 Though they can be necessary, as much as possible we should avoid them in the following cases:
 
-- 💻 **Screenshots of UI for companies/services outside of ngrok**
+- **Screenshots of UI for companies/services outside of ngrok**
     - Example: Don't rely heavily on screenshots of the AWS dashboard. 
     If their UI changes, they will not update us, and our screenshots will be wrong.
-- :ngrok: **Screenshots of our dashboard UI**
+- **Screenshots of our dashboard UI**
     - As a startup, we change our UI quickly and frequently. 
     The dashboard team can't be expected to let docs know every time they make a change, so the odds of screenshots going out of date are high.
 
@@ -350,31 +380,21 @@ To refer to a button, use the button's label.
 
 Don't use directional language, such as *above* or *to the left*, to orient the reader. 
 These words won't generally make sense when a screen reader is being used. 
-If a UI element is hard to find, provide a screenshot.
+If a UI element is hard to find, name the page or menu it's on instead.
 
 - ✅ Click **Menu.**
 - ❌ In the top right corner, click the icon with the horizontal lines to open the menu.
 
 ## Vale rules
 
-<Tip>
-You can provide the [Vale Style Rules skill file](https://github.com/ngrok/ngrok-docs/tree/main/.skills/vale-style-rules.md) as context to an LLM to help you resolve Vale warnings and errors more efficiently.
-</Tip>
-
 The following sections document all Vale rules used in the ngrok documentation. 
 Vale is a prose linter that helps maintain consistency and quality across documentation.
 
-You can run vale locally with `pnpm run vale` to check your changes for style issues.
-Vale also runs automatically as part of our CI pipeline when you submit a pull request, and it will leave comments on your PR with any style issues it finds.
+You can run Vale locally with `pnpm run vale` to check your changes for style issues.
+Vale also runs on every pull request and annotates the changed files with any issues it finds.
 
-<Tip>
-Warnings versus errors:
-
-- ❌ Errors flag critical style issues that must be addressed before merging.
-  There should be no exceptions or false positives.
-- ⚠️ Warnings flag style issues that are not critical but should be addressed for consistency.
-  There may occasionally be exceptions or false positives.
-</Tip>
+Every rule is an error.
+CI fails a PR if any file it changes has a Vale finding, so fix every finding before you merge.
 
 ### Time format (AM/PM)
 
@@ -432,7 +452,6 @@ Write the description so it works with the rest of the page:
 - **Say what the reader gets from the page.**
   Mention only what the page actually covers, in words a reader new to the product would understand.
 
-- 
 ```yaml
 ---
 title: Getting Started
@@ -518,6 +537,15 @@ Capitalize the first word and proper nouns (such as ngrok-specific terms) only.
 - ❌ Configure Your API Key
 - ❌ Using traffic policies
 
+### Page title capitalization
+
+The frontmatter `title` uses title case.
+Vale flags any lowercase word in the title other than short articles, conjunctions, and prepositions, and lowercase names like ngrok.
+See [Titles and headings](#titles-and-headings) for the full rule.
+
+- ✅ `title: Getting Started with Cloud Endpoints`
+- ❌ `title: Getting started with Cloud Endpoints`
+
 ### Heading punctuation
 
 Don't put periods at the end of headings.
@@ -596,6 +624,24 @@ Use exactly one space after sentence-ending punctuation (period, question mark, 
 - ✅ This is a sentence. This is another sentence.
 - ❌ This is a sentence.  This is another sentence. (two spaces)
 - ❌ This is a sentence.This is another sentence. (no space)
+
+### UI text in bold
+
+Put the names of buttons, links, tabs, menus, and other UI elements in bold, not in quotes.
+See [Formatting names of elements](#formatting-names-of-elements).
+
+- ✅ Click **Save**.
+- ❌ Click "Save".
+- ❌ Select the "Advanced" tab.
+
+### Word list
+
+Vale replaces common nonstandard terms with the ones in the [Google developer documentation word list](https://developers.google.com/style/word-list).
+
+- ✅ email, filename, checkbox, Wi-Fi
+- ❌ e-mail, file name, check box, WiFi
+- ✅ To install the CLI, run this command.
+- ❌ In order to install the CLI, run this command.
 
 ### American spelling
 

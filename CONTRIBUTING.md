@@ -1,42 +1,56 @@
 # Contributing to the ngrok Documentation
 
-Thank you for your interest in contributing to the ngrok documentation! We welcome contributions from the community and are grateful for your help in making our documentation better.
+Thank you for your interest in contributing to the ngrok documentation.
+The docs team welcomes contributions from the community and is grateful for your help in making the docs better.
 
-# Getting Started
+All contributors must follow the [code of conduct](CODE_OF_CONDUCT.md).
 
-To get started, fork the ngrok documentation repository on GitHub and clone your fork locally. ngrok docs is built using mintlify. Use the instructions in [README.md](README.md) to set up your local environment. The documentation is written in Markdown and organized into directories by topic.
+## Getting started
 
-# Making Changes
+Fork the repository on GitHub and clone your fork locally, or create a branch if you have write access.
+Follow the [README](README.md) to set up your local environment.
 
-To make changes to the documentation, edit the relevant Markdown files in your local clone of the repository. If you're unsure which files to edit, you can use the GitHub search functionality to find the relevant files.
+The site is built with [Mintlify](https://mintlify.com/docs/), and every page is an `.mdx` file.
+The README covers how file paths map to URLs, how to add pages to the sidebar in `docs.json`, how to add redirects, and which files are generated and shouldn't be edited by hand.
 
-When making changes, please follow the Markdown style guide and try to keep your changes concise and to the point. If you're making significant changes or adding new content, please consider including examples or other resources to help readers understand the topic better.
+## Making changes
 
-Once you have finished making your changes, we recommend you run a local build with mintilify (command pnpm run dev) to ensure your contribution will not present errors with links or build. After a successful build, push them to your fork on GitHub and create a pull request to submit your changes for review.
+Follow the [style guide](https://ngrok.com/docs/style-guide) when you write or edit docs.
+If you're unsure which file to edit, search the repository for text from the page.
 
-# Code of Conduct
+Before you open a pull request, run `pnpm run dev` and check your changes at `http://localhost:3333/`.
+Run `pnpm run test-links` to catch broken links.
 
-We ask that all contributors follow our [code of conduct](CODE_OF_CONDUCT.md) when contributing to the documentation. This code of conduct outlines our expectations for behavior and helps ensure that the ngrok community is a welcoming and inclusive place for everyone.
+When you add a page, add it to the navigation in `docs.json`.
+When you delete or move a page, add a redirect from its old path in `docs.json`.
+CI fails a PR that skips either step.
 
-# Configuration Files:
+### Error pages
 
-Several configuration files control various aspects of the documentation build process and behavior. These include:
+The pages in `errors/` are generated from data in the ngrok monorepo, so don't edit them directly.
+To change the explanation on an error page, edit its file in `custom/errors/` and run `pnpm run generate-error-pages`.
 
-- .gitignore: Specifies files or patterns to be excluded from version control.
-- CODE_OF_CONDUCT.md: Outlines the expected behavior when contributing.
-- CONTRIBUTING.md : Guidelines for the contributors who are willing to contribute.
-- LICENSE.md: Defines the license under which the documentation is distributed.
-- README.md: Provides general information about the project.
-- package.json: Defines project dependencies and build scripts.
-- pnpm-lock.yaml: Lock file for the pnpm package manager, ensuring consistent dependencies.
-- docs.json: Defines the navigation structure, redirects, metadat, and more for the documentation website.
+## Pull request process
 
-# Adding New Content
+1. **Open your PR as a draft.**
+   CI checks, including Vale linting, link checks, and Traffic Policy validation, run on drafts, so you can fix any failures before anyone reviews.
+   Mintlify also builds a preview deployment you can use to check your changes.
+1. **Mark the PR ready for review when you're done writing.**
+   When you do, the style guide bot edits the changed pages to follow the style guide and pushes an "Apply style guide" commit to your branch.
+   Pull or rebase onto that commit before you push anything else.
+   The bot runs only when you mark the PR ready, not on commits you push afterward.
+   Finish your writing and revisions before you mark the PR ready, so the bot styles your final changes.
+   To run the bot again, convert the PR back to a draft, then mark it ready for review again.
+   The bot doesn't run on PRs from forks.
+1. **Wait for review.**
+   Marking the PR ready for review also requests reviews from the docs maintainers listed in [`CODEOWNERS`](.github/CODEOWNERS).
+   They may suggest changes or make additional edits to your PR so that it meets the docs standards.
+1. **Merge.**
+   Once a maintainer approves the PR and all checks pass, you're free to merge it into `main` at any time.
+   Merged changes deploy to the live docs automatically.
+   If you opened the PR from a fork, a maintainer merges it for you.
 
-- To add new content (such as a guide or an example), create a new MDX file in the appropriate directory.
-  Update the docs.json file to add the new content to the navigation sidebar if applicable.
-
-# Tracking calls to action
+## Tracking calls to action
 
 PostHog autocapture records clicks on the docs, but Mintlify doesn't expose its PostHog client, so pages can't call `posthog.capture()`.
 To make a call to action (CTA) countable, such as a prompt box, an MCP or skills link, or a copy-for-agent button, tag it with `data-ph-capture-attribute-*` attributes.
@@ -53,16 +67,8 @@ An attribute on a wrapper element applies to every click inside it.
 The page comes from the event's `$current_url`.
 Mintlify tabs need no attribute: their autocapture events include the tab's `id`, which Mintlify builds from the tab title.
 
-# Modifying Error Pages
+## Support
 
-- Error pages for the website are typically managed within the errors directory using React components. Modifying these directly for documentation changes is not recommended. If you encounter an error page issue, report it as a separate issue.
-
-# Review process
-
-Once you have submitted your pull request, the ngrok documentation team will review your changes and provide feedback or suggestions for improvement. We may also make additional changes to your pull request to ensure that it meets the standards of the ngrok documentation.
-
-Once your pull request has been reviewed and any necessary changes have been made, it will be merged into the main ngrok documentation repository.
-
-# Thank you!
-
-Thank you for contributing to the ngrok documentation! Your help is greatly appreciated and will make our documentation better for everyone.
+This repository is for the ngrok documentation only.
+To report a problem with the docs, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+For help with ngrok itself, visit [ngrok support](https://ngrok.com/support).
