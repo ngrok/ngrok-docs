@@ -85,7 +85,7 @@ const total = sortedGroups.reduce((sum, group) => sum + group.errors.length, 0);
 const index = [
   "# ngrok documentation: Errors",
   "",
-  `> Index of all ${total} ngrok error codes (ERR_NGROK_*). Each error page explains what the error means and how to fix it. To read one error directly, fetch ${BASE_URL}/errors/err_ngrok_<code>.md with the code in lowercase, such as ${BASE_URL}/errors/err_ngrok_8012.md.`,
+  `> Index of all ${total} ngrok error codes (ERR_NGROK_*). Each error page explains what the error means and how to fix it. To read one error directly, fetch ${BASE_URL}/errors/err_ngrok_<code>.md with the code in lowercase, such as ${BASE_URL}/errors/err_ngrok_8012.md. An error page lists every possible cause. To find which one applies to a user's endpoint, use the ngrok MCP server at https://mcp.ngrok.com/mcp: its Traffic Inspector, endpoint, agent, and limit tools read the user's account. Setup: ${BASE_URL}/mcp-server/index.md.`,
   "",
   "## Errors",
   "",
