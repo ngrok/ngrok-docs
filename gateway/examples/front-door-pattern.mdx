@@ -1,27 +1,14 @@
 ---
 title: Implement the 'Front Door' Pattern
 sidebarTitle: The Front Door Pattern
-description: By using Cloud Endpoint and internal Agent Endpoints together, you loosely double your gateway and services for extra flexibility.
+description: Put a public Cloud Endpoint in front of a private internal Agent Endpoint, then route a second service behind the same hostname.
 ---
 
 import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
 import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
 import TryOut from "/snippets/gateway/_try-out.mdx";
-import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
 
-The Front Door pattern is a common API gateway design where a single public endpoint serves as the centralized entrance to your upstream services.
-
-<YouTubeEmbed videoId="SNIM9usC_Wo" title="How ngrok's front door pattern protects developer localhost tunnels." />
-
-Why use this pattern? It creates a clear boundary between your public-facing gateway and your internal services and creates a consistent interface for exposing them to the public internet.
-This simplifies how you manage ingress, helps you route traffic to multiple services, and gives you a unified place to apply gateway-wide policies like authentication, rate limiting, and more.
-
-With this pattern, you can:
-
-- Host any number of services under a single hostname (for example, `your-company.com`) by routing via path, subdomain, headers, or any other [Traffic Policy variable](/gateway/traffic-policy/variables).
-- Apply certain policies like authentication at your gateway, then layer in other policies for specific services.
-- Prevent your services or their host systems from being exposed to the public internet.
-- Give infrastructure and platform teams control over creating consistent global policy while also allowing developers to manage how traffic reaches their services.
+This guide sets up the [front door pattern](/gateway/front-door/): a public Cloud Endpoint that receives all traffic for your domain and forwards it to your service on a private internal Agent Endpoint.
 
 <Steps titleSize="h2">
   <Step title="Create an endpoint for your service">
@@ -53,7 +40,7 @@ With this pattern, you can:
       - actions:
           - type: forward-internal
             config:
-              url: http://service.internal
+              url: https://service.internal
     ```
 
     <Info title="What's happening here?">
@@ -85,13 +72,13 @@ on_http_request:
     actions:
       - type: forward-internal
         config:
-          url: http://service.internal
+          url: https://service.internal
   - expressions:
       - "req.url.path.contains('/two')"
     actions:
       - type: forward-internal
         config:
-          url: http://service-two.internal
+          url: https://service-two.internal
 ```
 
 <Info title="What's happening here?">
