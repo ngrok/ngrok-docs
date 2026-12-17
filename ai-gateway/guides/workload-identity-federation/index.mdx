@@ -1,0 +1,177 @@
+---
+title: Workload Identity Federation
+sidebarTitle: Overview
+description: Let Anthropic, OpenAI, Google Vertex AI, or your own API trust short-lived tokens that ngrok signs for your account, so ngrok.ai stores no provider secret.
+---
+
+import { ErrorEntries, ErrorEntry } from "/snippets/ErrorEntry.jsx";
+
+A [provider key](/ai-gateway/guides/attaching-provider-keys) can hold a workload identity instead of an API key.
+The provider trusts short-lived tokens that ngrok signs for your account, so ngrok stores no secret for the key.
+
+Use workload identity federation when:
+
+- you don't want a long-lived API key stored outside your provider account
+- your organization doesn't allow long-lived API keys
+- you want to grant and revoke ngrok's access with your provider's own tools, such as a federation rule or an IAM binding
+
+## How it works
+
+For each request, ngrok signs a JWT for your account.
+The provider checks the signature against the public keys that ngrok publishes at the issuer.
+
+1. You set up the provider once to trust ngrok's issuer and your account's subject.
+1. Your app sends a request to the AI Gateway.
+1. ngrok signs a JWT that contains the issuer, your account's subject, and the provider's audience.
+1. The provider checks the JWT and returns a short-lived access token. A custom provider's API checks the JWT itself.
+1. ngrok sends the request to the provider with that token.
+
+For a custom provider, no token exchange runs.
+ngrok sends the JWT itself on every request, and your API checks it.
+
+## Before you begin
+
+Every provider needs the same two values from ngrok:
+
+| Value | What it is |
+|---|---|
+| `https://wif.ngrok.ai` | The **issuer**. Its public keys are at `https://wif.ngrok.ai/.well-known/jwks.json`. Its discovery document is at `/.well-known/openid-configuration`. |
+| `ngrok:ai-gateway:account:<YOUR_ACCOUNT_ID>` | The **subject** of each token that ngrok signs for your account. `<YOUR_ACCOUNT_ID>` is your ngrok account ID, which starts with `ac_`. |
+
+Each provider's [Add workload identity key](https://app.ngrok.ai/providers) dialog shows both values with copy buttons.
+To get them with the API, see [Get your issuer and subject with the API](/ai-gateway/guides/workload-identity-federation/token-reference#get-your-issuer-and-subject-with-the-api).
+
+<Warning>
+Trust only this exact subject.
+Every ngrok account's subject starts with `ngrok:ai-gateway:account:`.
+So a wildcard or a prefix match also trusts other ngrok accounts.
+If the provider trusts other accounts, ngrok [doesn't save the key](#what-ngrok-checks-when-you-save-a-key).
+</Warning>
+
+## Set up a provider
+
+Each provider has its own setup guide:
+
+- [Anthropic](/ai-gateway/guides/workload-identity-federation/anthropic)
+- [OpenAI](/ai-gateway/guides/workload-identity-federation/openai)
+- [Google Vertex AI](/ai-gateway/guides/workload-identity-federation/google-vertex-ai)
+- [Custom providers](/ai-gateway/guides/workload-identity-federation/custom-providers)
+
+## Test connection
+
+In the dashboard, open the key's **Workload identity** dialog from its actions menu, or go to `https://app.ngrok.ai/providers/<PROVIDER_ID>/keys/<YOUR_KEY_ID>/workload-identity`.
+Click **Test connection**.
+With the API, call `POST /provider-keys/<YOUR_KEY_ID>/test`:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys/<YOUR_KEY_ID>/test \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY"
+```
+
+```json
+{ "replayAccepted": false }
+```
+
+| Result | Meaning |
+|---|---|
+| **Connected** | The provider trusts this account and refuses other ngrok accounts. |
+| **Connected, but the provider accepted a token twice** (`replayAccepted: true`) | The provider doesn't block replayed tokens, so a stolen token works until it expires. Turn the replay check on at the provider if it has one. Always false for a custom provider. |
+| **Connection failed** | The check failed. The message names the cause. See [Troubleshooting](#troubleshooting). |
+
+## What ngrok checks when you save a key
+
+Creating a key, saving its settings, and [Test connection](#test-connection) run the same check.
+ngrok saves nothing until it passes.
+
+1. ngrok sends your account's token.
+   The provider must accept it, and ngrok then makes one call with the result: Anthropic and OpenAI list models, Google checks `aiplatform.endpoints.predict` on the project, and a custom provider's API answers the check URL.
+1. ngrok sends the same token again.
+   A provider that blocks replayed tokens refuses it.
+   When the provider accepts it, the check still passes with a warning.
+   ngrok skips this step for custom providers, because it sends each token to them only once.
+1. ngrok sends tokens for two ngrok accounts that don't exist.
+   One shares the first half of your account ID, to catch a prefix match.
+   The other is random.
+   The provider must refuse both.
+   When it accepts one, ngrok refuses to save the key.
+
+<Note>
+Each check leaves up to three refused attempts in the provider's logs: the replayed token and the two other accounts.
+A custom provider's API sees two.
+These refusals mean the check worked.
+Look in the Anthropic authentication history, the logs of your OpenAI organization, the Google Cloud audit logs for the Security Token Service, or the logs of your API.
+</Note>
+
+An account can run five checks in a row, and then one a minute.
+The check runs only when you save or test a key, so run [Test connection](#test-connection) after you change anything at the provider.
+
+## Change key settings
+
+A workload identity key holds no secret, so there's nothing to rotate.
+To point it at another rule, service account, or check URL, open the key's **Workload identity** dialog from its actions menu, or go to `https://app.ngrok.ai/providers/<PROVIDER_ID>/keys/<YOUR_KEY_ID>/workload-identity`.
+Change **Settings** and click **Check and save**.
+ngrok runs the [check](#what-ngrok-checks-when-you-save-a-key) again before it saves.
+
+With the API, [rotate the key](/ai-gateway/api-reference/provider-keys/rotate) with its name and the new `workloadIdentity`.
+The key ID doesn't change, so your configurations keep working:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys/<YOUR_KEY_ID>/rotate \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "OpenAI WIF",
+    "workloadIdentity": {
+      "identityProviderId": "idp_abc123",
+      "serviceAccountId": "user-def456"
+    }
+  }'
+```
+
+## Troubleshooting
+
+Each error links to its page in the error reference, which has more detail.
+
+### Errors when you save or test a key
+
+<ErrorEntries>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_WORKLOAD_IDENTITY_CONFIG_INVALID" cause="A field is missing or has the wrong form. For Vertex AI, it also means the provider has an endpoint that isn't a Vertex AI host.">
+Fix the field that the message names.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_CREDENTIAL_TYPE_NOT_ALLOWED" cause="The provider doesn't take a workload identity key.">
+Use a provider that `GET /workload-identity` lists.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_WORKLOAD_IDENTITY_REFUSED" cause="The provider refused your account's token. The message includes the provider's reason.">
+Check the issuer, the exact subject, and the rule or mapping at the provider, and its logs.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_WORKLOAD_IDENTITY_RULE_NOT_ALLOWED" cause="The provider accepted a token for a different ngrok account, so any ngrok account could use your provider account.">
+Change the rule to trust only your exact subject.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_WORKLOAD_IDENTITY_CHECK_RATE_LIMITED" cause="The account ran too many checks.">
+Wait one minute, then try again.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_PROVIDER_KEY_WORKLOAD_IDENTITY_UNAVAILABLE" cause="The provider didn't answer the check.">
+Try again in a few minutes.
+</ErrorEntry>
+</ErrorEntries>
+
+### Errors from requests
+
+<ErrorEntries>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_WORKLOAD_IDENTITY_REFUSED" cause="The provider refused the token, for example after the rule changed.">
+Restore the rule, then run Test connection.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_WORKLOAD_IDENTITY_HOST_NOT_ALLOWED" cause="The request went to an origin that the key can't reach, such as a custom provider URL other than the check URL's origin.">
+Save the key's settings with a check URL on the new origin.
+</ErrorEntry>
+<ErrorEntry code="ERR_NGROK_AI_GATEWAY_WORKLOAD_IDENTITY_TOKEN_UNAVAILABLE" cause="The provider didn't issue an access token.">
+Retry the request.
+</ErrorEntry>
+</ErrorEntries>
+
+## Next steps
+
+- [Workload identity token reference](/ai-gateway/guides/workload-identity-federation/token-reference)
+- [Bring your own provider key](/ai-gateway/guides/attaching-provider-keys)
+- [Custom providers](/ai-gateway/concepts/custom-providers)
+- [Amazon Bedrock IAM roles](/ai-gateway/providers/bedrock#use-an-iam-role)

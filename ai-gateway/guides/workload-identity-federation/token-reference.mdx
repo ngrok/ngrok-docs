@@ -1,0 +1,113 @@
+---
+title: Workload Identity Token Reference
+sidebarTitle: Token reference
+description: The claims, audiences, and lifetimes of the JWTs that ngrok signs for workload identity federation, and how to read your issuer and subject from the API.
+---
+
+ngrok signs each token with RS256 and an RSA key of 3072 bits or more.
+The `kid` in the header identifies the key.
+Get the keys from `https://wif.ngrok.ai/.well-known/jwks.json`.
+This token comes from a request that a personal access token sent:
+
+```json
+// Header
+{
+  "alg": "RS256",
+  "kid": "<KEY_ID>"
+}
+// Payload
+{
+  "iss": "https://wif.ngrok.ai",
+  "sub": "ngrok:ai-gateway:account:<YOUR_ACCOUNT_ID>",
+  "aud": ["https://api.openai.com/v1"],
+  "iat": 1797465600,
+  "nbf": 1797465600,
+  "exp": 1797467400,
+  "jti": "q8Xv0b3m6Kc1n2Yw9ZtRfA",
+  "provider_key_id": "aigpk_...",
+  "credential_kind": "pat",
+  "user_id": "..."
+}
+```
+
+Anthropic, OpenAI, and Google check the standard claims for you.
+Use these tables when your own API verifies the token, as a [custom provider](/ai-gateway/guides/workload-identity-federation/custom-providers) does.
+
+## Standard claims
+
+| Claim | Value | Check it |
+|---|---|---|
+| `iss` | `https://wif.ngrok.ai` | Yes. Match it exactly. |
+| `sub` | `ngrok:ai-gateway:account:<YOUR_ACCOUNT_ID>` | Yes. Match it exactly. Don't use a wildcard or a prefix match. |
+| `aud` | A JSON array with one value: the provider's audience. See [Audience by provider](#audience-by-provider). | Yes. Check for your API's origin. |
+| `exp` | 30 minutes after `iat`, or 10 minutes for a custom provider. See [Token lifetime](#token-lifetime). | Yes. |
+| `nbf` | The same as `iat`. | Yes, with a small allowance for clock skew. |
+| `iat` | The time ngrok signed the token. | Optional. |
+| `jti` | A random ID, new for each token. | Optional. A provider that refuses a `jti` it has already seen blocks a replayed token. |
+
+## ngrok claims
+
+| Claim | Value | Check it |
+|---|---|---|
+| `provider_key_id` | The ID of the provider key, such as `aigpk_...`. | Optional. Check it to trust only one key. The ID exists only after you create the key, so add this condition afterwards and run [Test connection](/ai-gateway/guides/workload-identity-federation#test-connection). |
+| `credential_kind` | How the caller authenticated to ngrok. | No. See [Caller claims](#caller-claims). |
+| `access_key_id` | The ID of the AI Gateway key on the request. Only when the request has one. | No. See [Caller claims](#caller-claims). |
+| `user_id` | The user who made the request. Only for personal access token callers. | No. See [Caller claims](#caller-claims). |
+
+## Get your issuer and subject with the API
+
+`GET /workload-identity` returns your issuer, your subject, and the providers that take a workload identity key:
+
+```bash
+curl https://api.ngrok.ai/workload-identity \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY"
+```
+
+```json
+{
+  "issuer": "https://wif.ngrok.ai",
+  "subject": "ngrok:ai-gateway:account:<YOUR_ACCOUNT_ID>",
+  "providers": [
+    { "provider": "anthropic", "audience": "https://api.anthropic.com" },
+    { "provider": "openai", "audience": "https://api.openai.com/v1" },
+    { "provider": "my-api" }
+  ]
+}
+```
+
+A custom provider shows up only after you create it, and it has no `audience`, because each key's audience is its endpoint's origin.
+
+## Audience by provider
+
+| Provider | `aud` |
+|---|---|
+| Anthropic | `https://api.anthropic.com`. Don't add a claim condition for it. Anthropic checks it itself, and a condition fails on the array. |
+| OpenAI | `https://api.openai.com/v1` |
+| Google Vertex AI | `https://iam.googleapis.com/<POOL_PROVIDER_RESOURCE_NAME>` |
+| Custom provider | The https origin of the endpoint, for example `https://api.example.com`. The host is in lower case, port 443 is left out, and any other port stays, such as `https://api.example.com:8443`. |
+
+## Caller claims
+
+`credential_kind`, `access_key_id`, and `user_id` identify the caller.
+Use them in logs, not in a rule.
+They change with the caller:
+
+- Every request carries `credential_kind`.
+- A request from an AI Gateway key also carries `access_key_id`.
+- A request with a personal access token also carries `user_id`.
+- The [check](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key) that runs when you save a key from the dashboard carries `credential_kind` and `user_id`.
+  If you use an AI Gateway API key, it carries no caller claims.
+
+A rule that requires a caller claim can pass the check and then refuse live requests, or the reverse.
+
+## Token lifetime
+
+| Provider | JWT lifetime | Reuse |
+|---|---|---|
+| Anthropic, OpenAI, Google Vertex AI | 30 minutes | ngrok trades the JWT for the provider's access token and caches it. It gets a new one about 5 minutes before the token expires, and right away when the provider answers 401 or 403. |
+| Custom provider | 10 minutes | ngrok signs a new JWT for every request and caches nothing. |
+
+## Next steps
+
+- [Workload Identity Federation](/ai-gateway/guides/workload-identity-federation)
+- [Custom providers](/ai-gateway/guides/workload-identity-federation/custom-providers)
