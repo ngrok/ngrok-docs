@@ -1,0 +1,80 @@
+---
+title: Use Atlarix with the AI Gateway
+sidebarTitle: Atlarix
+description: Connect the Atlarix coding agent to the ngrok AI Gateway as your own endpoint to reach any model in the catalog with one access key.
+---
+
+[Atlarix](https://atlarix.dev) is a coding agent that runs as a desktop app, a CLI, and an extension for VS Code and other editors.
+It reaches the AI Gateway as a provider of your own, and it reads its model list from the gateway, so one access key covers every model that key can call.
+
+## What you'll need
+
+- [Atlarix](https://atlarix.dev/download) installed, and signed in.
+- An [access key](/ai-gateway/concepts/access-keys) from [app.ngrok.ai](https://app.ngrok.ai).
+
+## Add the gateway as a provider
+
+Atlarix shares providers between the desktop app, the CLI, and the editor extension, so add the gateway in one of them.
+
+<Tabs>
+  <Tab title="Desktop app">
+    1. In the sidebar, open **Integrations** > **Models & providers**, then click **Add custom provider**.
+    1. Fill in the form:
+       - **Provider ID**: `ngrok`
+       - **Display Name**: `ngrok AI Gateway`
+       - **API format**: **OpenAI-compatible**
+       - **API Base URL**: `https://gateway.ngrok.ai/v1`
+    1. Click **Add Provider**.
+    1. Click the new **ngrok AI Gateway** card, paste your access key as its API key, and click **Save Key**.
+  </Tab>
+  <Tab title="CLI">
+    1. Run `atlarix` in a project folder.
+    1. Run `/connect`, choose **Other: your own endpoint…**, then **OpenAI-compatible**.
+    1. Fill in the prompts:
+       - **Name**: `ngrok AI Gateway`
+       - **Base URL**: `https://gateway.ngrok.ai/v1`
+       - **API key**: your access key, such as `ng-xxxxx-g1-xxxxx`
+  </Tab>
+  <Tab title="Editor extension">
+    1. Open the Atlarix view in VS Code, Cursor, Kiro, or Windsurf.
+    1. Click the gear for **Settings**, then **Models & keys**, then **+ Add** next to **Providers**.
+    1. Choose **Your own endpoint**, select the **OpenAI-compatible** format, and enter `https://gateway.ngrok.ai/v1` as the base URL and your access key as the key.
+  </Tab>
+</Tabs>
+
+Atlarix checks the key with the gateway before it saves it, then reads the models your access key can call from `GET /v1/models`.
+The list shows full catalog IDs such as `openai/gpt-5.5`, plus your [virtual models](/ai-gateway/guides/virtual-models).
+
+## Test the connection
+
+Pick one of the gateway's models from the model picker under the message box, or run `/model` in the CLI, and send a prompt:
+
+<Prompt description="Explain what a hash map is in two sentences." actions={["copy"]}>
+  Explain what a hash map is in two sentences.
+</Prompt>
+
+To test from a script instead, run a single task with the headless CLI:
+
+```bash
+export NGROK_AI_GATEWAY_KEY="ng-xxxxx-g1-xxxxx"
+atlarix run --workspace . \
+  --prompt "Explain what a hash map is in two sentences." \
+  --provider-url https://gateway.ngrok.ai/v1 \
+  --model openai/gpt-5.5 \
+  --api-key "$NGROK_AI_GATEWAY_KEY"
+```
+
+Confirm the request in AI Gateway [observability](/ai-gateway/observability) in [app.ngrok.ai](https://app.ngrok.ai).
+
+## Use the Anthropic format for Claude models
+
+Coding agents work best with models that serve their own API format.
+To send Claude models the Anthropic Messages format, add a second provider the same way, but choose the **Anthropic** API format.
+Enter `https://gateway.ngrok.ai/v1` as the base URL: Atlarix adds `/messages` to it.
+
+## Next steps
+
+- [Use a model you run yourself](/ai-gateway/guides/use-a-model-you-run-yourself): Reach a model on your own machine, such as Ollama or vLLM
+- [Restrict providers and models](/ai-gateway/guides/restrict-providers-and-models): Scope what an access key can call
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models): Try another model when the first one fails
+- [Observability](/ai-gateway/observability): See which model served each request
