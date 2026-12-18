@@ -1,0 +1,102 @@
+---
+title: OAuth and Connected Apps for the ngrok MCP Server
+sidebarTitle: OAuth and Connected Apps
+description: Choose what an MCP client can do in your ngrok account, review its permissions, and revoke access in Connected Apps.
+---
+
+When you sign in to the [ngrok MCP server](/mcp-server) with OAuth, you choose what an app like Claude Code or Codex can do on your behalf.
+You can review or revoke that access in [Connected Apps](https://dashboard.ngrok.com/connected-apps).
+
+## Authorize an app
+
+1. Follow the [MCP quickstart](/mcp-server#quickstart) for your client and sign in to ngrok with a verified email address.
+   If ngrok asks you to choose an account, select the one you want the app to access.
+2. In your browser, check the app name and account on the consent screen.
+   If you didn't start this request or don't recognize the app, click **Cancel**.
+3. Choose the [permissions](#choose-permissions) the app needs and click **Authorize**.
+4. Back in your client, ask "Which ngrok account am I signed in to?"
+   Check that the account and role in the answer match what you expect.
+
+## Choose permissions
+
+Each permission corresponds to an OAuth scope.
+Your [role](/iam/rbac) limits which scopes you can grant in the selected account.
+If your role allows only some of the requested permissions, expand the warning to see which ones you can't grant.
+
+| Option | What you grant |
+| --- | --- |
+| **All requested permissions** | Every permission the app requests that your role allows. |
+| **Read-only** | Only the requested read permissions. This option appears when the request includes both read and write access. |
+| **Custom permissions** | The permissions you select for each resource. Select at least one to continue. |
+
+For example, to let the app list endpoints without changing them, choose **Custom permissions** and leave only **Read** selected for **Endpoints**.
+Listing endpoints needs `endpoints:read`.
+Updating a Cloud Endpoint needs both `endpoints:read` and `endpoints:write`.
+See [Tools by scope](/mcp-server/tools#tools-by-scope) to check what each permission unlocks.
+
+<Warning>
+Read access can expose sensitive data.
+For example, if you use full capture in [Traffic Inspector](/obs/traffic-inspection), an app with `events:read` can see captured request headers and bodies.
+</Warning>
+
+### When ngrok asks again
+
+ngrok remembers your choices for each app and account.
+You see the consent screen again when the app requests more permissions, explicitly asks for consent, or sends you back to a local address such as `localhost` after sign-in.
+
+If a tool reports `insufficient_scope` and your client doesn't prompt you, sign in to ngrok again from the client.
+Review any **New** permissions before you approve them.
+If your role doesn't allow a required permission, ask an account administrator for help.
+
+If you turn off a permission you previously granted, click **Authorize and update access** to confirm the change.
+You'll need to reconnect the app on other devices.
+
+## Review or disconnect an app
+
+1. In the dashboard, switch to the account you used to authorize the app.
+2. Under **Identity & Access**, open [Connected Apps](https://dashboard.ngrok.com/connected-apps).
+   Select the app to see when you connected it and review **Permissions** by resource.
+3. To revoke access, click **Disconnect**.
+   In the dialog, click the button that names the app, such as **Disconnect Claude Code**.
+   The app disappears from the list.
+
+Disconnecting revokes all the permissions you granted the app in this account, across all your devices.
+The app can't refresh its tokens after you disconnect it.
+**An access token the app already has can still work for up to 15 minutes.**
+
+To choose a different set of permissions, reconnect from the app.
+If you used a personal access token instead of OAuth, [revoke the token](/iam/access-tokens#manage-access-tokens) separately.
+
+## What account administrators can control
+
+Administrators can [assign roles](/iam/rbac) to limit what each member can grant.
+They can't allow or block specific apps for the account, review another member's connections, or disconnect an app on another member's behalf.
+Each member manages their own connections in **Connected Apps**.
+
+## Availability and session limits
+
+All ngrok plans include the MCP server, even the Free plan.
+Your plan's [usage limits and pricing](https://ngrok.com/pricing) apply to resources the app uses.
+For [service users](/iam/service-users), use an [access token](/mcp-server#clients-without-oauth).
+
+OAuth access tokens last 15 minutes.
+Your client can refresh them automatically.
+Each refresh token lasts up to 24 hours.
+ngrok replaces it each time your client uses it.
+After seven days, you need to sign in again even if your client refreshes regularly.
+
+## OAuth discovery for client developers
+
+| Metadata | URL |
+| --- | --- |
+| MCP resource and supported scopes (RFC 9728) | `https://mcp.ngrok.com/.well-known/oauth-protected-resource/mcp` |
+| Authorization and token endpoints (RFC 8414) | `https://login.ngrok.com/.well-known/oauth-authorization-server` |
+
+Use the authorization code flow with PKCE (`S256`) and no client secret.
+Set `resource` to `https://mcp.ngrok.com/mcp` in the authorization and token requests.
+
+If you don't have a registered client ID, use the HTTPS URL of a Client ID Metadata Document (CIMD) as your `client_id`.
+Set the document's `client_id` to that same URL and list your callbacks in `redirect_uris`.
+Use an HTTPS callback on the same origin as the document or a local callback such as `http://127.0.0.1/callback`.
+To request refresh tokens, include both `authorization_code` and `refresh_token` in `grant_types`.
+ngrok doesn't support dynamic client registration.
