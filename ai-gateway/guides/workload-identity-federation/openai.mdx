@@ -1,0 +1,84 @@
+---
+title: Use Workload Identity Federation with OpenAI
+sidebarTitle: OpenAI
+description: Set up an OpenAI workload identity provider that trusts tokens ngrok signs for your account, then add an OpenAI key to ngrok.ai with no API key.
+---
+
+Set up OpenAI to trust tokens that ngrok signs for your account, then add a workload identity key in ngrok.
+For how it works and what ngrok checks, see [Workload Identity Federation](/ai-gateway/guides/workload-identity-federation).
+
+## Before you begin
+
+Get your issuer and subject from the [Add workload identity key](https://app.ngrok.ai/providers/openai/keys/new?auth=workload_identity) dialog, or see [Before you begin](/ai-gateway/guides/workload-identity-federation#before-you-begin).
+
+<Warning>
+Trust only your exact subject.
+Every ngrok account's subject starts with `ngrok:ai-gateway:account:`, so a wildcard or a prefix match also trusts other ngrok accounts, and ngrok refuses to save the key.
+</Warning>
+
+Setting up OpenAI takes two steps:
+
+1. [Configure OpenAI](#configure-openai): trust ngrok's issuer, then map your subject to a service account.
+1. [Configure ngrok](#configure-ngrok): add a provider key with the IDs from OpenAI.
+
+## Configure OpenAI
+
+Follow OpenAI's [workload identity federation guide](https://developers.openai.com/api/docs/guides/workload-identity-federation) with these values:
+
+| Setting | Value |
+|---|---|
+| Provider type | OpenID Connect (OIDC) |
+| Issuer | `https://wif.ngrok.ai` |
+| Audience | `https://api.openai.com/v1` |
+| Keys | Read from the issuer, not an uploaded JWKS. |
+| Mapping | `sub` equals `ngrok:ai-gateway:account:YOUR_ACCOUNT_ID`. Don't use a trailing wildcard or an expression that changes the subject. |
+| Service account | A service account in the project that ngrok must send requests to. It must have permission to request models and list models, because the check from ngrok lists models. |
+
+## Configure ngrok
+
+<Steps>
+  <Step title="Add the key">
+    Open the [Add workload identity key](https://app.ngrok.ai/providers/openai/keys/new?auth=workload_identity) dialog.
+  </Step>
+  <Step title="Enter the provider's IDs">
+    Enter the identity provider ID and the service account ID from OpenAI.
+  </Step>
+  <Step title="Check and add">
+    Click **Check and add**.
+    ngrok [checks the setup](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key) before it saves the key.
+    When the check fails, the dialog shows the provider's reason.
+    See [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting).
+
+    The check leaves a few refused attempts in the provider's logs.
+    They're expected.
+    See [What ngrok checks when you save a key](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key).
+  </Step>
+</Steps>
+
+| Dashboard field | API field | Value |
+|---|---|---|
+| **Identity provider ID** | `identityProviderId` | The ID of the workload identity provider that trusts ngrok's issuer, such as `idp_abc123`. |
+| **Service account ID** | `serviceAccountId` | The ID of the service account that the mapping names, such as `user-abc123`. |
+
+With the API:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "providerId": "openai",
+    "credentialType": "workload_identity",
+    "name": "OpenAI WIF",
+    "workloadIdentity": {
+      "identityProviderId": "idp_abc123",
+      "serviceAccountId": "user-abc123"
+    }
+  }'
+```
+
+## Next steps
+
+- [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting)
+- [Workload identity token reference](/ai-gateway/guides/workload-identity-federation/token-reference)
+- [OpenAI workload identity federation](https://developers.openai.com/api/docs/guides/workload-identity-federation)
