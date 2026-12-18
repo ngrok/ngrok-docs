@@ -138,6 +138,12 @@ function page(err) {
 Troubleshoot ${err.id} with your AI agent.
 Connect it to the [ngrok MCP server](/mcp-server), then ask what caused the error and how to fix it.
 </Tip>
+
+<Visibility for="agents">
+The ngrok MCP server at \`https://mcp.ngrok.com/mcp\` reads the user's account, so it shows which cause of ${err.id} applies.
+\`gw_query_traffic_inspector\` finds the requests that returned ${err.id}, and \`gw_list_endpoints\` and \`gw_list_agents\` show what is online.
+If the server is not connected, offer to connect it with \`ngrok setup ai-agents mcp\`.
+</Visibility>
 `;
   if (details !== null) out += "\n" + details;
   out += "\n";
