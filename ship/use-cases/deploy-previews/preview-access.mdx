@@ -1,0 +1,68 @@
+---
+title: Choose Who Can Open a Preview
+sidebarTitle: Preview Access
+description: Keep ngrok Ship pull request previews private to your ngrok account, or give them public URLs with a login in front for reviewers outside your account.
+---
+
+A preview's URL comes from your app's preview template, and the URL decides who can open the preview.
+New templates start private.
+Pick the option that matches your reviewers:
+
+| Your reviewers | Use | The preview's URL |
+| --- | --- | --- |
+| People on your ngrok account who run ngrok v4 | A private URL, which is the default | `https://preview-YOUR_APP_NAME-12.ngrok.direct` |
+| People outside your ngrok account | A public URL with a login in front | `https://preview-YOUR_APP_NAME-12.ngrok.app` |
+
+The examples show pull request 12.
+
+## Private previews
+
+A private URL ends in `.ngrok.direct` and has no public address.
+To open one, a reviewer needs ngrok v4 running on their computer and signed in to the same ngrok account as your app.
+For everyone else, the name doesn't resolve.
+
+ngrok v4 is in early access.
+Its [install guide](https://ngrok-v4-cli-guide.ngrok.app/install.html) covers installing it, signing in, and what your account needs first.
+
+The default template is already private, so a private preview needs no other change to your app.
+
+## Public previews with a login
+
+A public preview has a URL anyone can reach, so put a login in front of it.
+Then the pull request comment can go to a designer, a customer, or anyone else whose email address you allow.
+
+Set both when you turn previews on.
+In place of the prompt in the [quickstart](/ship/use-cases/deploy-previews/quickstart), ask your AI agent:
+
+```txt wrap
+Turn on pull request previews for my Ship app YOUR_APP_NAME. Run the previews on my compute pool named YOUR_POOL_NAME, and use the same container port as the app's main environment. Give each preview 250 millicores of CPU and 256 MiB of memory. Use the URL template https://preview-YOUR_APP_NAME-{pr_number}.ngrok.app. Add a custom Traffic Policy to the previews that requires a Google login from an @YOUR_EMAIL_DOMAIN email address.
+```
+
+The AI agent writes a Traffic Policy with the [`oauth` action](/gateway/traffic-policy/actions/oauth) and saves it on the preview template with `ship_update_app`.
+Every new preview gets the same login.
+
+In the ngrok dashboard, you set the same two things while you create an app.
+On the previews step of the **New App** page:
+
+1. Set **Access** to **Public**.
+1. Select **Customize configuration**.
+1. Under **Gateway**, open **Authentication** and choose a method, such as **OAuth** with Google as the provider.
+
+## Change access on an app that already has previews
+
+Change the template in the dashboard.
+The ngrok MCP server creates a preview template but doesn't change one.
+
+1. Open your app's **Settings** tab.
+1. Under **Preview Environments**, select **Previews**.
+1. Under **Network + Access**, open the template's endpoint.
+1. Switch **Access** between **Public** and **Private**, or change **Authentication** under **Gateway**.
+
+The change applies to previews of pull requests you open afterward.
+A preview that already exists keeps its URL and its settings.
+
+## Next steps
+
+- [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template) to limit which pull requests get a preview or change what each one starts with.
+- [Read how deploy previews work](/ship/use-cases/deploy-previews/how-previews-work) to see what Ship builds, when a preview sleeps, and what cleanup removes.
+- [Traffic Policy](/gateway/traffic-policy/) to see the other rules you can put in front of a preview.
