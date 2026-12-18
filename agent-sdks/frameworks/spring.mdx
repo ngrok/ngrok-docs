@@ -1,0 +1,128 @@
+---
+title: Put a Spring Boot App Online with ngrok
+sidebarTitle: Spring Boot
+description: Put a Spring Boot app online by adding the ngrok-spring dependency, then give it a reserved domain or a Traffic Policy through Spring properties.
+---
+
+[`ngrok-spring`](https://central.sonatype.com/artifact/com.ngrok/ngrok-spring) puts a Spring Boot app on a public URL with no code changes.
+Add the dependency:
+
+```xml
+<dependency>
+    <groupId>com.ngrok</groupId>
+    <artifactId>ngrok-spring</artifactId>
+    <version>0.2.0</version>
+</dependency>
+```
+
+The library is a Spring Boot autoconfiguration module built on the [Java SDK](https://github.com/ngrok/ngrok-java).
+Once it's on the classpath, it waits for Spring's embedded server to bind its port, then opens an endpoint to that port.
+The endpoint closes when the app shuts down, and the app keeps answering on `localhost` too.
+
+<Info>
+`ngrok-spring` is published on Maven Central at version 0.2.0 and maintained in the [ngrok-samples/ngrok-spring](https://github.com/ngrok-samples/ngrok-spring) repository.
+</Info>
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+- Your [ngrok auth token](https://dashboard.ngrok.com/get-started/your-authtoken).
+- Java 17 or later.
+- A Spring Boot 3 app built with Maven.
+
+<Steps titleSize="h2">
+  <Step title="Add the dependency">
+
+    Add `ngrok-spring` and the `os-maven-plugin` build extension to your `pom.xml`:
+
+    ```xml title="pom.xml"
+    <dependencies>
+        <!-- your existing dependencies -->
+        <dependency>
+            <groupId>com.ngrok</groupId>
+            <artifactId>ngrok-spring</artifactId>
+            <version>0.2.0</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <extensions>
+            <extension>
+                <groupId>kr.motd.maven</groupId>
+                <artifactId>os-maven-plugin</artifactId>
+                <version>1.7.0</version>
+            </extension>
+        </extensions>
+    </build>
+    ```
+
+    The Java SDK ships a native library for each operating system.
+    The extension lets Maven pick the right one, and the build fails to resolve it without the extension.
+  </Step>
+
+  <Step title="Set your auth token">
+
+    Export your auth token as an environment variable:
+
+    ```bash
+    export NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
+    ```
+
+    The library reads `NGROK_AUTHTOKEN` from the environment when the app starts.
+    Without it, startup fails with [`ERR_NGROK_4018`](/errors/err_ngrok_4018).
+  </Step>
+
+  <Step title="Test your endpoint">
+
+    Run your app:
+
+    ```bash
+    mvn spring-boot:run
+    ```
+
+    The library logs `Ingress established at:` followed by the public URL.
+    With no `ngrok.domain` set, that URL is your account's [dev domain](/gateway/domains/#dev-domains).
+    Open it in your browser to see your Spring Boot app.
+  </Step>
+</Steps>
+
+## Configuration
+
+Set `ngrok.*` properties in `application.yml` or `application.properties` to choose the domain or add a Traffic Policy:
+
+```yaml title="src/main/resources/application.yml"
+ngrok:
+  domain: your-reserved-domain.ngrok.app
+  traffic-policy: |
+    on_http_request:
+      - actions:
+          - type: basic-auth
+            config:
+              credentials:
+                - "user:password123"
+```
+
+| Property | Type | Description |
+| --- | --- | --- |
+| `ngrok.enabled` | `boolean` | Set to `false` to turn the library off, for example in production. Defaults to `true`. |
+| `ngrok.domain` | `String` | The [reserved domain](/gateway/domains/) for the endpoint, without a scheme. Unset uses your account's dev domain. |
+| `ngrok.traffic-policy` | `String` | A raw [Traffic Policy](/gateway/traffic-policy/) document (YAML or JSON) that the library passes through to ngrok unchanged. Use it for [authentication](/gateway/traffic-policy/actions/basic-auth), [IP restrictions](/gateway/traffic-policy/actions/restrict-ips), [webhook verification](/gateway/traffic-policy/actions/verify-webhook), and any other action. |
+
+The endpoint forwards to the port Spring's embedded server binds, so change it with Spring's own `server.port` property.
+Because these are ordinary Spring properties, profiles and environment variables such as `NGROK_ENABLED=false` override them as usual.
+
+## Limits and availability
+
+- The library opens one HTTP endpoint per app.
+For TCP or TLS endpoints, or more than one endpoint, use the [Java SDK](https://github.com/ngrok/ngrok-java) directly.
+- The library has no pooling or binding settings, because the Java SDK doesn't support them.
+To pool endpoints or create an internal endpoint, use the [ngrok agent](/gateway/agent/) instead.
+- A domain that another agent or a Cloud Endpoint already claims fails with [`ERR_NGROK_334`](/errors/err_ngrok_334).
+- Endpoint counts and domains follow your plan's limits.
+See [free plan limits](/pricing-limits/free-plan-limits).
+
+## What's next?
+
+- Browse [Gateway examples](/gateway/examples/) to add authentication, restrict access by IP, or rewrite URLs.
+- See the [other framework libraries](/agent-sdks/frameworks/) for Next.js, Express, Gin, FastAPI, and Axum.
+- Report issues or read the source in the [ngrok-samples/ngrok-spring](https://github.com/ngrok-samples/ngrok-spring) repository, which includes a runnable example app.
