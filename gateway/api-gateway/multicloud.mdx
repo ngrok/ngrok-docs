@@ -52,12 +52,12 @@ This is where ngrok's API gateway comes into play with one secure and consistent
     In the other cluster, set `ngrok.description` to `"beta ngrok operator"`.
   </Step>
 
-  <Step title="Create an internal endpoint for each API">
+  <Step title="Create a private endpoint for each API">
 
-    Use the [`AgentEndpoint` CRD](https://ngrok.com/docs/k8s/crds/agentendpoint) to register an **internal** endpoint per API in each cluster. 
+    Use the [`AgentEndpoint` CRD](https://ngrok.com/docs/k8s/crds/agentendpoint) to register a **private** endpoint per API in each cluster. 
 
-    Internal endpoints aren't internet-reachable; they're only targetable from other ngrok endpoints via the `forward-internal` Traffic Policy action—perfect for wiring a single public gateway to multiple cluster services.
-    To make an endpoint internal, set `spec.bindings: ["internal"]` **and** end `spec.url` with `.internal`.
+    Private endpoints aren't internet-reachable; they're only targetable from other ngrok endpoints via the `forward-internal` Traffic Policy action—perfect for wiring a single public gateway to multiple cluster services.
+    To make an endpoint private, set `spec.bindings: ["internal"]` **and** end `spec.url` with `.internal`.
 
     <Tabs>
 
@@ -140,13 +140,13 @@ kubectl apply -f agentendpoints-gke.yaml --context gke
     Cloud Endpoints are persistent, always-on endpoints you manage centrally via the [dashboard](https://dashboard.ngrok.com/) or [API](https://ngrok.com/docs/api).
     Cloud Endpoints don't forward their traffic to an agent by default and instead only use their attached Traffic Policy to handle connections. 
 
-    In this case, this single Cloud Endpoint acts as the gateway to receive incoming requests and route them to the correct internal endpoint based on a header (`X-Acme-Api`) sent with the request.
+    In this case, this single Cloud Endpoint acts as the gateway to receive incoming requests and route them to the correct private endpoint based on a header (`X-Acme-Api`) sent with the request.
 
     Create a public Cloud Endpoint in the ngrok dashboard by navigating to **Endpoints** and clicking **New**, as shown in the following screenshot:
 
     <img src="./img/new-cloud-endpoint-public-binding-dialog.png" alt="ngrok dashboard New Cloud Endpoint dialog with Public binding selected and a custom domain URL" width="1376" height="1044" />
 
-    Now that you've created the Cloud Endpoint, you need to configure it to route to the correct internal endpoint based on the request header.
+    Now that you've created the Cloud Endpoint, you need to configure it to route to the correct private endpoint based on the request header.
     Click on your Cloud Endpoint and replace the default Traffic Policy with: 
 
     ```yaml
@@ -157,7 +157,7 @@ kubectl apply -f agentendpoints-gke.yaml --context gke
               url: https://${getReqHeader('X-Acme-Api')[0]}.internal
     ```
 
-    This Traffic Policy reads the value of the request header for `X-Acme-Api` and routes it to that corresponding internal endpoint.
+    This Traffic Policy reads the value of the request header for `X-Acme-Api` and routes it to that corresponding private endpoint.
     For example, a request sent with the header `X-Acme-Api: catalog-eks` routes to `https://catalog-eks.internal`, which is configured to point to the Catalog API in your EKS cluster. 
   </Step>
 
@@ -201,7 +201,7 @@ kubectl apply -f agentendpoints-gke.yaml --context gke
           - type: deny
             config:
               status_code: 404
-      # forward traffic to internal endpoint based on header
+      # forward traffic to private endpoint based on header
       - actions:
           - type: forward-internal
             config:
@@ -222,17 +222,17 @@ kubectl apply -f agentendpoints-gke.yaml --context gke
 
     For AgentEndpoint resources, pooling is always on: if more than one agent creates the same internal URL, requests are balanced across them. 
 
-    Nothing changes in your Cloud Endpoint config—and ngrok now spreads requests across the pooled internal endpoints. 
+    Nothing changes in your Cloud Endpoint config—and ngrok now spreads requests across the pooled private endpoints. 
   </Step>
 </Steps>
 
 ## Recap
 
 You've successfully unified your APIs across EKS and GKE.
-A single public ngrok Cloud Endpoint points to 2 pools of internal endpoints, and Traffic Policy handles routing, authorization, and security.
+A single public ngrok Cloud Endpoint points to 2 pools of private endpoints, and Traffic Policy handles routing, authorization, and security.
 To recap:
 
 - Installed the ngrok Kubernetes Operator in both clusters (EKS and GKE)
-- Created internal AgentEndpoints for Catalog, Orders, Inventory, and Webhooks using AgentEndpoint CRDs.
+- Created private AgentEndpoints for Catalog, Orders, Inventory, and Webhooks using AgentEndpoint CRDs.
 - Deployed one public Cloud Endpoint and routed by request headers to the correct internal backends with per-API security (rate limits, IP allowlists, OWASP).
 - Achieved load balancing and resilience via endpoint pooling by running multiple agent replicas.

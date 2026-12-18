@@ -33,16 +33,16 @@ Traditionally, you might assume that every device inside the factory needs its o
 A single ngrok agent is installed on a network-accessible machine inside the factory, and it:
 
 1. Acts as a central gateway (jumpbox) that can reach any machine on the local network, eliminating the need for multiple agents.
-2. Creates Internal Endpoints so that each API, database, and dashboard is securely exposed inside ngrok, never publicly visible.
+2. Creates Private Endpoints so that each API, database, and dashboard is securely exposed inside ngrok, never publicly visible.
 3. Uses Cloud Endpoints for controlled access, where external cloud apps can access only what they need, and the dashboard is only started when requested.
 4. Runs as a background service configured to automatically start on boot, restart after crashes, and log events.
 5. Dynamically manages tunnels, as the agent API can start and stop tunnels as needed.
 
 This setup minimizes security risks, simplifies deployment, and ensures continuous uptime for mission-critical services.
 
-## Understanding cloud and internal endpoints
+## Understanding cloud and private endpoints
 
-An [internal endpoint](/gateway/endpoints/internal-endpoints/) enables a service inside the factory network to be reachable within ngrok, without being publicly exposed.
+A [private endpoint](/gateway/endpoints/private-endpoints/) enables a service inside the factory network to be reachable within ngrok, without being publicly exposed.
 They can:
 
 1. Only receive traffic from Cloud Endpoints or internal services that explicitly route traffic to them.
@@ -50,7 +50,7 @@ They can:
 3. Be used for telemetry APIs, databases, and dashboards.
 
 Here's an example: The factory's telemetry API runs on a local server (192.168.1.100:8080).
-Instead of exposing it publicly, you can create an internal endpoint:
+Instead of exposing it publicly, you can create a private endpoint:
 
 ```yaml
 version: 3
@@ -70,10 +70,10 @@ A [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) is a permanent, external
 
 1. Managed centrally via the ngrok API or dashboard.
 2. Always on, not tied to the lifecycle of the agent.
-3. Doesn't forward traffic to the agent by default—it must be configured to route traffic to internal endpoints.
+3. Doesn't forward traffic to the agent by default—it must be configured to route traffic to private endpoints.
 4. Used for exposing services to external cloud apps securely.
 
-For example, the factory's telemetry API is accessible via https://factory.example.com/api, but instead of exposing the API directly, a Cloud Endpoint forwards traffic to its internal endpoint:
+For example, the factory's telemetry API is accessible via https://factory.example.com/api, but instead of exposing the API directly, a Cloud Endpoint forwards traffic to its private endpoint:
 
 ```yaml
 on_http_request:
@@ -85,9 +85,9 @@ on_http_request:
           url: https://api.internal
 ```
 
-## Define internal endpoints in ngrok.yaml
+## Define private endpoints in ngrok.yaml
 
-After installing the ngrok agent, define all required internal endpoints inside the ngrok configuration file, which is at `/etc/ngrok.yml` on Linux or `C:\ngrok\ngrok.yml` on Windows.
+After installing the ngrok agent, define all required private endpoints inside the ngrok configuration file, which is at `/etc/ngrok.yml` on Linux or `C:\ngrok\ngrok.yml` on Windows.
 
 ```yaml
 version: 3
@@ -180,7 +180,7 @@ Navigate to the [Authtokens](https://dashboard.ngrok.com/authtokens) section of 
 
 ## Create Cloud Endpoints for always-on API and database access
 
-Since the telemetry API and database must be always accessible, create permanent Cloud Endpoints that route traffic to their internal endpoints.
+Since the telemetry API and database must be always accessible, create permanent Cloud Endpoints that route traffic to their private endpoints.
 Create an HTTPS Cloud Endpoint for the API using the ngrok platform API.
 
 ```curl
@@ -196,7 +196,7 @@ curl -X POST https://api.ngrok.com/endpoints \
 ```
 
 Now factory1.api.acme.com/api permanently forwards traffic to api.internal inside the factory.
-Next, create a TCP Cloud Endpoint for the sensor database because it's on a TCP-based internal endpoint.
+Next, create a TCP Cloud Endpoint for the sensor database because it's on a TCP-based private endpoint.
 
 ```curl
 curl -X POST https://api.ngrok.com/endpoints \

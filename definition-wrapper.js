@@ -132,13 +132,6 @@ const terms = [
 		pluralEnding: "es",
 	},
 	{
-		titles: ["Internal Endpoint"],
-		meaning:
-			"Internal Endpoints are only accessible to traffic from your other ngrok endpoints, enabling service-to-service communication without exposing traffic to the public internet. Internal Endpoints use the .internal top-level domain.",
-		link: "/docs/endpoints/internal-endpoints/",
-		pluralEnding: "s",
-	},
-	{
 		titles: ["IP CIDR", "CIDR"],
 		glossaryIndex: 1,
 		meaning:
@@ -251,6 +244,14 @@ const terms = [
 		meaning:
 			"A Point of Presence (PoP) is a physical location in ngrok's global network where traffic enters the ngrok cloud. ngrok operates PoPs around the world to minimize latency for end users.",
 		link: "/docs/gateway/points-of-presence/",
+		pluralEnding: "s",
+	},
+	{
+		titles: ["Private Endpoint", "Internal Endpoint"],
+		caseSensitive: true,
+		meaning:
+			"Private Endpoints, formerly called Internal Endpoints, are only accessible to traffic from your other ngrok endpoints, enabling service-to-service communication without exposing traffic to the public internet. Private Endpoints use the .internal top-level domain.",
+		link: "/docs/gateway/endpoints/private-endpoints/",
 		pluralEnding: "s",
 	},
 	{

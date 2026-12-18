@@ -16,7 +16,7 @@ With ngrok Cloud Endpoints and Traffic Policy, you can dynamically determine whe
 
 ngrok simplifies multiplexing by letting you:
 
-1. Put a URL online to accept internet traffic to a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/), which allows you to control how that traffic accesses the internal resources where your [internal Agent Endpoints](/gateway/endpoints/agent-endpoints/) are running.
+1. Put a URL online to accept internet traffic to a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/), which allows you to control how that traffic accesses the internal resources where your [private Agent Endpoints](/gateway/endpoints/agent-endpoints/) are running.
    This is called the ["front door"](/gateway/examples/front-door-pattern) pattern.
 2. Use [Traffic Policy](/traffic-policy) to create dynamic routing topologies based on subdomains or headers.
 3. Add new services behind your gateway without service discovery, manual registration, certificate management, split-horizon DNS zones, or any other complex networking configurations.
@@ -25,7 +25,7 @@ ngrok simplifies multiplexing by letting you:
 <Steps titleSize="h2">
   <Step title="Create endpoints for your services">
 
-    Start internal [Agent Endpoints](/gateway/endpoints/agent-endpoints/), replacing `YOUR_PORT` based on where your service listens, for each of your services on the systems where they run.
+    Start private [Agent Endpoints](/gateway/endpoints/agent-endpoints/), replacing `YOUR_PORT` based on where your service listens, for each of your services on the systems where they run.
     You can also use one of the [SDKs](/agent-sdks/#example-usage) or the [Kubernetes Operator](/getting-started/kubernetes/ingress/).
 
     ```bash
@@ -34,7 +34,7 @@ ngrok simplifies multiplexing by letting you:
     ngrok http YOUR_PORT --url https://baz.internal
     ```
 
-    Make sure the hostname of the internal endpoint matches the subdomain or header value you want to use for routing.
+    Make sure the hostname of the private endpoint matches the subdomain or header value you want to use for routing.
 
     - `https://foo.example.com` &rarr; `https://foo.internal`
     - `x-service: bar` &rarr; `https://bar.internal`
@@ -67,8 +67,8 @@ ngrok simplifies multiplexing by letting you:
         ```
 
           <Info title="What's happening here?">
-          This policy forwards every HTTP request to one of your internal Agent Endpoints, which in turn forward traffic to your internal services.
-          The [`split` macro](/gateway/traffic-policy/macros/#stringsplit---list) dynamically routes traffic based on the incoming hostname, so each subdomain goes to the internal endpoint with the same name.
+          This policy forwards every HTTP request to one of your private Agent Endpoints, which in turn forward traffic to your internal services.
+          The [`split` macro](/gateway/traffic-policy/macros/#stringsplit---list) dynamically routes traffic based on the incoming hostname, so each subdomain goes to the private endpoint with the same name.
           For example, requests to the `foo` subdomain go to `https://foo.internal`.
           </Info>
         </Tab>
@@ -82,8 +82,8 @@ ngrok simplifies multiplexing by letting you:
           ```
 
           <Info title="What's happening here?">
-          This policy forwards every HTTP request to one of your internal Agent Endpoints, which in turn forward traffic to your internal services.
-          The [`getReqHeader` macro](/gateway/traffic-policy/macros/#getreqheaderstring---list) reads the `x-service` header, so each request goes to the internal endpoint named in that header.
+          This policy forwards every HTTP request to one of your private Agent Endpoints, which in turn forward traffic to your internal services.
+          The [`getReqHeader` macro](/gateway/traffic-policy/macros/#getreqheaderstring---list) reads the `x-service` header, so each request goes to the private endpoint named in that header.
           For example, requests with the `x-service: foo` header go to `https://foo.internal`.
           </Info>
         </Tab>
@@ -115,7 +115,7 @@ ngrok simplifies multiplexing by letting you:
           This policy first sets a variable `allowed_subdomains` to a list of subdomains that are allowed to access the service.
           Then it checks if the incoming request's subdomain is in that list.
           If not, it returns a custom response with a `Denied` message.
-          If the subdomain is allowed, it forwards the request to the corresponding internal Agent Endpoint.
+          If the subdomain is allowed, it forwards the request to the corresponding private Agent Endpoint.
           </Info>
         </Tab>
 
@@ -125,7 +125,7 @@ ngrok simplifies multiplexing by letting you:
   <Step title="Try out your endpoints">
 
     Visit the domain you reserved either in the browser or in the terminal using a tool like `curl`.
-    When you try various subdomains or header values in your requests, you should see your various APIs or apps as they're connected to your internal Agent Endpoints.
+    When you try various subdomains or header values in your requests, you should see your various APIs or apps as they're connected to your private Agent Endpoints.
   </Step>
 </Steps>
 
