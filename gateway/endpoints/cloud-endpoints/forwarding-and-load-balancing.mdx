@@ -1,15 +1,15 @@
 ---
-title: Forwarding Traffic to and Load Balancing Internal Endpoints with Cloud Endpoints
+title: Forwarding Traffic to and Load Balancing Private Endpoints with Cloud Endpoints
 sidebarTitle: Forwarding Traffic and Load Balancing
-description: Route traffic from a Cloud Endpoint to internal endpoints with Traffic Policy, then load balance across them with endpoint pools.
+description: Route traffic from a Cloud Endpoint to private endpoints with Traffic Policy, then load balance across them with endpoint pools.
 ---
 
-This guide provides an example of using an ngrok Cloud Endpoint to route traffic between multiple internal endpoints.
+This guide provides an example of using an ngrok Cloud Endpoint to route traffic between multiple private endpoints.
 
 ## Core concepts
 
 - [Cloud Endpoints](/gateway/endpoints/cloud-endpoints) are centrally managed endpoints in the cloud that you can use to route traffic to Agent Endpoints.
-- [Internal endpoints](/gateway/endpoints/internal-endpoints) are endpoints that are not publicly accessible and are only reachable from within your network by Cloud Endpoints via the forward action.
+- [Private endpoints](/gateway/endpoints/private-endpoints) are endpoints that are not publicly accessible and are only reachable from within your network by Cloud Endpoints via the forward action.
 - **Load balancing** improves application performance and reduces load by distributing incoming traffic across servers.
   This leads to faster response times for user-facing applications.
 
@@ -27,9 +27,9 @@ If you're following along using **CURL**, you need:
 - An [ngrok API key](https://dashboard.ngrok.com/api-keys) as an environment variable named `NGROK_API_KEY`.
 
 <Steps titleSize="h2">
-  <Step title="Create an internal endpoint">
+  <Step title="Create a private endpoint">
 
-    Start by creating an internal endpoint, initiated from the agent.
+    Start by creating a private endpoint, initiated from the agent.
     The endpoints use HTTP in this guide, but you can also use TCP or TLS.
 
     ```bash
@@ -37,7 +37,7 @@ If you're following along using **CURL**, you need:
         --url https://your-domain-name.internal
     ```
 
-    After running the above command, you should see an internal endpoint with an "online" status for your domain.
+    After running the above command, you should see a private endpoint with an "online" status for your domain.
     This endpoint routes traffic to the app running at your local port 80.
     You can set up any HTTP server to run on this port locally, and the endpoint internally routes traffic to that server.
   </Step>
@@ -111,7 +111,7 @@ If you're following along using **CURL**, you need:
   <Step title="Create a Traffic Policy for your Cloud Endpoint">
 
     Unlike Agent Endpoints in which Traffic Policies are optional, Cloud Endpoints require a Traffic Policy so they know how to handle incoming traffic.
-    This guide shows one of the simplest and most common use cases: forwarding traffic to other endpoints (the internal endpoint you created in Step 1) via the forward action.
+    This guide shows one of the simplest and most common use cases: forwarding traffic to other endpoints (the private endpoint you created in Step 1) via the forward action.
 
     <CodeGroup>
 
@@ -145,7 +145,7 @@ If you're following along using **CURL**, you need:
 
   <Step title="Create an ngrok Cloud Endpoint">
 
-    Now create an ngrok Cloud Endpoint that points to the newly created internal endpoint.
+    Now create an ngrok Cloud Endpoint that points to the newly created private endpoint.
     You can create Cloud Endpoints via the API or the ngrok dashboard.
 
     <Tabs>
@@ -171,7 +171,7 @@ If you're following along using **CURL**, you need:
 
     1. Go to the [new endpoint page](https://dashboard.ngrok.com/endpoints/new) in the ngrok dashboard.
     1. Under **What do you want this endpoint to do?**, select **Forward to an internal endpoint**.
-    1. Under **Choose target endpoint**, select the internal endpoint you created in Step 1.
+    1. Under **Choose target endpoint**, select the private endpoint you created in Step 1.
     1. Under **Availability**, select **Public**, and choose the domain you created in Step 2 as the URL.
     1. Leave the pooling and Traffic Policy settings at their defaults, and click **Create endpoint**.
 
@@ -182,7 +182,7 @@ If you're following along using **CURL**, you need:
   <Step title="Load balancing with Endpoint Pools">
 
     Load balancing is simple with ngrok Endpoint Pools. 
-    Start another agent with the same internal endpoint URL, and ngrok automatically load balances traffic between the two agents in the pool.
+    Start another agent with the same private endpoint URL, and ngrok automatically load balances traffic between the two agents in the pool.
 
     ```bash
     ngrok http 80 \
@@ -195,5 +195,5 @@ If you're following along using **CURL**, you need:
 
 You're done.
 You've successfully created a Cloud Endpoint that you can access from the URL you reserved: `${NGROK_SUBDOMAIN}.ngrok.app`.
-The Cloud Endpoint refers to its Traffic Policy and forwards traffic to the internal endpoint.
-The internal endpoint finally exposes the local port you created it on in Step 1.
+The Cloud Endpoint refers to its Traffic Policy and forwards traffic to the private endpoint.
+The private endpoint finally exposes the local port you created it on in Step 1.

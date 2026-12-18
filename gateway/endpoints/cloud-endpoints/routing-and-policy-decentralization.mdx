@@ -4,13 +4,13 @@ sidebarTitle: Path-Based Routing
 description: Learn how to use Cloud Endpoints to route traffic by path and apply different Traffic Policies to each of your endpoints.
 ---
 
-This guide provides an example of how to forward traffic to internal endpoints based on path using ngrok Cloud Endpoints.
-The Cloud Endpoint has a Traffic Policy to route traffic to one of two internal endpoints depending on the path, but each internal endpoint also has its own Traffic Policy to independently handle incoming traffic.
+This guide provides an example of how to forward traffic to private endpoints based on path using ngrok Cloud Endpoints.
+The Cloud Endpoint has a Traffic Policy to route traffic to one of two private endpoints depending on the path, but each private endpoint also has its own Traffic Policy to independently handle incoming traffic.
 
 ## Core concepts
 
 - [Cloud Endpoints](/gateway/endpoints/cloud-endpoints) are centrally managed endpoints in the cloud that you can use to route traffic to Agent Endpoints.
-- [Internal endpoints](/gateway/endpoints/internal-endpoints) are endpoints that aren't publicly accessible and are only reachable from within your network by Cloud Endpoints via the forward action.
+- [Private endpoints](/gateway/endpoints/private-endpoints) are endpoints that aren't publicly accessible and are only reachable from within your network by Cloud Endpoints via the forward action.
 - **Path-based routing** involves directing incoming traffic to different destinations based on the path component of a URL.
 
 ## Prerequisites
@@ -26,9 +26,9 @@ If you're following along using **CURL**, you need:
 - An [ngrok API key](https://dashboard.ngrok.com/api-keys) as an environment variable named `NGROK_API_KEY`.
 
 <Steps titleSize="h2">
-  <Step title="Create an internal endpoint for the homepage">
+  <Step title="Create a private endpoint for the homepage">
 
-    Start by creating an internal endpoint for the homepage endpoint, which handles all non-API traffic.
+    Start by creating a private endpoint for the homepage endpoint, which handles all non-API traffic.
 
     ```bash
     ngrok http 80 \
@@ -39,9 +39,9 @@ If you're following along using **CURL**, you need:
     It routes traffic to the app running at your local port 80, which you can set up to have any HTTP server running.
   </Step>
 
-  <Step title="Create an internal endpoint for the API">
+  <Step title="Create a private endpoint for the API">
 
-    Next, create another internal endpoint, this one for all traffic to the `/api/` path.
+    Next, create another private endpoint, this one for all traffic to the `/api/` path.
 
     Use a Traffic Policy to simulate accessing an API endpoint.
 
@@ -103,7 +103,7 @@ If you're following along using **CURL**, you need:
     The above Traffic Policy denies all requests that don't have an `API-Key` header, and returns a 200 status code with a custom response for all other requests.
 
     Save the Traffic Policy as a file locally in your directory.
-    Now, create an internal endpoint based on this Traffic Policy.
+    Now, create a private endpoint based on this Traffic Policy.
 
     ```bash
     ngrok http 3001 \
@@ -183,7 +183,7 @@ If you're following along using **CURL**, you need:
   <Step title="Create a Traffic Policy for your Cloud Endpoint">
 
     Now, create a Traffic Policy for the Cloud Endpoint.
-    This Traffic Policy preprocesses all incoming traffic before ngrok forwards it to the internal endpoints, which may or may not have their own independent Traffic Policies.
+    This Traffic Policy preprocesses all incoming traffic before ngrok forwards it to the private endpoints, which may or may not have their own independent Traffic Policies.
     This separation gives you granularity and full control over how ngrok handles traffic.
 
     <CodeGroup>
@@ -238,13 +238,13 @@ If you're following along using **CURL**, you need:
 
     </CodeGroup>
 
-    The Traffic Policy simply forwards traffic to one of the two internal endpoints based on the path.
+    The Traffic Policy simply forwards traffic to one of the two private endpoints based on the path.
     You can create more complex traffic handling at your discretion.
   </Step>
 
   <Step title="Create an ngrok Cloud Endpoint">
 
-    Now create an ngrok Cloud Endpoint that points to the newly created internal endpoint.
+    Now create an ngrok Cloud Endpoint that points to the newly created private endpoint.
     You can create Cloud Endpoints via the API or the ngrok dashboard.
 
     <Tabs>
@@ -298,9 +298,9 @@ If you're following along using **CURL**, you need:
 
 You've successfully created a Cloud Endpoint that you can access from the URL you reserved: `${NGROK_SUBDOMAIN}.ngrok.app`.
 
-On most paths, the Cloud Endpoint refers to its Traffic Policy and forwards traffic to the homepage internal endpoint, which exposes the app running on local port 80.
+On most paths, the Cloud Endpoint refers to its Traffic Policy and forwards traffic to the homepage private endpoint, which exposes the app running on local port 80.
 
-For /api/ paths, the Cloud Endpoint forwards traffic to the API internal endpoint.
+For /api/ paths, the Cloud Endpoint forwards traffic to the API private endpoint.
 It requires an `Api-Key` header to access, and denies all other requests.
 You won't be able to access the API normally from the browser, but you can use CURL or Postman to test it.
 
