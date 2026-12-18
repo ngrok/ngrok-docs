@@ -250,7 +250,7 @@ const terms = [
 		titles: ["Private Endpoint", "Internal Endpoint"],
 		caseSensitive: true,
 		meaning:
-			"Private Endpoints, formerly called Internal Endpoints, are only accessible to traffic from your other ngrok endpoints, enabling service-to-service communication without exposing traffic to the public internet. By default, Private Endpoints use the .internal top-level domain.",
+			"Private Endpoints, formerly called Internal Endpoints, are only accessible to traffic from your other ngrok endpoints, enabling service-to-service communication without exposing traffic to the public internet. Private Endpoints use the .internal top-level domain.",
 		link: "/docs/gateway/endpoints/private-endpoints/",
 		pluralEnding: "s",
 	},
