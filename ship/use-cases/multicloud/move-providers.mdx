@@ -1,0 +1,66 @@
+---
+title: Move an App to Another Provider
+sidebarTitle: Move Providers
+description: Move an ngrok Ship app from a compute pool at one cloud provider to a pool at another with one prompt, and keep the app's URL.
+---
+
+This guide moves an app from the compute pool it runs on to a pool at another cloud provider.
+The app keeps its URL, its replica count, and its other settings.
+
+## What you'll need
+
+- A Ship app that runs on a compute pool.
+  See the [Ship quickstart](/ship/quickstart).
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+- A compute pool at the new provider with the status **Available**.
+  The first step of the [multicloud quickstart](/ship/use-cases/multicloud/quickstart) creates one.
+
+<Steps titleSize="h2">
+  <Step title="Move the app">
+    Ask your AI agent, with your own app name and the name of the new pool:
+
+    ```txt wrap
+    Move my Ship app YOUR_APP_NAME to my compute pool named YOUR_NEW_POOL_NAME. Change its main environment to run only on that pool, and keep its replica count, endpoints, and other settings as they are. When the rollout finishes, tell me which pool each replica is running on.
+    ```
+
+    The AI agent calls `ship_update_environment` with the new pool as the environment's only pool.
+
+    The change starts a release.
+    Ship starts your replicas on the new pool from the image that's already live, switches traffic to them, and then stops the replicas on the old pool.
+
+    In testing, an app with one replica moved from a DigitalOcean Droplet pool to a Linode LKE pool in 62 seconds.
+    A request sent to the app's URL every second got an answer the whole time.
+  </Step>
+
+  <Step title="Check the app">
+    Open your app's URL, which is the one it had before the move.
+
+    On the sample app from the Ship quickstart, the release number is one higher and the **Replica** row shows a new replica.
+  </Step>
+
+  <Step title="Delete the old pool">
+    The old pool keeps running after the move, and your cloud provider bills you for it until you delete it.
+
+    Check what else uses the pool first:
+
+    - **Other apps and environments:** The **Replicas** section on the pool's page names each one.
+    - **Pull request previews:** Your app's preview template names its own pools, and the move doesn't change them.
+      See [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template).
+
+    Then follow [Delete a compute pool](/ship/compute-pools#delete-a-compute-pool).
+  </Step>
+</Steps>
+
+## Try the new provider first
+
+To see your app run at the new provider before you leave the old one, do the move in two parts:
+
+1. Follow the [multicloud quickstart](/ship/use-cases/multicloud/quickstart) to run a replica on each pool.
+1. When you're ready to leave, use the prompt in this guide.
+   Ship starts all of your replicas on the new pool.
+
+## Next steps
+
+- [Read the multicloud overview](/ship/use-cases/multicloud/overview) to see how Ship places replicas across pools.
+- [Compute pools](/ship/compute-pools) to see the providers Ship supports.
+- [Read how Ship works](/ship/how-it-works) to see what a release does to your replicas.

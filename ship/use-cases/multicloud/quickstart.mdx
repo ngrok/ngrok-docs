@@ -1,0 +1,65 @@
+---
+title: Multicloud Quickstart
+sidebarTitle: Quickstart
+description: Add a compute pool on a second cloud provider to an ngrok Ship app, then run one replica on each provider behind the same URL.
+---
+
+This quickstart takes an ngrok Ship app that runs on one cloud provider and adds a second.
+The example app runs on DigitalOcean and adds Linode.
+When you're done, the app has one replica on each provider, and both answer the same URL.
+
+## What you'll need
+
+- A Ship app that runs on a compute pool.
+  See the [Ship quickstart](/ship/quickstart).
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+- An account at a second cloud provider that [Ship supports](/ship/compute-pools#supported-providers).
+  That provider bills you for the pool you create.
+
+<Steps titleSize="h2">
+  <Step title="Create a pool on the second provider">
+    Follow [Create a pool through the ngrok MCP server](/ship/compute-pools#create-a-pool-through-the-ngrok-mcp-server), and name a pool kind at your second provider, such as Linode LKE.
+    If that cloud account isn't connected to ngrok yet, your AI agent gives you a link to connect it.
+
+    The request returns before the pool is ready, so ask until the pool is available:
+
+    ```txt wrap
+    Is my Ship compute pool YOUR_NEW_POOL_NAME available?
+    ```
+
+    In testing, a Linode LKE pool with one node was available about six minutes after the request.
+
+    Wait for the pool before you go on.
+    Ship accepts a pool that's still provisioning, and then every replica starts on the pools that are ready.
+  </Step>
+
+  <Step title="Add the pool and run two replicas">
+    Ask your AI agent, with your own app name and the name of the new pool:
+
+    ```txt wrap
+    Run my Ship app YOUR_APP_NAME on two compute pools. Add my compute pool named YOUR_NEW_POOL_NAME to its main environment, keep the pool it uses now, and run 2 replicas. Keep its endpoints and other settings as they are. When the rollout finishes, tell me which pool each replica is running on.
+    ```
+
+    The AI agent calls `ship_update_environment` with both pools and a replica count of 2.
+    The tool replaces the environment's whole list of pools, which is why the prompt says to keep the pool the app uses now.
+
+    The change starts a release, which starts two new replicas on the same image and then stops the old one.
+    In testing, that rollout took 51 seconds, and most of it was the new pool starting its first replica.
+
+    The AI agent answers with the pool for each replica.
+    With one runner in each pool, Ship puts one replica on each provider.
+  </Step>
+
+  <Step title="Check that both replicas answer">
+    Open your app's URL and reload the page a few times.
+    The URL is the one your app had before.
+
+    On the sample app from the Ship quickstart, the **Replica** row changes as you reload, because ngrok sends requests to both replicas.
+  </Step>
+</Steps>
+
+## Next steps
+
+- [Move an app to another provider](/ship/use-cases/multicloud/move-providers) to leave the first provider and run only on the new pool.
+- [Read the multicloud overview](/ship/use-cases/multicloud/overview#how-ship-places-replicas) to see how Ship decides which pool gets each replica.
+- [Change the size of a pool](/ship/compute-pools#change-the-size-of-a-pool) to add machines at either provider.
