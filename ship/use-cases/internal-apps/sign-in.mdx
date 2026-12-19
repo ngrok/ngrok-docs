@@ -1,0 +1,68 @@
+---
+title: Choose How People Sign In
+sidebarTitle: Sign-In Options
+description: Change who can sign in to an ngrok Ship app, use an identity provider other than Google, or set a login for an endpoint in the ngrok dashboard.
+---
+
+The [internal apps quickstart](/ship/use-cases/internal-apps/quickstart) lets in everyone at one email domain who signs in with Google.
+This guide changes who gets in and which identity provider they use.
+
+Each prompt below replaces the login you have, so say everything you want the new one to do.
+
+## What you'll need
+
+- A Ship app with a public URL.
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+
+## Let in specific people
+
+To let in a list of people in place of a whole email domain, ask your AI agent:
+
+```txt wrap
+Put my Ship app YOUR_APP_NAME behind a Google login that only lets in these email addresses: FIRST_EMAIL_ADDRESS and SECOND_EMAIL_ADDRESS. Add it as a custom Traffic Policy on the app's endpoint, and keep the endpoint's URL, port, and other settings as they are.
+```
+
+## Use another identity provider
+
+ngrok runs a managed OAuth app for GitHub, GitLab, Google, LinkedIn, Microsoft, and Twitch, so a login with one of them needs no setup at the provider.
+Name the provider in the prompt:
+
+```txt wrap
+Put my Ship app YOUR_APP_NAME behind a GitHub login that only lets in people with an @YOUR_EMAIL_DOMAIN email address. Add it as a custom Traffic Policy on the app's endpoint, and keep the endpoint's URL, port, and other settings as they are.
+```
+
+The [`oauth` action](/gateway/traffic-policy/actions/oauth#supported-providers) lists every provider.
+For your own identity provider, such as Okta or Microsoft Entra ID, the policy uses the [`openid-connect` action](/gateway/traffic-policy/actions/openid-connect) with a client ID and secret from an app you register with the provider.
+
+## Set a login in the dashboard
+
+The ngrok dashboard has its own **Authentication** setting for each endpoint.
+It's separate from a custom Traffic Policy, and the ngrok MCP server doesn't change it.
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and select the environment.
+1. On the environment's **Settings** tab, under **Network + Access**, open the endpoint.
+1. Under **Gateway**, open **Authentication** and choose a method.
+
+| Method | What it requires |
+| --- | --- |
+| **OAuth** | A login through an OAuth identity provider, such as Google or GitHub, with an optional list of email addresses and domains to let in. |
+| **OpenID Connect** | A login through your OpenID Connect provider. |
+| **Basic Auth** | A username and password. |
+| **JWT** | A valid JSON Web Token on each request. |
+| **mTLS** | A client certificate signed by a certificate authority you trust. |
+| **Webhooks** | A request signed with a webhook provider's secret. |
+
+Use one or the other.
+Ship applies the dashboard's method first and your custom Traffic Policy after it, so an endpoint with both checks every request twice.
+
+## End a session
+
+A visitor stays signed in until their session ends.
+To end yours, go to `/ngrok/logout` on your app's URL.
+Link to that path from your app if you want a **Log out** button.
+
+## Next steps
+
+- [Give an app a private URL](/ship/use-cases/internal-apps/private-url) to take an app off the public internet.
+- [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) to put the same login in front of pull request previews.
+- [Read about Traffic Policy](/gateway/traffic-policy/) to see the other rules you can put in front of an app.
