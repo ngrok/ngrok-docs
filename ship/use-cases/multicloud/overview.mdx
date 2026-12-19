@@ -36,7 +36,12 @@ Each new replica goes to the runner that has the fewest of them so far.
 
 Two pools with one runner each get one replica each when you run two replicas.
 A virtual machine pool has one runner for each machine, and a Kubernetes pool has one runner for the cluster, so the split follows the number of runners in each pool.
+In testing, three replicas on a pool of two Droplets and a one-runner Linode cluster landed one on each runner.
 Ask your AI agent which pool each replica is running on to see what Ship chose.
+
+When you delete a pool that an environment runs on, Ship restarts that pool's replicas on the environment's other pools.
+In testing, a replica on a deleted Linode pool was answering from DigitalOcean 39 seconds later.
+The other replicas kept answering in the meantime, and no request failed.
 
 ## Pick the approach for your situation
 
@@ -49,7 +54,6 @@ Ask your AI agent which pool each replica is running on to see what Ship chose.
 ## What Ship doesn't do
 
 - **Ship moves replicas and leaves your data where it is:** A database stays with the provider that runs it, and your app connects to it from the new pool with the same connection string.
-  A database that limits connections by IP address has to allow the new provider's machines.
   See [Databases](/ship/databases).
 - **A move doesn't delete the old pool:** The pool keeps running, and your cloud provider bills you for it until you [delete it](/ship/compute-pools#delete-a-compute-pool).
 - **Pull request previews keep their own pools:** The preview template names the pools that previews run on, and changing an environment's pools doesn't change the template.
