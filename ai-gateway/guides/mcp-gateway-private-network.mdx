@@ -1,17 +1,17 @@
 ---
 title: Connect a Private MCP Server to the MCP Gateway
 sidebarTitle: Private MCP Servers
-description: Learn how to connect an MCP server in a private network to the ngrok MCP Gateway with an internal endpoint and an outbound ngrok agent.
+description: Learn how to connect an MCP server in a private network to the ngrok MCP Gateway with a private endpoint and an outbound ngrok agent.
 ---
 
 An MCP server in a private network doesn't need a public URL to work with MCP Gateway.
-Run the ngrok agent next to the server, publish it on an ngrok [internal endpoint](/gateway/endpoints/internal-endpoints), and register the internal endpoint URL as the server's upstream.
+Run the ngrok agent next to the server, publish it on an ngrok [private endpoint](/gateway/endpoints/private-endpoints), and register the private endpoint URL as the server's upstream.
 The agent dials out to ngrok, so the network needs no inbound firewall rule, VPN, or VPC peering.
 
 ```mermaid
 flowchart LR
   A[Hosted AI agent] -->|access key| B[ngrok MCP Gateway<br/>mcp.ngrok.ai]
-  B -->|upstream credential| C[Internal endpoint<br/>https://mcp-acme.internal]
+  B -->|upstream credential| C[Private endpoint<br/>https://mcp-acme.internal]
   C --- D[ngrok agent<br/>outbound connection]
   D --> E[MCP server<br/>in the private network]
 ```
@@ -26,13 +26,13 @@ Use this when:
 | Upstream | Allowed | How |
 |---|---|---|
 | Public HTTPS URL, such as `https://mcp.example.com/mcp` | Yes | Direct, over the internet |
-| ngrok internal endpoint, such as `https://mcp-acme.internal` or `http://mcp-acme.internal` | Yes | Through ngrok to the agent connected for that endpoint |
-| Private IP address or private hostname, such as `http://10.0.4.12:8000` or `http://mcp.corp.local` | **No** | Not a direct upstream. Put an ngrok agent in that network and use an internal endpoint. |
+| ngrok private endpoint, such as `https://mcp-acme.internal` or `http://mcp-acme.internal` | Yes | Through ngrok to the agent connected for that endpoint |
+| Private IP address or private hostname, such as `http://10.0.4.12:8000` or `http://mcp.corp.local` | **No** | Not a direct upstream. Put an ngrok agent in that network and use a private endpoint. |
 
-The gateway sends `.internal` hosts through ngrok and only to internal endpoints on the ngrok account that owns the MCP server registration.
+The gateway sends `.internal` hosts through ngrok and only to private endpoints on the ngrok account that owns the MCP server registration.
 It calls every other host over the public internet and refuses private addresses.
-Use the same ngrok account for the internal endpoint and for [app.ngrok.ai](https://app.ngrok.ai).
-Reaching internal endpoints may require an ngrok platform plan.
+Use the same ngrok account for the private endpoint and for [app.ngrok.ai](https://app.ngrok.ai).
+Reaching private endpoints may require an ngrok platform plan.
 See the [AI Gateway FAQ](/ai-gateway/faq).
 
 ## Prerequisites
@@ -72,7 +72,7 @@ The steps below use a customer called Acme and an MCP server listening on `10.0.
   </Step>
 
   <Step title="Run the agent next to the MCP server">
-    On the host in the private network, start an internal endpoint that forwards to the MCP server:
+    On the host in the private network, start a private endpoint that forwards to the MCP server:
 
     ```bash
     ngrok http http://10.0.4.12:8000 \
@@ -100,7 +100,7 @@ The steps below use a customer called Acme and an MCP server listening on `10.0.
     `mcp.acme.internal` is reachable only from inside your ngrok account, not from the internet.
   </Step>
 
-  <Step title="Register the internal endpoint as an MCP server">
+  <Step title="Register the private endpoint as an MCP server">
     The gateway removes your agent's ngrok access key before it calls the upstream, so the MCP server never sees it.
     If the MCP server requires its own credential, store it as a [provider key](/ai-gateway/guides/attaching-provider-keys) named `mcp:acme` first.
 
@@ -125,7 +125,7 @@ The steps below use a customer called Acme and an MCP server listening on `10.0.
       }'
     ```
 
-    The server's status shows `ready` once the gateway syncs its tool catalog through the internal endpoint.
+    The server's status shows `ready` once the gateway syncs its tool catalog through the private endpoint.
     If it doesn't, confirm that the agent is online and that the endpoint shows on the [Endpoints](https://dashboard.ngrok.com/endpoints) page of the same account.
   </Step>
 
@@ -157,7 +157,7 @@ The steps below use a customer called Acme and an MCP server listening on `10.0.
 
 ## One endpoint per network
 
-For many customer networks, repeat the steps with one service user, one scoped authtoken, one internal endpoint, and one MCP server label per network, such as `acme` at `https://mcp.acme.internal/mcp` and `globex` at `https://mcp.globex.internal/mcp`.
+For many customer networks, repeat the steps with one service user, one scoped authtoken, one private endpoint, and one MCP server label per network, such as `acme` at `https://mcp.acme.internal/mcp` and `globex` at `https://mcp.globex.internal/mcp`.
 Each customer's token can only create its own endpoints, and each access key reaches only the labels you allow.
 An account can register up to 100 MCP servers.
 
@@ -175,7 +175,7 @@ To run the agent inside a customer's Kubernetes cluster instead of on a host, se
 ## Related
 
 - [MCP Gateway](/ai-gateway/mcp-gateway)
-- [Internal endpoints](/gateway/endpoints/internal-endpoints)
+- [Private endpoints](/gateway/endpoints/private-endpoints)
 - [Access key configurations](/ai-gateway/guides/access-key-configurations)
 - [Authtoken ACLs](/gateway/site-to-site-connectivity/authtoken-acls)
 - [Use a model you run yourself](/ai-gateway/guides/use-a-model-you-run-yourself), the same pattern for self-hosted models

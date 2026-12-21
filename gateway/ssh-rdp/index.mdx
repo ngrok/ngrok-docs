@@ -17,7 +17,7 @@ Examples where this is applicable include secure SSH into remote IoT devices or 
 Traditionally, you might assume that every service/device inside the network needs its own ngrok agent, but this isn't necessary. A single ngrok agent is installed on a network-accessible server inside the remote network, and it:
 
 1. Acts as a central gateway that can reach any service on the local network, eliminating the need for multiple agents.
-2. Creates Internal Endpoints so that each server/device is securely exposed inside ngrok, never publicly visible.
+2. Creates Private Endpoints so that each server/device is securely exposed inside ngrok, never publicly visible.
 3. Uses Cloud Endpoints for controlled, granular access. External cloud apps can access only what they need.
 4. Runs as a background service configured to automatically start on boot, restart after crashes, and log events.
 
@@ -46,7 +46,7 @@ This setup minimizes security risks, simplifies deployment, and ensures continuo
     https://api.ngrok.com/service_users
     ```
 
-    Create an authtoken assigned to this specific Service User. Apply an ACL rule to ensure this Service User can only create internal endpoints for edge gateway 1.
+    Create an authtoken assigned to this specific Service User. Apply an ACL rule to ensure this Service User can only create private endpoints for edge gateway 1.
 
     ```bash
     curl -X POST \
@@ -57,40 +57,40 @@ This setup minimizes security risks, simplifies deployment, and ensures continuo
     ```
   </Step>
 
-  <Step title="Define internal endpoints in ngrok.yml for privatized device access">
+  <Step title="Define private endpoints in ngrok.yml for each device">
 
-    An [internal endpoint](/gateway/endpoints/internal-endpoints/) enables a service inside the network to be reachable within ngrok, without being publicly exposed. They can:
+    A [private endpoint](/gateway/endpoints/private-endpoints/) enables a service inside the network to be reachable within ngrok, without being publicly exposed. They can:
 
     1. Only receive traffic from Cloud Endpoints or internal services that explicitly route traffic to them.
     2. Not be accessed directly from the internet.
     3. Be used for telemetry APIs, databases, and dashboards.
 
-    After installing the ngrok agent, define all required internal endpoints inside the ngrok configuration file. You can install ngrok and its configuration file in `/path/to/ngrok/ngrok.yml` and the executable in `/path/to/ngrok/ngrok`.
+    After installing the ngrok agent, define all required private endpoints inside the ngrok configuration file. You can install ngrok and its configuration file in `/path/to/ngrok/ngrok.yml` and the executable in `/path/to/ngrok/ngrok`.
 
     ```yaml
     version: 3
     agent:
       authtoken: AUTHTOKEN_CREATED_IN_STEP_1
     endpoints:
-      - name: Internal Endpoint for Device 1
+      - name: Private Endpoint for Device 1
         url: 'tcp://device1.gateway1.internal:443'
         upstream:
           url: 192.168.1.10:22
-      - name: Internal Endpoint for Device 2
+      - name: Private Endpoint for Device 2
         url: 'tcp://device2.gateway1.internal:443'
         upstream:
           url: 192.168.1.11:22
-      - name: Internal Endpoint for Device N
+      - name: Private Endpoint for Device N
         url: 'tcp://deviceN.gateway1.internal:443'
         upstream:
           url: 192.168.1.12:22
-      - name: Internal Endpoint for RDP Server
+      - name: Private Endpoint for RDP Server
         url: 'tcp://rdp-server.gateway1.internal:443'
         upstream:
           url: 192.168.1.13:3389
     ```
 
-    If there is no edge gateway present in your network, you must configure each agent on each device with an internal endpoint for that device.
+    If there is no edge gateway present in your network, you must configure each agent on each device with a private endpoint for that device.
   </Step>
 
   <Step title="Reserve a tcp address for each device/server">
@@ -118,10 +118,10 @@ This setup minimizes security risks, simplifies deployment, and ensures continuo
 
     1. Managed centrally via the ngrok API or dashboard.
     2. Always on, not tied to the lifecycle of the agent. Configuration can be modified at the cloud level via the dashboard/API (no need to change the config at the device itself)
-    3. Does not forward traffic to the agent by default—it must be configured to route traffic to internal endpoints.
+    3. Does not forward traffic to the agent by default—it must be configured to route traffic to private endpoints.
     4. Used for exposing services to external cloud apps securely.
 
-    The curl command below leverages ngrok's platform API to create a Cloud Endpoint and attach a Traffic Policy to it. ngrok's [Traffic Policy](/gateway/traffic-policy/) is the perfect way to forward and manipulate traffic in a flexible and robust manner. In this case, this command creates the endpoint and attaches a [forward-internal](/gateway/traffic-policy/actions/forward-internal/) action which will forward traffic from the Cloud Endpoint to the internal endpoint. This will also need to be done for each device connected to the edge gateway where the agent sits.
+    The curl command below leverages ngrok's platform API to create a Cloud Endpoint and attach a Traffic Policy to it. ngrok's [Traffic Policy](/gateway/traffic-policy/) is the perfect way to forward and manipulate traffic in a flexible and robust manner. In this case, this command creates the endpoint and attaches a [forward-internal](/gateway/traffic-policy/actions/forward-internal/) action which will forward traffic from the Cloud Endpoint to the private endpoint. This will also need to be done for each device connected to the edge gateway where the agent sits.
 
     ---
 
@@ -145,19 +145,19 @@ This setup minimizes security risks, simplifies deployment, and ensures continuo
     agent:
       authtoken: AUTHTOKEN_CREATED_IN_STEP_1
     endpoints:
-      - name: Internal Endpoint for Device 1
+      - name: Private Endpoint for Device 1
         url: 'tcp://device1.gateway1.internal:443'
         upstream:
           url: 192.168.1.10:22
-      - name: Internal Endpoint for Device 2
+      - name: Private Endpoint for Device 2
         url: 'tcp://device2.gateway1.internal:443'
         upstream:
           url: 192.168.1.11:22
-      - name: Internal Endpoint for Device N
+      - name: Private Endpoint for Device N
         url: 'tcp://deviceN.gateway1.internal:443'
         upstream:
           url: 192.168.1.12:22
-      - name: Internal Endpoint for RDP Server
+      - name: Private Endpoint for RDP Server
         url: 'tcp://rdp-server.gateway1.internal:443'
         upstream:
           url: 192.168.1.13:3389
@@ -188,7 +188,7 @@ This setup minimizes security risks, simplifies deployment, and ensures continuo
 
 ### Enable Endpoint Pooling
 
-You can use Endpoint Pooling with multiple internal Agent Endpoints to achieve redundancy and high availability for services inside your network. If desired, you can install a second agent within the remote network as a failover in case agents in the wild go offline.
+You can use Endpoint Pooling with multiple private Agent Endpoints to achieve redundancy and high availability for services inside your network. If desired, you can install a second agent within the remote network as a failover in case agents in the wild go offline.
 
 Configure each Agent Endpoint to use the same ngrok internal URL. This automatically forms an endpoint pool. Incoming traffic to the pooled URL is automatically distributed among all healthy endpoints in the pool. If one endpoint goes offline, traffic is seamlessly routed to the remaining endpoints, ensuring redundancy and failover
 
@@ -251,6 +251,6 @@ This will start all tunnels defined in the configuration file, ensure ngrok runs
 You have now integrated a system that allows you to seamlessly and securely access any and all devices/servers within your remote network. To recap what you've built:
 
 1. One ngrok agent per remote network and no need for multiple installs.
-2. Always-online devices and servers, securely available via cloud and internal endpoints.
+2. Always-online devices and servers, securely available via cloud and private endpoints.
 3. Granular access with a composable Traffic Policy offering refined and robust security measures for endpoints.
 4. Not sure how to explain ngrok to your end users? Check out [this guide which details ngrok's standards on security, trust, compliance, and privacy](/gateway/site-to-site-connectivity/).
