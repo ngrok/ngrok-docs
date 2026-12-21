@@ -1,0 +1,173 @@
+---
+title: Variables and Secrets
+sidebarTitle: Variables
+description: Set environment variables on an ngrok Ship app, fill them in from the app's own details with expressions, and read passwords and keys from a vault.
+---
+
+An environment variable is how you give your ngrok Ship app its configuration, such as a log level or a database's connection string.
+Each [environment](/ship/apps/environments) has its own variables, and Ship passes them to every replica when it starts.
+
+A variable's value can be plain text, or it can hold an expression that Ship fills in for you.
+An expression can read the app's own details, such as its name or the commit it runs, or a secret from an ngrok vault.
+
+## Set a variable
+
+Ask your AI agent:
+
+```txt wrap
+Show me the environment variables on the main environment of my Ship app YOUR_APP_NAME. Then set the environment variable LOG_LEVEL to debug on it, and keep every other variable as it is.
+```
+
+Swap in your own variable and value.
+The AI agent reads the environment, then calls `ship_update_environment` with the full set of variables.
+
+Keep the last part of the prompt.
+The tool replaces every variable at once, so an AI agent that sends only `LOG_LEVEL` removes the others, including the [default variables](#default-variables).
+
+Changing a variable starts a [release](/ship/apps/releases) by itself.
+Ship reuses the image that's already built and starts new replicas with the new value.
+In testing, the release was live 14 seconds after the change.
+
+To remove a variable, ask:
+
+```txt wrap
+Remove the environment variable LOG_LEVEL from the main environment of my Ship app YOUR_APP_NAME. Keep every other variable as it is.
+```
+
+A variable's name can use letters, digits, and underscores, and it can't start with a digit.
+
+The AI agent reads and writes values as plain text, so a value you set this way passes through your conversation with it.
+The ngrok dashboard also shows a plain value to everyone who can open the environment.
+For a password, an API key, or a connection string, [use a secret](#read-a-secret-from-a-vault) instead.
+
+### Set a variable in the dashboard
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps), select the environment, and go to its **Settings** tab.
+1. Under **Environment variables**, select **Add variable** and enter a name and a value.
+   To add many at once, select **Import .env** and paste lines in the form `KEY=value`.
+1. Select **Save changes**.
+
+Saving starts the release right away.
+
+## Default variables
+
+Every new environment starts with these variables.
+Each one is an ordinary variable, so you can change or remove it.
+
+| Variable | Default value |
+| --- | --- |
+| `NGROK` | `1` |
+| `NGROK_APP_NAME` | `${app.name}` |
+| `NGROK_ENVIRONMENT_ID` | `${environment.id}` |
+| `NGROK_ENVIRONMENT_NAME` | `${environment.name}` |
+| `NGROK_ENVIRONMENT_URL` | `${environment.urls[0]}` |
+| `NGROK_DEPLOYMENT_ID` | `${deployment.id}` |
+| `NGROK_DEPLOYMENT_REPLICA_COUNT` | `${deployment.replica_count}` |
+| `NGROK_RELEASE_SEQUENCE_NUMBER` | `${release.sequence_number}` |
+| `NGROK_IMAGE_TAG` | `${container_image.tag}` |
+| `NGROK_IMAGE_DIGEST` | `${container_image.digest}` |
+| `NGROK_GIT_COMMIT_SHA` | `${git.commit_sha}` |
+| `NGROK_GIT_BRANCH` | `${git.branch}` |
+| `NGROK_REPLICA_ID` | `${replica.id}` |
+| `NGROK_REPLICA_INDEX` | `${replica.index}` |
+| `NGROK_REPLICA_URL` | `${replica.urls[0]}` |
+
+Ship also sets `PORT` to the port of the environment's primary endpoint.
+`PORT` isn't in the list you edit, and Ship rejects a variable with that name.
+To change it, change the endpoint's port.
+An environment with more than one endpoint gets a `PORT_` variable for each of the others, named after the endpoint.
+
+## Fill in a value with an expression
+
+An expression is the part of a value between `${` and `}`.
+Ship replaces it when it starts a replica, so each replica gets its own values.
+
+An expression can be the whole value or one part of it, and a value can hold more than one:
+
+```txt
+hello-${app.name}
+https://${app.name}.example.com/${environment.name}
+```
+
+To write a dollar sign that doesn't start an expression, double it: `$${`.
+
+An expression can read these details:
+
+| Object | Fields |
+| --- | --- |
+| `app` | `id`, `name` |
+| `environment` | `id`, `name`, `is_preview`, `urls` |
+| `deployment` | `id`, `image_reference`, `created_at`, `replica_count` |
+| `release` | `sequence_number`, `tracking_ref` |
+| `replica` | `id`, `index`, `urls` |
+| `git` | `commit_sha`, `branch`, `commit_message`, `commit_author` |
+| `container_image` | `tag`, `digest` |
+| `pull_request` | `number`, `url`, `source_branch`, `target_branch`, `is_draft` |
+| `repo` | `name`, `url`, `clone_url`, `vcs_provider` |
+| `account` | `id`, `name` |
+
+The `pull_request` fields have values only in a [pull request preview](/ship/use-cases/deploy-previews/overview).
+In the dashboard, **Template reference** under **Environment variables** lists the same fields.
+
+Ship checks an expression when you save the variable.
+It rejects one that's missing its closing brace or names an object that doesn't exist, and the error names the variable.
+
+## Read a secret from a vault
+
+A secret is a value that ngrok stores encrypted in a [vault](/gateway/traffic-policy/secrets).
+To give your app a secret, set a variable to a `secrets.get` expression with the vault's name and the secret's name:
+
+```txt
+${secrets.get('YOUR_VAULT_NAME', 'YOUR_SECRET_NAME')}
+```
+
+The environment's settings hold the expression, not the secret's value.
+Your AI agent and the dashboard show the expression, and each replica gets the value when it starts.
+An environment can read any vault in your ngrok account.
+
+[Connect a database](/ship/databases) walks through the whole flow with your AI agent: creating the vault, storing a connection string without it passing through the conversation, and setting the variable.
+
+In the dashboard, select **Add secret** under **Environment variables**.
+The dialog stores a new secret in a vault, or picks one you already have, and adds the variable that reads it.
+
+### When a secret changes
+
+Changing a secret's value in its vault doesn't start a release.
+A running replica keeps the value it started with.
+To give your app the new value, [redeploy the environment](/ship/apps/releases#redeploy-an-environment) or push a commit.
+
+### When a secret is missing
+
+Ship doesn't look for the vault or the secret when you save the variable.
+It looks when it starts a replica, so a wrong name shows up as a failed rollout.
+
+In testing, a variable that named a vault that doesn't exist saved without an error.
+The rollout it started failed 10 seconds later, with a reason that named the variable, the secret, and the vault:
+
+```txt wrap
+envvar resolution failed: failed to resolve environment variable "MISSING": failed to read secret "no-such-secret" in vault "no-such-vault-xyz"
+```
+
+The release that was live kept running.
+The variable stays in the environment's settings, so correct or remove it to start the next release.
+
+## Variables in previews and new environments
+
+Variables belong to one environment.
+An app has no shared set that its environments inherit.
+
+- **A new environment** starts with the default variables only.
+  In the dashboard, choosing an existing environment under **Start from** copies its variables.
+- **A pull request preview** gets its variables from the app's preview template.
+  A change to the template applies to new previews, and existing previews keep what they have.
+  See [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template).
+
+Variables reach your app when it runs.
+Ship doesn't pass them to the build of your container image.
+
+## Next steps
+
+- [Connect a database](/ship/databases): Store a connection string as a secret and read it from a variable.
+- [Releases and rollouts](/ship/apps/releases): See the release a variable change starts, and redeploy to pick up a new secret.
+- [Environments](/ship/apps/environments): Add an environment with its own variables.
+- [Vaults and secrets](/gateway/traffic-policy/secrets): Learn how ngrok stores secrets.
