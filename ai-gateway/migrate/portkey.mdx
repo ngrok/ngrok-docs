@@ -157,12 +157,16 @@ Client code usually changes in three places: the base URL, the API key, and the 
     ngrok.ai has no workspace layer.
     Give each team or app its own access key, and use an access key configuration to control what that key can call.
 
-    1. On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Portkey workspace or API key that had its own provider access.
-    2. Under **Access**, allow only the providers and models that team used.
-    3. Under **Routing**, add a rule for each provider:
-       choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
-    4. If the team calls MCP servers through Portkey, set **MCP servers** and **MCP tools** in the same configuration after you [move those servers](#move-mcp-servers-to-mcp-gateway).
-    5. Create one access key for each Portkey API key you're replacing, and assign its configuration.
+    On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Portkey workspace or API key that had its own provider access.
+
+    Under **Access**, allow only the providers and models that team used.
+
+    Under **Routing**, add a rule for each provider:
+    choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
+
+    If the team calls MCP servers through Portkey, set **MCP servers** and **MCP tools** in the same configuration after you [move those servers](#move-mcp-servers-to-mcp-gateway).
+
+    Create one access key for each Portkey API key you're replacing, and assign its configuration.
 
     The same configuration through the API:
 
@@ -270,55 +274,57 @@ Client code usually changes in three places: the base URL, the API key, and the 
     Portkey's MCP gateway serves each MCP server at `https://mcp.portkey.ai/<SERVER_SLUG>/mcp`.
     [MCP Gateway](/ai-gateway/mcp-gateway) does the same at `https://mcp.ngrok.ai`, with the same access key your agents send for models.
 
-    1. For each Portkey MCP server, open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
-       Use its Portkey slug as the **Label**, such as `github`, and set the same upstream URL.
-    2. Choose the upstream auth **Mode** that matches the server's Portkey `auth_type`:
+    For each Portkey MCP server, open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
+    Use its Portkey slug as the **Label**, such as `github`, and set the same upstream URL.
 
-       | Portkey upstream auth | MCP Gateway mode |
-       |---|---|
-       | `none` | `none` |
-       | `headers`, with one shared API key or token | `static`, with the credential stored as a provider key |
-       | `forward_headers` | `forward_header` |
-       | `oauth_auto` | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
-       | `oauth_client_credentials` | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
+    Choose the upstream auth **Mode** that matches the server's Portkey `auth_type`:
 
-    3. If the server sets `user_identity_forwarding` in Portkey, set the server's `identity` field with the [API](/ai-gateway/mcp-gateway#manage-servers-with-the-api).
-       MCP Gateway sends the same `X-User-Claims` and `X-User-JWT` headers:
+    | Portkey upstream auth | MCP Gateway mode |
+    |---|---|
+    | `none` | `none` |
+    | `headers`, with one shared API key or token | `static`, with the credential stored as a provider key |
+    | `forward_headers` | `forward_header` |
+    | `oauth_auto` | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
+    | `oauth_client_credentials` | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
 
-       ```json
-       "identity": {
-         "method": "jwt_header",
-         "claims": ["sub", "email", "team"]
-       }
-       ```
+    If the server sets `user_identity_forwarding` in Portkey, set the server's `identity` field with the [API](/ai-gateway/mcp-gateway#manage-servers-with-the-api).
+    MCP Gateway sends the same `X-User-Claims` and `X-User-JWT` headers:
 
-       | Portkey `user_identity_forwarding` | MCP Gateway `identity` |
-       |---|---|
-       | `method` | `method`: `claims_header`, `jwt_header`, or `bearer`. `bearer` needs the `oauth_passthrough` mode |
-       | `header_name` | `header` |
-       | `include_claims` | `claims`. `sub`, `key_id`, `account_id`, and `key_name` come from the caller's access key, and other names come from the key's metadata. Defaults to `sub` and `email` |
-       | `jwt_expiry_seconds` | None. Each JWT expires after five minutes, Portkey's default |
+    ```json
+    "identity": {
+      "method": "jwt_header",
+      "claims": ["sub", "email", "team"]
+    }
+    ```
 
-       Portkey claims such as `workspace_id` and `organisation_id` have no access key equivalent.
-       To keep sending them, add them to each access key's metadata.
-       As with Portkey, send `claims_header` only to an upstream that accepts traffic from the gateway alone, because the claims aren't signed.
+    | Portkey `user_identity_forwarding` | MCP Gateway `identity` |
+    |---|---|
+    | `method` | `method`: `claims_header`, `jwt_header`, or `bearer`. `bearer` needs the `oauth_passthrough` mode |
+    | `header_name` | `header` |
+    | `include_claims` | `claims`. `sub`, `key_id`, `account_id`, and `key_name` come from the caller's access key, and other names come from the key's metadata. Defaults to `sub` and `email` |
+    | `jwt_expiry_seconds` | None. Each JWT expires after five minutes, Portkey's default |
 
-    4. Portkey enables servers per workspace and tools per server.
-       In ngrok.ai, set **MCP servers** and **MCP tools** in each team's access key configuration, such as `github/*` or `github/search_issues`.
-       To hide a tool from every key, set the server's **allowed tools** list instead.
-    5. Point your agents at MCP Gateway with their access key:
+    Portkey claims such as `workspace_id` and `organisation_id` have no access key equivalent.
+    To keep sending them, add them to each access key's metadata.
+    As with Portkey, send `claims_header` only to an upstream that accepts traffic from the gateway alone, because the claims aren't signed.
 
-       <CodeGroup>
-       ```bash Before
-       claude mcp add --transport http github https://mcp.portkey.ai/github/mcp \
-         --header "x-portkey-api-key: $PORTKEY_API_KEY"
-       ```
+    Portkey enables servers per workspace and tools per server.
+    In ngrok.ai, set **MCP servers** and **MCP tools** in each team's access key configuration, such as `github/*` or `github/search_issues`.
+    To hide a tool from every key, set the server's **allowed tools** list instead.
 
-       ```bash After
-       claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
-         --header "Authorization: Bearer $NGROK_AI_ACCESS_KEY"
-       ```
-       </CodeGroup>
+    Point your agents at MCP Gateway with their access key:
+
+    <CodeGroup>
+    ```bash Before
+    claude mcp add --transport http github https://mcp.portkey.ai/github/mcp \
+      --header "x-portkey-api-key: $PORTKEY_API_KEY"
+    ```
+
+    ```bash After
+    claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
+      --header "Authorization: Bearer $NGROK_AI_ACCESS_KEY"
+    ```
+    </CodeGroup>
 
     On `https://mcp.ngrok.ai`, an agent sees the tools of every server its key can reach, named `<label>__<tool>`, such as `github__search_issues`.
     To keep a server's tool names unchanged, like a Portkey per-server URL, connect to the server's own URL instead, shown on the server in the dashboard.
@@ -589,12 +595,16 @@ Client code usually changes in three places: the base URL, the API key, and the 
 
     Then move traffic over:
 
-    1. Point one app, or one environment of it, at ngrok.ai and leave the rest on Portkey.
-    2. Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
-    3. Compare cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page, or with the [Usage API](/ai-gateway/observability), against your Portkey logs.
-       For MCP traffic, select **MCP calls** on the same page to see each call's key, server, tool, and outcome.
-    4. Move the remaining apps.
-    5. Revoke the Portkey API keys once their traffic stops.
+    Point one app, or one environment of it, at ngrok.ai and leave the rest on Portkey.
+
+    Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
+
+    Compare cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page, or with the [Usage API](/ai-gateway/observability), against your Portkey logs.
+    For MCP traffic, select **MCP calls** on the same page to see each call's key, server, tool, and outcome.
+
+    Move the remaining apps.
+
+    Revoke the Portkey API keys once their traffic stops.
 
     Until you revoke those keys, moving an app back to Portkey means restoring its old base URL, key, and `model` values.
 
