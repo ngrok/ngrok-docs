@@ -3,6 +3,276 @@ title: ngrok Events
 description: Learn about ngrok's event logging system for exporting traffic logs, audit logs, and configuration changes to external services.
 ---
 
-import EventsContent from "/snippets/guides/events-content.mdx";
+## Overview
 
-<EventsContent />
+ngrok creates a log whenever something changes in your account or traffic passes through your endpoints.
+You can export these logs to as many destinations as you like, and filter some of them down to just the ones you care about.
+
+Use ngrok logs to:
+
+- Send logs of your ngrok traffic to external services, such as Datadog and AWS CloudWatch
+- Send audit logs of ngrok configuration changes to your SIEM
+- Respond to events on your ngrok account programmatically
+
+ngrok publishes [more than 40 log sources](/obs/events/reference).
+They fall into two groups:
+
+- **[Traffic Logs](/obs/events/reference/#traffic-events):** Traffic passing through your endpoints, such as an HTTP request or a TCP connection.
+- **[Audit Logs](/obs/events/reference/#audit-events):** Changes to your account, such as creating, updating, or deleting domains, API keys, and IP policies.
+
+## Concepts
+
+ngrok logging has three building blocks.
+A **Log Export** _subscribes_ to a set of **Log Sources** and _publishes_ those logs to one or more **Log Destinations**.
+
+- **[Log Exporting](#log-exporting):** Choose which Log Sources to capture and which Log Destinations to send them to.
+- **[Log Sources](#log-sources):** The types of ngrok logs to capture, plus optional fields to record and a filter expression.
+- **[Log Destinations](#log-destinations):** Where logs go, such as Datadog, CloudWatch, or Kinesis.
+
+## Quickstart
+
+Create your first Log Export on the [**Log Exporting** page of the ngrok dashboard](https://dashboard.ngrok.com/log-exporting).
+
+To set up a specific destination, follow its guide:
+
+- **[AWS CloudWatch](/integrations/event-destinations/amazon-cloudwatch-event-destination)**
+- **[AWS Firehose](/integrations/event-destinations/amazon-firehose-event-destination)**
+- **[AWS Kinesis](/integrations/event-destinations/amazon-kinesis-event-destination)**
+- **[Azure Logs Ingestion](/integrations/event-destinations/azure-logs-event-destination)**
+- **[Datadog Logs](/integrations/event-destinations/datadog-event-destination)**
+
+## Log exporting
+
+A Log Export sets which [Log Sources](/obs/events/reference/) to capture and which destinations to send them to.
+Other logging systems might call this a _listener_, _hook_, _probe_, or _tap_.
+
+When you create a Log Export, you choose:
+
+- One or more Log Sources to subscribe to
+- One or more Log Destinations to send those logs to
+
+Create a Log Export in the [ngrok dashboard](https://dashboard.ngrok.com/log-exporting) or with the [Log Exporting API](/api-reference/eventsubscriptions/create).
+
+## Log sources
+
+A Log Source sets which logs a Log Export captures.
+Other logging systems might call this a _selector_.
+
+For every Log Source and its fields, see the [Log Sources reference](/obs/events/reference).
+
+### Versioning and payload stability
+
+Each Log Source name ends with a version after a dot, such as `api_key_created.v0`.
+
+ngrok can add new fields to a Log Source's payload without changing its version.
+Any other change to the payload gets a new version of the Log Source.
+
+### Audit logs
+
+ngrok sends [Audit Logs](/obs/events/reference/#audit-events) when your account changes, such as when someone creates, updates, or deletes a domain, API key, or IP policy.
+
+### Traffic logs
+
+ngrok sends [Traffic Logs](/obs/events/reference/#traffic-events) when traffic passes through your endpoints, such as an HTTP request or a TCP connection.
+
+You can pick exactly which fields each Traffic Log includes, so you control how much data goes to your destinations.
+
+You can also **filter** Traffic Logs.
+Add a CEL expression to the Log Source, and ngrok checks each log against it to decide whether to capture it.
+See [Filters](#filters) for details.
+
+#### Filters
+
+Traffic Logs can arrive fast, so you can add a filter to them.
+A filter is a boolean expression written in [Google's Common Expression Language (CEL)](https://github.com/google/cel-spec/blob/master/doc/langdef.md#standard).
+ngrok checks each log against the filter as it's published, and only sends matching logs to the Log Export's destinations.
+
+Traffic Logs are often high cardinality, and you might only want a slice of your traffic, such as requests from certain client IPs.
+Filters also help you control costs at destinations that charge by how much data they process and store.
+
+In a filter expression, the `ev` variable holds the log's `object` field.
+Use standard [JSONPath](https://goessner.net/articles/JsonPath/) syntax to reach the fields you want to filter on.
+
+Filter expressions have these limits:
+
+- Only some fields of a log are available in `ev`.
+  Each Log Source's reference says which fields you can use in a filter.
+- Log metadata fields, such as `principal` and `event_timestamp`, aren't available.
+
+#### Filter examples
+
+Match connections to a specific hostname:
+
+```cel
+ev.conn.server_name.matches("ngrok-docs-examples\\.ngrok\\.dev")
+```
+
+Match connections to an endpoint that didn't use HTTPS:
+
+```cel
+ev.conn.server_name.matches(".*-your-org\\.ngrok\\.dev") &&
+ev.conn.server_port == 80
+```
+
+Match connections to a hostname, except those from one client IP:
+
+```cel
+ev.conn.client_ip != "2601:0:8200:0:4cd7:fd52:0:7823" &&
+ev.conn.server_name == "ngrok-docs-examples.ngrok.dev"
+```
+
+## Log destinations
+
+A Log Destination holds the settings ngrok needs to send logs to another system.
+Other logging systems might call this a _sink_ or _output_.
+
+Most Log Destinations are third-party log aggregators.
+ngrok supports these destinations:
+
+- [AWS CloudWatch](/integrations/event-destinations/amazon-cloudwatch-event-destination)
+- [AWS Firehose](/integrations/event-destinations/amazon-firehose-event-destination)
+- [AWS Kinesis](/integrations/event-destinations/amazon-kinesis-event-destination)
+- [Azure Logs Ingestion](/integrations/event-destinations/azure-logs-event-destination)
+- [Datadog Logs](/integrations/event-destinations/datadog-event-destination)
+
+Each destination needs its own provider-specific settings.
+When you create a destination in the ngrok dashboard, it offers to send a test log so you can check the connection.
+
+<Note>
+When you set up an AWS destination, the dashboard offers a small helper script that creates the IAM objects the integration needs.
+You can also set these up yourself in the AWS Console or with a tool like Terraform or Pulumi.
+</Note>
+
+ngrok can't send logs to S3 directly.
+To get logs into an S3 bucket, send them to an AWS Firehose destination and set up Firehose to [deliver them to S3](https://docs.aws.amazon.com/firehose/latest/dev/create-destination.html#create-destination-s3).
+
+## Log payloads
+
+ngrok sends logs to destinations as JSON.
+
+Every log includes these fields:
+
+| Name              | Description                                                            | Example                          |
+| ----------------- | ---------------------------------------------------------------------- | -------------------------------- |
+| `account_id`      | Unique ID for the account, always starts with `ac_`                   | `ac_2OtNvAlhso10Gx6s7eupzX3F98q` |
+| `event_id`        | Unique ID for this log, always starts with `ev_`                      | `ev_1vPlyBW3OR44bpPphS4HIZyajDD` |
+| `event_type`      | The object, action, and version of the log                            | `ip_policy_created.v0`           |
+| `event_timestamp` | When the log fired, in RFC 3339 format                                | `2021-07-16T21:44:37Z`           |
+| `object`          | The log object                                                        | See examples below               |
+| `principal`       | The principal that caused this log, `null` for Traffic Logs           | See example below                |
+
+The `object` field is different for each Log Source.
+It holds a JSON object with more details about the log.
+
+For [Audit Logs](/obs/events/reference#audit-events), `object` matches the API resource as it was when ngrok captured the log.
+
+[Traffic Logs](/obs/events/reference#traffic-events) have no matching API resource, so they use their own `object` format.
+
+### Principal object
+
+The `principal` object describes the user or Service User whose action created the log.
+Every Audit Log has a `principal`.
+Traffic Logs don't include a credential, so their `principal` is `null`.
+
+| Name       | Description                                                                                       | Example                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| id         | Unique ID for the principal, either a user or a Service User | `usr_2OtNv9qH5Nk4NuNeszZ39gBxZ4H`                                                                                 |
+| subject    | Human-readable unique ID for the principal: a user email or a Service User name | `foo@example.com`                                                                                                 |
+| source     | Where the principal took the action: `Dashboard` or `API` | `API`                                                                                                             |
+| credential | ID and URI of the credential used to authenticate, `null` if `source` is `Dashboard` | `{"id": "ak_2Oxt94wYsBTLwFUoMZcJRvJTaub","uri": "https://api.ngrok.com/api_keys/ak_2Oxt94wYsBTLwFUoMZcJRvJTaub"}` |
+
+### Example payloads
+
+#### [ip_policy_created.v0](/obs/events/reference/#ip-policy) log
+
+```json
+{
+	"event_id": "ev_25X2AsJ5xpvuOParTYUQWe12XKo",
+	"event_type": "ip_policy_created.v0",
+	"event_timestamp": "2022-02-23T23:29:29Z",
+	"account_id": "ac_2OtNvAlhso10Gx6s7eupzX3F98q",
+	"principal": {
+		"id": "usr_2OtNv9qH5Nk4NuNeszZ39gBxZ4H",
+		"subject": "foo@example.com",
+		"source": "API",
+		"credential": {
+			"id": "ak_2Oxt94wYsBTLwFUoMZcJRvJTaub",
+			"uri": "https://api.ngrok.com/api_keys/ak_2Oxt94wYsBTLwFUoMZcJRvJTaub"
+		}
+	},
+	"object": {
+		"id": "ipp_25X2Ao39z73FlVQKZ1iReMPe6Qv",
+		"uri": "https://api.ngrok.com/ip_policies/ipp_25X2Ao39z73FlVQKZ1iReMPe6Qv",
+		"created_at": "2022-02-23T23:29:29Z",
+		"description": "Home network IP",
+		"metadata": "",
+		"action": "allow"
+	}
+}
+```
+
+#### [http_request_complete.v0](/obs/events/reference/#http-request-complete) log
+
+```json
+{
+	"event_id": "ev_25X3yFS6TDkig1KDJWIc4nnJO0c",
+	"event_type": "http_request_complete.v0",
+	"event_timestamp": "2022-02-23T23:44:16Z",
+	"account_id": "ac_2OtNvAlhso10Gx6s7eupzX3F98q",
+	"object": {
+		"conn": {
+			"client_ip": "2601:0:8200:9e:4cd7:0:c97f:7823",
+			"server_name": "ngrok-docs-example.ngrok.app",
+			"server_port": ""
+		},
+		"http": {
+			"request": {
+				"first_byte_ts": null,
+				"last_byte_ts": null,
+				"method": "GET",
+				"url": {
+					"path": "/docs/obs"
+				},
+				"version": "HTTP/2.0"
+			},
+			"response": {
+				"body_length": 13079,
+				"first_byte_ts": "2022-02-23T23:44:16.732791273Z",
+				"last_byte_ts": "2022-02-23T23:44:16.737257209Z",
+				"status_code": 200
+			}
+		}
+	}
+}
+```
+
+#### [tcp_connection_closed.v0](/obs/events/reference/#tcp-connection-closed) log
+
+```json
+{
+	"event_id": "ev_25X4osod1q306srserDeFyghTC4",
+	"event_type": "tcp_connection_closed.v0",
+	"event_timestamp": "2022-02-23T23:51:14Z",
+	"account_id": "ac_2OtNvAlhso10Gx6s7eupzX3F98q",
+	"object": {
+		"conn": {
+			"bytes_in": 3437,
+			"bytes_out": 90256,
+			"client_ip": "2601:0:8200:9e:4cd7:0:c97f:7823",
+			"end_ts": "2022-02-23T23:51:14.005372199Z",
+			"server_name": "ngrok-docs-example.ngrok.app",
+			"server_port": "",
+			"start_ts": "2022-02-23T23:44:16.528374173Z"
+		}
+	}
+}
+```
+
+## Events pricing
+
+Log Exports are available on the free and pay-as-you-go plans.
+For more details, see the [ngrok pricing](https://ngrok.com/pricing) page.
+
+Every ngrok account includes Traffic Inspector, which keeps traffic for 1 to 3 days.
+On the pay-as-you-go plan, you can buy 90 more days as an add-on.
+For more details, see the [ngrok pricing](https://ngrok.com/pricing) page.

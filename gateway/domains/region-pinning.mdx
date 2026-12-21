@@ -4,8 +4,249 @@ sidebarTitle: Region & IP Resolution
 description: Customize where your traffic physically connects to ngrok's network, to meet data residency needs (such as keeping data within the EU).
 ---
 
-import RegionPinningContent from "/snippets/guides/region-pinning-content.mdx";
-
 ## Region pinning
 
-<RegionPinningContent />
+Region and IP resolution lets you choose (or "pin") which ngrok regions handle traffic for a domain.
+
+You set your [domain](/gateway/domains) to resolve to the IP addresses of one or more of ngrok's points of presence (PoPs) around the world.
+
+Use it when data residency or compliance rules mean your traffic must stay inside certain geographic boundaries.
+
+## How it works
+
+1. You choose which ngrok PoPs your domain can use.
+2. ngrok routes every request to [endpoints](/gateway/endpoints) on that domain through *only* those PoPs.
+
+<img 
+  src="/img/docs/region-pinning-how-it-works-diagram.png" 
+  alt="Flowchart showing users in US, EU, and Asia all routing through a domain to the nearest allowed ngrok Point of Presence from a pinned set of regions"
+  width={1371}
+  height={1901}
+  style={{height: "auto", width: "50%"}}
+/>
+
+## Configuring region resolution
+
+To pin your traffic to regions, update your domain with the list of regions it can use.
+You can do this with the API or in the dashboard.
+
+### Using the API
+
+The `resolves_to` property sets where your domain resolves.
+It takes a list of ngrok PoPs (like Frankfurt or California), [dedicated IPs](/gateway/domains/dedicated-ips), or both.
+
+The next sections show how to create a pinned domain and update an existing one.
+To remove pinning, see [Unpin a domain](#unpin-a-domain).
+
+#### Create a pinned domain
+
+You can create a domain and pin it to regions in one request.
+Send a [`POST /reserved_domains` request](/api-reference/reserveddomains/create) and include the optional `resolves_to` property.
+
+```bash
+curl --request POST \
+ --url https://api.ngrok.com/reserved_domains \
+ --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+ --header "Content-Type: application/json" \
+ --header "ngrok-version: 2" \
+ --data '{
+    "domain": "api.example.com",
+    "description": "Pinned to US and Europe for compliance reasons",
+    "certificate_management_policy": {
+      "authority": "letsencrypt",
+      "private_key_type": "ecdsa"
+    },
+    "resolves_to": [
+      { "value": "us-cal-1"},  
+      { "value": "eu"}
+    ]
+  }'
+```
+
+#### Update an existing domain
+
+You can pin an existing domain, or change the regions it's already pinned to.
+For example, the request below adds a third PoP.
+You don't need to change any DNS records.
+
+Send a `PATCH` request to [update the list of pinned regions](/api-reference/reserveddomains/update).
+
+```bash
+curl --request PATCH \
+ --url https://api.ngrok.com/reserved_domains/{domain_id} \
+ --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+ --header "Content-Type: application/json" \
+ --header "ngrok-version: 2" \
+ --data '{
+    "domain": "api.example.com",
+    "description": "Pinned to US and Europe for compliance reasons",
+    "certificate_management_policy": {
+      "authority": "letsencrypt",
+      "private_key_type": "ecdsa"
+    },
+    "resolves_to": [
+      { "value": "us-cal-1"},  
+      { "value": "eu"},
+      { "value": "jp"}
+    ]
+  }'
+```
+
+#### API error handling
+
+If a request has invalid syntax or an invalid region code, it fails with **HTTP 400 Bad Request** and an error body like this:
+
+```json
+HTTP/1.1 400 Bad Request
+Content-Type: application/json; charset=utf-8
+
+{
+ "status_code": 400,
+ "error_code": "invalid_region_target",
+ "msg": "The region you specified, 'banana' is invalid. use one of the following acceptable values: us,us-cal-1,eu,au,ap,jp,sa,in",
+ "details": {}
+}
+```
+
+### Using the dashboard
+
+To pin a domain in the [ngrok dashboard](https://dashboard.ngrok.com/domains):
+
+1. Go to [**Domains**](https://dashboard.ngrok.com/domains) and click the domain you want to pin, or create a new one.
+2. Under **Region & IP resolution**, open the **Resolves to** menu and select the PoPs, region aliases, or both that the domain can use.
+3. Click **Save**.
+
+## Unpin a domain
+
+Unpinning a domain removes its region settings and puts it back on the default: [global load balancing](/gateway/domains/global-load-balancer) across all ngrok PoPs.
+You don't need to change any DNS records, and the domain keeps its CNAME target.
+
+### Using the dashboard
+
+1. Go to [**Domains**](https://dashboard.ngrok.com/domains) and click the pinned domain.
+2. Under **Region & IP resolution**, open the **Resolves to** menu and select **global**.
+   This clears the individual PoPs from the list.
+3. Click **Save**.
+
+### Using the API
+
+Send a `PATCH` request to [update the domain](/api-reference/reserveddomains/update) with `resolves_to` set to an empty list.
+
+```bash
+curl --request PATCH \
+ --url https://api.ngrok.com/reserved_domains/{domain_id} \
+ --header "Authorization: Bearer YOUR_ACCESS_TOKEN" \
+ --header "Content-Type: application/json" \
+ --header "ngrok-version: 2" \
+ --data '{
+   "resolves_to": []
+ }'
+```
+
+Setting `resolves_to` to `[{ "value": "global" }]` does the same thing.
+If the list has `global` along with other PoPs, `global` wins and the domain is unpinned.
+
+If you leave `resolves_to` out of an update request, the domain's pinning stays as it is.
+
+### Using the ngrok CLI
+
+Pass an empty list to the `--resolves-to` flag of [`ngrok api reserved-domains update`](/gateway/agent/cli-api#ngrok-api-reserved-domains-update):
+
+```bash
+ngrok api reserved-domains update {domain_id} --resolves-to '[]'
+```
+
+## Dedicated IPs (preview)
+
+<Info>
+This feature is in Early Access and still changing.
+Its behavior, fields, and limits may change before general availability (GA).
+This section describes where it's headed so you can try it out and send feedback.
+
+To sign up for Early Access or send feedback, go to [**Early Access**](https://dashboard.ngrok.com/early-access) in the dashboard and click **Let us know**.
+</Info>
+
+Dedicated IPs give a domain static IP addresses that belong only to your account, instead of the IPs ngrok shares across customers.
+With dedicated IPs, you can create matching [endpoints](/gateway/endpoints) on any inbound port.
+Without them, you're [limited](/faq#can-i-choose-a-different-port-to-receive-traffic-on-my-ngrok-domains) to ports 80 and 443.
+
+### How to use dedicated IPs
+
+Dedicated IPs and region pinning use the same `resolves_to` field on the domain:
+
+- **Region pinning:** `resolves_to: [{ "value": "<region-shortcode>" }]`
+- **Dedicated IPs:** `resolves_to: [{ "value": "<ip-address>" }]`
+
+You can use both at once:
+
+```json
+{
+  "resolves_to": [
+    { "value": "us-cal-1" },
+    { "value": "8.8.8.8:1234" }
+  ]
+}
+
+```
+
+For configuration examples, use cases, and pricing, see [Dedicated IPs](/gateway/domains/dedicated-ips).
+
+## Frequently asked questions
+
+### Does this affect TCP endpoints?
+
+It depends on the feature:
+
+- **Region pinning:** No. Region pinning only applies to matching HTTP and HTTPS endpoints.
+  TCP uses [reserved addresses](/api-reference/reservedaddrs/list), which already have a region.
+- **Dedicated IPs:** Yes. Dedicated IPs work with any [protocol ngrok supports](/gateway/endpoints/protocols), including HTTP, HTTPS, TCP, and TLS.
+
+### What happens if I don't set `resolves_to` when I create a domain?
+
+The domain uses the default behavior: global load balancing, which sends each user's traffic to the best PoP for them.
+Most customers use this default.
+
+### How do I remove region pinning from a domain?
+
+Set the domain's `resolves_to` to an empty list, or select **global** in the dashboard.
+See [Unpin a domain](#unpin-a-domain) for the steps.
+
+### Do I have to list every region by hand?
+
+For now, yes.
+The only region alias available today is `global`, which unpins the domain.
+Aliases that select every PoP in a geographic area, starting with `european-union` and `united-states`, are coming soon.
+To ask for an alias, go to [**Early Access**](https://dashboard.ngrok.com/early-access) in the dashboard and click **Let us know**.
+
+## Points of presence reference
+
+Use these PoP codes in `resolves_to`:
+
+| **Geographical region** | **Location** | **Code (to use in API)** |
+| --- | --- | --- |
+| **United States** | Ohio | `us` |
+|  | California | `us-cal-1` |
+| **Europe** | Frankfurt | `eu` |
+| **Asia/Pacific** | Singapore | `ap` |
+|  | Sydney | `au` |
+|  | Mumbai | `in` |
+|  | Tokyo | `jp` |
+| **South America** | São Paulo | `sa` |
+| **Regional Aliases** | Global | `global` |
+| | Europe _[coming soon]_ | `european-union` |
+| | United States _[coming soon]_ | `united-states` |
+
+## Limits and pricing
+
+Region pinning is only available on the pay-as-you-go plan.
+[Learn more about ngrok plans](https://ngrok.com/pricing).
+
+You can have up to 100 region-pinned domains.
+That's the same as the total domain limit, so most customers won't hit it.
+If you need more, contact support.
+[Learn more about limits](/pricing-limits).
+
+Region pinning costs **$0.02 per active endpoint hour** for each endpoint on a pinned domain, on top of the standard endpoint rate.
+An endpoint counts as active if it receives any traffic in that hour.
+If your pinned endpoints don't receive traffic, you aren't charged for region pinning.
+[Learn more about pricing](https://ngrok.com/pricing).
