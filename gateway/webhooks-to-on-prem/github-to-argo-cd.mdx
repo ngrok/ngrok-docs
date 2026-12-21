@@ -166,31 +166,33 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
 
   <Step title="Test it">
 
-    1. In GitHub, open the webhook, click the **Recent Deliveries** tab, and find the `ping` event.
-       Click **Redeliver**.
-    2. In the ngrok dashboard, open the [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector).
-       The request to `/api/webhook` shows a `200` response from Argo CD.
-    3. Push a commit to a repository that an Argo CD Application tracks.
-       Then check the `argocd-server` logs for the event:
+    In GitHub, open the webhook, click the **Recent Deliveries** tab, and find the `ping` event.
+    Click **Redeliver**.
 
-       ```bash
-       kubectl -n argocd logs deploy/argocd-server | grep -i "push event"
-       ```
+    In the ngrok dashboard, open the [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector).
+    The request to `/api/webhook` shows a `200` response from Argo CD.
 
-       The Application refreshes within seconds.
-       If it has auto-sync turned on, it also syncs.
+    Push a commit to a repository that an Argo CD Application tracks.
+    Then check the `argocd-server` logs for the event:
 
-    4. Confirm that ngrok rejects a forged request:
+    ```bash
+    kubectl -n argocd logs deploy/argocd-server | grep -i "push event"
+    ```
 
-       ```bash
-       curl -i -X POST https://<YOUR_NGROK_DOMAIN>/api/webhook \
-         -H "Content-Type: application/json" \
-         -H "X-GitHub-Event: push" \
-         -d '{}'
-       ```
+    The Application refreshes within seconds.
+    If it has auto-sync turned on, it also syncs.
 
-       You get a `403 Forbidden`, and Argo CD doesn't see the request.
+    Confirm that ngrok rejects a forged request:
 
-    5. Confirm that other paths are blocked: `curl -i https://<YOUR_NGROK_DOMAIN>/` returns a `404`.
+    ```bash
+    curl -i -X POST https://<YOUR_NGROK_DOMAIN>/api/webhook \
+      -H "Content-Type: application/json" \
+      -H "X-GitHub-Event: push" \
+      -d '{}'
+    ```
+
+    You get a `403 Forbidden`, and Argo CD doesn't see the request.
+
+    Confirm that other paths are blocked: `curl -i https://<YOUR_NGROK_DOMAIN>/` returns a `404`.
   </Step>
 </Steps>
