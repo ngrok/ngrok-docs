@@ -142,19 +142,16 @@ To connect the agent to a specific PoP, set its connect URL:
 		}
 		```
 	</Tab>
-	<Tab title="Javascript">
+	<Tab title="JavaScript">
 		```jsx
 		const ngrok = require("@ngrok/ngrok");
 
 		(async function () {
-			const session = await new ngrok.SessionBuilder()
-				.authtokenFromEnv()
-				.serverAddr("connect.eu.ngrok-agent.com:443")
-				.connect();
-
-			const listener = await session
-				.httpEndpoint()
-				.listenAndForward("http://localhost:8080");
+			const listener = await ngrok.forward({
+				addr: 8080,
+				authtoken_from_env: true,
+				server_addr: "connect.eu.ngrok-agent.com:443",
+			});
 
 			console.log(`Ingress established at: ${listener.url()}`);
 		})();
@@ -162,31 +159,24 @@ To connect the agent to a specific PoP, set its connect URL:
 
 		JavaScript SDK docs:
 
-		- [https://ngrok.github.io/ngrok-javascript/classes/SessionBuilder.html#serveraddr](https://ngrok.github.io/ngrok-javascript/classes/SessionBuilder.html#serveraddr)
+		- [https://ngrok.github.io/ngrok-javascript/interfaces/Config.html#server_addr](https://ngrok.github.io/ngrok-javascript/interfaces/Config.html#server_addr)
 	</Tab>
 	<Tab title="Python">
 		```python
-		import ngrok, asyncio
+		import ngrok
 
-		async def create_listener() -> ngrok.Listener:
-		    session: ngrok.Session = (
-		        await ngrok.SessionBuilder()
-		        .authtoken_from_env()
-		        .server_addr("connect.eu.ngrok-agent.com:443")
-		        .connect()
-		    )
+		listener = ngrok.forward(
+		    "localhost:8080",
+		    authtoken_from_env=True,
+		    server_addr="connect.eu.ngrok-agent.com:443",
+		)
 
-		    return (await session.http_endpoint()
-		        .listen_and_forward("http://localhost:8080"))
-
-		listener = asyncio.run(create_listener())
-
-		print(f"Ingress established at: {listener.url()}");
+		print(f"Ingress established at: {listener.url()}")
 		```
 
 		Python SDK docs:
 
-		- [https://ngrok.github.io/ngrok-python/session_builder.html#ngrok.SessionBuilder.server_addr](https://ngrok.github.io/ngrok-python/session_builder.html#ngrok.SessionBuilder.server_addr)
+		- [https://ngrok.github.io/ngrok-python/module.html#ngrok.forward](https://ngrok.github.io/ngrok-python/module.html#ngrok.forward)
 	</Tab>
 	<Tab title="Rust">
 		```rust
@@ -195,7 +185,7 @@ To connect the agent to a specific PoP, set its connect URL:
 		async fn listen_ngrok() -> anyhow::Result<impl Tunnel> {
 		    let sess = ngrok::Session::builder()
 		        .authtoken_from_env()
-		        .server_addr("connect.eu.ngrok-agent.com:443"),
+		        .server_addr("connect.eu.ngrok-agent.com:443")
 		        .connect()
 		        .await?;
 
