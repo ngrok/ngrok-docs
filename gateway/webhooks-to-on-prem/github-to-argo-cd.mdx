@@ -14,7 +14,7 @@ The cluster doesn't need an ingress or a public IP, and only requests with a val
 
 <img
   src="./img/github-to-argo-cd.png"
-  alt="Diagram showing GitHub sending a webhook to the ngrok Cloud Endpoint at https://<YOUR_DOMAIN>/api/webhook. The Cloud Endpoint forwards the request to the private endpoint https://argocd.internal. The ngrok Operator in your Kubernetes cluster carries the request to Argo CD."
+  alt="Diagram showing GitHub sending a webhook to the ngrok Cloud Endpoint at https://YOUR_DOMAIN/api/webhook. The Cloud Endpoint forwards the request to the private endpoint https://argocd.internal. The ngrok Operator in your Kubernetes cluster carries the request to Argo CD."
 />
 
 You define both endpoints as Kubernetes resources, so you can keep them in Git with the rest of your Argo CD config:
@@ -26,7 +26,7 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
 
 ## What you'll need
 
-- An [ngrok account](https://dashboard.ngrok.com/signup) and an [API key](https://dashboard.ngrok.com/api-keys).
+- An [ngrok account](https://dashboard.ngrok.com/signup) and an [ngrok access token](/iam/access-tokens#create-an-access-token) with `vaults:write`.
 - The [ngrok CLI](/gateway/endpoints/agent-cli-quickstart) installed on your workstation.
 - The [ngrok Kubernetes Operator](/gateway/k8s/installation/helm) installed in the cluster.
   The cluster needs outbound access on port 443.
@@ -83,10 +83,10 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
     A `CloudEndpoint` lives in Git, so don't put the webhook secret in its policy.
     Store the secret in [Secrets for Traffic Policy](/gateway/traffic-policy/secrets) instead.
 
-    Add your API key to the ngrok CLI:
+    Save your access token for ngrok API commands:
 
     ```bash
-    ngrok config add-api-key <YOUR_API_KEY>
+    ngrok config add-api-key YOUR_ACCESS_TOKEN
     ```
 
     Generate a long random value, for example with `openssl rand -hex 32`.
@@ -94,10 +94,10 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
 
     ```bash
     ngrok api vaults create --name "webhook-secrets" --description "Webhook validation secrets"
-    ngrok api secrets create --name "github-secret" --value "<YOUR_GITHUB_WEBHOOK_SECRET>" --vault-id "<VAULT_ID>"
+    ngrok api secrets create --name "github-secret" --value "YOUR_GITHUB_WEBHOOK_SECRET" --vault-id "YOUR_VAULT_ID"
     ```
 
-    Replace `<VAULT_ID>` with the ID that the first command returns.
+    Replace `YOUR_VAULT_ID` with the ID that the first command returns.
   </Step>
 
   <Step title="Create the CloudEndpoint and policy">
@@ -109,7 +109,7 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
       name: argocd-webhooks
       namespace: argocd
     spec:
-      url: https://<YOUR_NGROK_DOMAIN>
+      url: https://YOUR_DOMAIN
       trafficPolicy:
         inline:
           on_http_request:
@@ -154,9 +154,9 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
 
     | Field | Value |
     | --- | --- |
-    | **Payload URL** | `https://<YOUR_NGROK_DOMAIN>/api/webhook` |
+    | **Payload URL** | `https://YOUR_DOMAIN/api/webhook` |
     | **Content type** | `application/json` (Argo CD doesn't accept the default `application/x-www-form-urlencoded`) |
-    | **Secret** | The same value as `<YOUR_GITHUB_WEBHOOK_SECRET>` |
+    | **Secret** | The same value as `YOUR_GITHUB_WEBHOOK_SECRET` |
     | **SSL verification** | Enabled |
     | **Which events** | **Just the push event** |
 
@@ -183,7 +183,7 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
     4. Confirm that ngrok rejects a forged request:
 
        ```bash
-       curl -i -X POST https://<YOUR_NGROK_DOMAIN>/api/webhook \
+       curl -i -X POST https://YOUR_DOMAIN/api/webhook \
          -H "Content-Type: application/json" \
          -H "X-GitHub-Event: push" \
          -d '{}'
@@ -191,6 +191,6 @@ You define both endpoints as Kubernetes resources, so you can keep them in Git w
 
        You get a `403 Forbidden`, and Argo CD doesn't see the request.
 
-    5. Confirm that other paths are blocked: `curl -i https://<YOUR_NGROK_DOMAIN>/` returns a `404`.
+    5. Confirm that other paths are blocked: `curl -i https://YOUR_DOMAIN/` returns a `404`.
   </Step>
 </Steps>
