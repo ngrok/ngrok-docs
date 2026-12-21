@@ -1,0 +1,89 @@
+---
+title: Use Workload Identity Federation with Anthropic
+sidebarTitle: Anthropic
+description: Set up an Anthropic federation rule that trusts tokens ngrok signs for your account, then add an Anthropic provider key to ngrok.ai with no API key.
+---
+
+Set up Anthropic to trust tokens that ngrok signs for your account, then add a workload identity key in ngrok.
+For how it works and what ngrok checks, see [Workload Identity Federation](/ai-gateway/guides/workload-identity-federation).
+
+## Before you begin
+
+Get your issuer and subject from the [Add workload identity key](https://app.ngrok.ai/providers/anthropic/keys/new?auth=workload_identity) dialog, or see [Before you begin](/ai-gateway/guides/workload-identity-federation#before-you-begin).
+
+<Warning>
+Trust only your exact subject.
+Every ngrok account's subject starts with `ngrok:ai-gateway:account:`, so a wildcard or a prefix match also trusts other ngrok accounts, and ngrok refuses to save the key.
+</Warning>
+
+Setting up Anthropic takes two steps:
+
+1. [Configure Anthropic](#configure-anthropic): trust ngrok's issuer, then add a rule that maps your subject to a service account.
+1. [Configure ngrok](#configure-ngrok): add a provider key with the IDs from Anthropic.
+
+## Configure Anthropic
+
+Follow Anthropic's [workload identity federation guide](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation) with these values:
+
+| Setting | Value |
+|---|---|
+| Issuer URL | `https://wif.ngrok.ai` |
+| JWKS source | Discovery |
+| Subject pattern | `ngrok:ai-gateway:account:YOUR_ACCOUNT_ID`. Don't add a trailing `*`. |
+| Claim conditions | None. Anthropic checks the audience itself. ngrok sends `aud` as an array, so a condition on `aud` fails. |
+| Target | A service account. Add the service account to the workspace that ngrok must send requests to. |
+| Scope | `workspace:inference` |
+
+## Configure ngrok
+
+<Steps>
+  <Step title="Add the key">
+    Open the [Add workload identity key](https://app.ngrok.ai/providers/anthropic/keys/new?auth=workload_identity) dialog.
+  </Step>
+  <Step title="Enter the provider's IDs">
+    Enter the four IDs from Anthropic.
+    All four are required.
+  </Step>
+  <Step title="Check and add">
+    Click **Check and add**.
+    ngrok [checks the setup](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key) before it saves the key.
+    When the check fails, the dialog shows the provider's reason.
+    See [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting).
+
+    The check leaves a few refused attempts in the provider's logs.
+    They're expected.
+    See [What ngrok checks when you save a key](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key).
+  </Step>
+</Steps>
+
+| Dashboard field | API field | Value |
+|---|---|---|
+| **Organization ID** | `organizationId` | Your Anthropic organization's ID. |
+| **Federation rule ID** | `federationRuleId` | The rule's ID, such as `fdrl_...`. |
+| **Workspace ID** | `workspaceId` | The workspace's ID, such as `wrkspc_...`. |
+| **Service account ID** | `serviceAccountId` | The ID of the service account that the rule targets, such as `svac_...`. |
+
+With the [Provider Keys API](/ai-gateway/api-reference/provider-keys/create), set `credentialType` to `workload_identity` and send `workloadIdentity` instead of `value`:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "providerId": "anthropic",
+    "credentialType": "workload_identity",
+    "name": "Anthropic WIF",
+    "workloadIdentity": {
+      "organizationId": "YOUR_ORGANIZATION_ID",
+      "federationRuleId": "fdrl_...",
+      "workspaceId": "wrkspc_...",
+      "serviceAccountId": "svac_..."
+    }
+  }'
+```
+
+## Next steps
+
+- [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting)
+- [Workload identity token reference](/ai-gateway/guides/workload-identity-federation/token-reference)
+- [Anthropic workload identity federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation)

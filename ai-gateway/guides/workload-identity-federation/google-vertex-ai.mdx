@@ -1,0 +1,101 @@
+---
+title: Use Workload Identity Federation with Google Vertex AI
+sidebarTitle: Google Vertex AI
+description: Set up a Google Cloud workload identity pool that trusts tokens ngrok signs, then add a Vertex AI key to ngrok.ai with no service account key.
+---
+
+Set up Google Cloud to trust tokens that ngrok signs for your account, then add a workload identity key in ngrok.
+For how it works and what ngrok checks, see [Workload Identity Federation](/ai-gateway/guides/workload-identity-federation).
+
+## Before you begin
+
+Get your issuer and subject from the [Add workload identity key](https://app.ngrok.ai/providers) dialog, or see [Before you begin](/ai-gateway/guides/workload-identity-federation#before-you-begin).
+
+<Warning>
+Trust only your exact subject.
+Every ngrok account's subject starts with `ngrok:ai-gateway:account:`, so a wildcard or a prefix match also trusts other ngrok accounts, and ngrok refuses to save the key.
+</Warning>
+
+Vertex AI takes a workload identity key through a [custom provider](/ai-gateway/concepts/custom-providers).
+Create a custom provider with your Vertex AI endpoint first.
+
+Setting up Google Cloud takes two steps:
+
+1. [Configure Google Cloud](#configure-google-cloud): create a workload identity pool that trusts only your subject, then grant Vertex AI access.
+1. [Configure ngrok](#configure-ngrok): add a provider key with the pool provider and the project.
+
+## Configure Google Cloud
+
+Follow Google's [workload identity federation guide](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-other-providers) for OIDC providers with these values:
+
+| Setting | Value |
+|---|---|
+| Issuer | `https://wif.ngrok.ai` |
+| Allowed audiences | Empty. Keep the provider's default audience. |
+| Attribute mapping | `google.subject` = `assertion.sub` |
+| Attribute condition | `assertion.sub == "ngrok:ai-gateway:account:YOUR_ACCOUNT_ID"`. Without it, the pool accepts every ngrok account at the token exchange. |
+| Role | Vertex AI User (`roles/aiplatform.user`) on the project |
+| Principal to grant the role | `principal://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/subject/ngrok:ai-gateway:account:YOUR_ACCOUNT_ID` |
+
+ngrok calls Vertex AI with the federated token.
+To act as a service account instead, grant the Vertex AI User role to the service account.
+Then grant the principal above the Workload Identity User role (`roles/iam.workloadIdentityUser`) on that service account, and enter its email in ngrok.
+
+## Configure ngrok
+
+<Steps>
+  <Step title="Add the key">
+    Open [Providers](https://app.ngrok.ai/providers) and choose your Vertex AI provider on the **Custom** tab.
+    Click **Add key**, then choose **Workload identity federation**.
+    The **Add workload identity key** dialog opens.
+  </Step>
+  <Step title="Enter the provider's IDs">
+    Enter the pool provider's full resource name and the project ID, and the service account email if you use one.
+  </Step>
+  <Step title="Check and add">
+    Click **Check and add**.
+    ngrok [checks the setup](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key) before it saves the key.
+    When the check fails, the dialog shows the provider's reason.
+    See [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting).
+
+    The check leaves a few refused attempts in the provider's logs.
+    They're expected.
+    See [What ngrok checks when you save a key](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key).
+  </Step>
+</Steps>
+
+| Dashboard field | API field | Value |
+|---|---|---|
+| **Workload identity pool provider** | `workloadIdentityProvider` | The pool provider's resource name. Google writes it with the project number, not the project ID. For example: `projects/123456789/locations/global/workloadIdentityPools/ngrok/providers/ai-gateway`. |
+| **Project ID** | `projectId` | The ID or number of the project that serves Vertex AI. |
+| **Service account email** | `serviceAccountEmail` | Optional. A user-managed service account, such as `vertex@my-project.iam.gserviceaccount.com`. |
+
+With the API:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "providerId": "my-vertex",
+    "credentialType": "workload_identity",
+    "name": "Vertex WIF",
+    "workloadIdentity": {
+      "workloadIdentityProvider": "projects/123456789/locations/global/workloadIdentityPools/ngrok/providers/ai-gateway",
+      "projectId": "my-project",
+      "serviceAccountEmail": "vertex@my-project.iam.gserviceaccount.com"
+    }
+  }'
+```
+
+<Note>
+ngrok treats a custom provider as Vertex AI when every endpoint is one of these hosts on port 443: `aiplatform.googleapis.com`, `<LOCATION>-aiplatform.googleapis.com`, or `aiplatform.<MULTI_REGION>.rep.googleapis.com`.
+A provider with any other endpoint, even next to a Vertex AI endpoint, uses the [custom provider](/ai-gateway/guides/workload-identity-federation/custom-providers) setup.
+The provider's name doesn't matter.
+</Note>
+
+## Next steps
+
+- [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting)
+- [Workload identity token reference](/ai-gateway/guides/workload-identity-federation/token-reference)
+- [Google Cloud workload identity federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-other-providers)
