@@ -11,34 +11,34 @@ description: Look up every field of the BoundEndpoint Kubernetes custom resource
 ### **kind:** `BoundEndpoint`
 
 `BoundEndpoint` is a type used to identify which bound endpoints you have in each Kubernetes cluster running the ngrok Operator.
-They are managed automatically by the ngrok Operator and should not generally need to be created/deleted manually.
-When you create an ngrok endpoint with a binding of `"kubernetes"` this will result in a Kubernetes bound endpoint.
+The ngrok Operator manages them automatically, so you generally don't need to create or delete them manually.
+When you create an ngrok endpoint with a binding of `"kubernetes"`, this results in a Kubernetes bound endpoint.
 
-Kubernetes bound endpoints will be projected into your Kubernetes clusters that are running the ngrok Operator as `BoundEndpoint` resources that cause the ngrok Operator to project the endpoint into the cluster as a `Service` so that other services within the Kubernetes cluster can make requests to the endpoint by sending requests to the projected `Service` that was created for the endpoint.
+Kubernetes bound endpoints are projected into your Kubernetes clusters that are running the ngrok Operator as `BoundEndpoint` resources that cause the ngrok Operator to project the endpoint into the cluster as a `Service` so that other services within the Kubernetes cluster can make requests to the endpoint by sending requests to the projected `Service` that was created for the endpoint.
 
-In-practice, this enables you to do things such as create a Kubernetes bound endpoint for a service in one cluster, and project it as a `Service` into one or more other clusters running the ngrok Operator.
+In practice, this enables you to do things such as create a Kubernetes bound endpoint for a service in one cluster, and project it as a `Service` into one or more other clusters running the ngrok Operator.
 Doing so allows for cross-cluster networking without needing to expose your services to the public internet.
 
-The ngrok Operator does not do this by default, and you will need to enable the feature with the `ngrok.features.bindings.enabled` helm value to create the Pods/Deployment from the Operator that enable this feature.
+The ngrok Operator doesn't do this by default, and you'll need to enable the feature with the `ngrok.features.bindings.enabled` helm value to create the Pods/Deployment from the Operator that enable this feature.
 
-The `BoundEndpoint` resources are automatically created/updated/deleted in response to `CloudEndpoint` and `AgentEndpoint` resources with `spec.bindings: \["kubernetes"\]` and any endpoints created from the ngrok CLI, API, and dashboard with a binding type of "kubernetes".
+The `BoundEndpoint` resources are automatically created, updated, and deleted in response to `CloudEndpoint` and `AgentEndpoint` resources with `spec.bindings: \["kubernetes"\]` and any endpoints created from the ngrok CLI, API, and dashboard with a binding type of "kubernetes".
 
-The ngrok Operator includes a container argument `--features-bindings-endpoint-selectors` (helm value `ngrok.features.bindings.endpointSelectors`) that will limit the endpoints that can be bound to the cluster that this Operator is running in.
-Unless this is configured, by default all Kubernetes bound endpoints will be projected into the cluster when the bindings feature is enabled.
+The ngrok Operator includes a container argument `--features-bindings-endpoint-selectors` (helm value `ngrok.features.bindings.endpointSelectors`) that limits the endpoints that can be bound to the cluster that this Operator is running in.
+Unless you configure this, all Kubernetes bound endpoints are projected into the cluster by default when the bindings feature is enabled.
 
-For more information about Kubernetes bound endpoints, you can reference the [Kubernetes endpoints](/gateway/endpoints/kubernetes-endpoints) page.
-For a guide on using Kubernetes bound endpoints with the ngrok Operator, please see the [bound endpoints guide](/gateway/k8s/guides/bindings).
+For more information about Kubernetes bound endpoints, see the [Kubernetes endpoints](/gateway/endpoints/kubernetes-endpoints) page.
+For a guide on using Kubernetes bound endpoints with the ngrok Operator, see the [bound endpoints guide](/gateway/k8s/guides/bindings).
 
 <Warning title="The target namespace must exist before the BoundEndpoint can project">
-The ngrok Operator does not create the target namespace (`spec.target.namespace`) for you.
-If the namespace does not already exist in the cluster, projection fails and the `BoundEndpoint`'s `ServicesCreated` condition reports [`ERR_NGROK_20003`](/errors/err_ngrok_20003) with a `namespaces "<name>" not found` message—see the [example status](#bound-endpoint-with-service-creation-error) below.
+The ngrok Operator doesn't create the target namespace (`spec.target.namespace`) for you.
+If the namespace doesn't already exist in the cluster, projection fails and the `BoundEndpoint`'s `ServicesCreated` condition reports [`ERR_NGROK_20003`](/errors/err_ngrok_20003) with a `namespaces "<name>" not found` message—see the [example status](#bound-endpoint-with-service-creation-error) below.
 
 Create the namespace ahead of time with `kubectl create ns YOUR_NAMESPACE`.
 </Warning>
 
 ## BoundEndpoint structure and types
 
-The following outlines the high level structure and typings of a `BoundEndpoint`
+The following outlines the high-level structure and typings of a `BoundEndpoint`.
 
 ```yaml
 apiVersion: bindings.k8s.ngrok.com/v1alpha1
@@ -66,7 +66,7 @@ The following sections outline each field of the `BoundEndpoint` custom resource
 
 ### `spec`
 
-`spec` defines the desired state of the `BoundEndpoint`
+`spec` defines the desired state of the `BoundEndpoint`.
 
 **Type:** `Object`
 
@@ -85,7 +85,7 @@ The following sections outline each field of the `BoundEndpoint` custom resource
 
 ### `spec.endpointURL`
 
-The endpointURL is the unique identifier representing the BoundEndpoint and its Endpoints
+The endpointURL is the unique identifier representing the BoundEndpoint and its Endpoints.
 
 - Format: `<scheme>://<service>.<namespace>:<port>`
 
@@ -97,7 +97,7 @@ The endpointURL is the unique identifier representing the BoundEndpoint and its 
 
 ### `spec.scheme`
 
-Scheme is a user-defined field for endpoints that describe how the data packets are framed by the pod forwarders mTLS connection
+Scheme is a user-defined field for endpoints that describe how the data packets are framed by the pod forwarder's mTLS connection.
 
 **Type:** `string (enum)`
 
@@ -109,7 +109,7 @@ Scheme is a user-defined field for endpoints that describe how the data packets 
 
 ### `spec.port`
 
-Port is the Service port this Endpoint uses internally to communicate with its Upstream Service
+Port is the Service port this Endpoint uses internally to communicate with its Upstream Service.
 
 **Type:** `uint16`
 
@@ -119,7 +119,7 @@ Port is the Service port this Endpoint uses internally to communicate with its U
 
 ### `spec.target`
 
-The target Service that this Endpoint projects
+The target Service that this Endpoint projects.
 
 **Type:** `Object`
 
@@ -139,7 +139,7 @@ The target Service that this Endpoint projects
 
 ### `spec.target.service`
 
-The name of the Service that this Endpoint projects
+The name of the Service that this Endpoint projects.
 
 **Type:** `string`
 
@@ -149,7 +149,7 @@ The name of the Service that this Endpoint projects
 
 ### `spec.target.namespace`
 
-The destination Namespace for the Service this Endpoint projects
+The destination Namespace for the Service this Endpoint projects.
 
 **Type:** `string`
 
@@ -172,7 +172,7 @@ Currently, only `TCP` is supported.
 
 ### `spec.target.port`
 
-The Service targetPort this Endpoint's Target Service uses for requests
+The Service targetPort this Endpoint's Target Service uses for requests.
 
 **Type:** `int32`
 
@@ -200,7 +200,7 @@ Currently, it supports setting labels and annotations on the projected Service.
 
 ### `spec.target.metadata.labels`
 
-A map of string keys and values that will be added to the projected Service's `metadata.labels`
+A map of string keys and values that the Operator adds to the projected Service's `metadata.labels`.
 
 **Type:** `map[string]string`
 
@@ -210,7 +210,7 @@ A map of string keys and values that will be added to the projected Service's `m
 
 ### `spec.target.metadata.annotations`
 
-A map of string keys and values that will be added to the projected Service's `metadata.annotations`
+A map of string keys and values that the Operator adds to the projected Service's `metadata.annotations`.
 
 **Type:** `map[string]string`
 
@@ -315,7 +315,7 @@ Each condition includes:
 
 Indicates whether the bound endpoint is fully operational and ready for use.
 
-**Status Values:**
+**Status values:**
 - `True` - Bound endpoint is ready
 - `False` - Bound endpoint is not ready (see reason for details)
 
@@ -344,7 +344,7 @@ conditions:
 
 Indicates whether the target and upstream Services were successfully created.
 
-**Status Values:**
+**Status values:**
 - `True` - Services were successfully created
 - `False` - Failed to create services
 
@@ -370,7 +370,7 @@ conditions:
 
 Indicates whether connectivity to the upstream service was successfully verified.
 
-**Status Values:**
+**Status values:**
 - `True` - Connectivity verified
 - `False` - Connectivity verification failed
 
@@ -481,7 +481,7 @@ kubectl get boundendpoint YOUR_BOUNDENDPOINT_NAME -n ngrok-operator -o jsonpath=
 
 ## Example BoundEndpoint
 
-The following `BoundEndpoint` will bind the endpoint with URL `http://my-service.my-namespace:80` and project it as a `Service` `my-service` in the `my-namespace` namespace on port 80.
+The following `BoundEndpoint` binds the endpoint with URL `http://my-service.my-namespace:80` and project it as a `Service` `my-service` in the `my-namespace` namespace on port 80.
 
 ```yaml
 apiVersion: bindings.k8s.ngrok.com/v1alpha1
