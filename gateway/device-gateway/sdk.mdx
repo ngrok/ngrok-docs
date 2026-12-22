@@ -22,11 +22,11 @@ To use the sample application, you need the following prerequisites on the devic
 ## Get an ngrok API key
 
 [Create an ngrok API key](https://dashboard.ngrok.com/api-keys/new) using the ngrok dashboard.
-Make sure you save the API key before you leave the screen because the dashboard won't display it again.
+Save the API key before you close the panel, because the dashboard won't show it again.
 
 ## Reserve a domain for wildcard endpoints
 
-Reserve a [wildcard domain](/api-reference/reserveddomains/list), which lets you create wildcard endpoints and receive traffic on any subdomain of your domain.
+Reserve a [wildcard domain](/gateway/domains/custom-domains#wildcard-domains), which lets you create wildcard endpoints and receive traffic on any subdomain of your domain.
 For billing information, see [wildcard endpoints pricing](/pricing-limits/#wildcard-endpoints).
 
 For example, you might create `*.sitea.YOUR_DOMAIN`.
@@ -35,7 +35,7 @@ It can be helpful to create a separate subdomain for each site you wish to conne
 
 Run the following command, substituting your API key for `YOUR_API_KEY` and your domain for `YOUR_DOMAIN`:
 
-```
+```bash
 curl \
 -X POST \
 -H "Authorization: Bearer YOUR_API_KEY" \
@@ -79,19 +79,17 @@ You'll need values from the response in the next section.
 
 ### Update DNS records
 
-Next, add two `CNAME` records to your DNS provider's registry, providing values from the previous response.
+Add two `CNAME` records at your DNS provider, using values from the previous response.
 
-Add a CNAME record for the domain you just reserved.
+First, add a `CNAME` record for the domain you reserved that points to the `cname_target` value.
 
 <img src="./img/aws-route53-cname-record-device-gateway.png" alt="AWS Route 53 Quick create record form showing a wildcard CNAME record for the device gateway subdomain pointing to the ngrok CNAME target" width="2198" height="1310" />
 
-Then add another record for the [ACME (Automated Certificate Management Environment)](https://venafi.com/blog/what-acme-protocol-and-how-has-it-changed-pki/) validation.
-For the record, enter `_acme-challenge.YOUR_SUBDOMAIN`, and use the value of the `acme_challenge_cname_target` property from the previous response for the value.
+Then add a `CNAME` record for [ACME (Automated Certificate Management Environment)](https://venafi.com/blog/what-acme-protocol-and-how-has-it-changed-pki/) validation.
+Name it `_acme-challenge.YOUR_SUBDOMAIN` and point it to the `acme_challenge_cname_target` value.
 For the earlier example, the record name is `_acme-challenge.sitea`.
 
 ### Verify DNS
-
-Use the ngrok dashboard to verify that you’ve configured DNS correctly.
 
 In the [**Domains**](https://dashboard.ngrok.com/domains) section of the dashboard, click your domain.
 In the domain's detail panel, click **2 targets** next to **DNS Targets**.
@@ -103,18 +101,17 @@ Click **Check Status** and confirm that both records validate.
 
 ## Create a Service User
 
-You'll create a Service User so that in the next section, you can create an agent authtoken independent of any user account.
-A Service User doesn't belong to a particular user account.
-Run the following command to create a new Service User, providing your API key and a description:
+Create a Service User to own the agent's authtoken, so the authtoken doesn't depend on any person's account.
+Run the following command, substituting your API key for `YOUR_API_KEY`:
 
-```
+```bash
 curl \
--X POST \
--H "Authorization: Bearer YOUR_API_KEY" \
--H "Content-Type: application/json" \
--H "Ngrok-Version: 2" \
--d '{"name":"new Service User from API"}' \
-https://api.ngrok.com/service_users
+  -X POST \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Ngrok-Version: 2" \
+  -d '{"name":"new Service User from API"}' \
+  https://api.ngrok.com/service_users
 ```
 
 You should receive a `201` response similar to the following:
@@ -131,52 +128,59 @@ You should receive a `201` response similar to the following:
 
 ## Create the agent authtoken
 
-Start each agent with a separate authtoken that belongs to a Service User.
+Start each agent with its own authtoken that belongs to a Service User.
 
-To create an authtoken, log in to the ngrok dashboard, go to [**Authtokens**](https://dashboard.ngrok.com/authtokens), and click **Add Authtoken**.
-For **Owner**, select the Service User you created, and select `bind:*.sitea.YOUR_DOMAIN` for the ACL Rules.
-This ACL allows an agent with the authtoken to create tunnels on any subdomain of `sitea.YOUR_DOMAIN`.
+In the dashboard, go to [**Authtokens**](https://dashboard.ngrok.com/authtokens) and click **Add Authtoken**.
+For **Owner**, select the Service User you created.
+Under **ACL Rules**, add `bind:*.sitea.YOUR_DOMAIN`.
+This rule lets an agent using the authtoken create endpoints only on subdomains of `sitea.YOUR_DOMAIN`.
 
 <img className="block dark:hidden" src="./img/new-authtoken-bot-user-acl-rules.png" alt="ngrok dashboard New Authtoken panel with a service user as owner and a bind ACL rule" width="2880" height="1800" />
 <img className="hidden dark:block" src="./img/new-authtoken-bot-user-acl-rules-dark.png" alt="ngrok dashboard New Authtoken panel with a service user as owner and a bind ACL rule" width="2880" height="1800" />
 
-## Configure the sample agent
+## Set up the sample app
 
-The sample application uses the ngrok Python SDK to embed connectivity directly into the application rather than using the standalone ngrok agent, the CLI, or the ngrok Kubernetes Operator.
-It serves a local REST API you can use to create, delete, and list tunnels.
+The sample app embeds the ngrok Python SDK instead of running the standalone ngrok agent.
+It serves a local REST API that you use to create, list, and delete tunnels on the device.
+
+Run the following steps on the device or device gateway you want to connect to.
 
 ### Clone the repo
 
-Clone [the ngrok-samples/ngrok-python-iot-agent repo](https://github.com/ngrok-samples/ngrok-python-iot-agent) on the device or device gateway you wish to connect to.
+```bash
+git clone https://github.com/ngrok-samples/ngrok-python-iot-agent.git
+cd ngrok-python-iot-agent
+```
 
 ### Create and activate a virtual environment
 
-Run the following to create a virtual environment, providing a directory for `YOUR_PATH_TO_VENV`:
+Create a virtual environment, substituting a directory for `YOUR_PATH_TO_VENV`:
 
-`python -m venv YOUR_PATH_TO_VENV`
+```bash
+python -m venv YOUR_PATH_TO_VENV
+```
 
-Run the appropriate command for your OS to activate the virtual environment:
+Activate it with the command for your shell:
 
-- In cmd.exe:
-  `YOUR_PATH_TO_VENV\Scripts\activate.bat`
-- In PowerShell:
-  `YOUR_PATH_TO_VENV\Scripts\Activate.ps1`
-- Linux and macOS:
-  `source YOUR_PATH_TO_VENV/bin/activate`
+- **Linux and macOS:** `source YOUR_PATH_TO_VENV/bin/activate`
+- **cmd.exe:** `YOUR_PATH_TO_VENV\Scripts\activate.bat`
+- **PowerShell:** `YOUR_PATH_TO_VENV\Scripts\Activate.ps1`
 
 ### Install dependencies
 
-Run `pip install -r requirements` to install the dependencies.
+```bash
+pip install ngrok fastapi uvicorn click
+```
 
-### Update the domain
+### Set the agent domain
 
-Update line `109` with your domain.
-Since you reserved a wildcard domain, you can create endpoints on any subdomain of that domain without reserving them individually.
-For example, for the domain `*.sitea.configurable-domain.com`, you could create an endpoint at `api.sitea.configurable-domain.com`.
+In `agent.py`, set `domain` on line `109` to a subdomain of your wildcard domain, such as `agent.sitea.YOUR_DOMAIN`.
+The app serves its REST API on this domain, which this guide calls `YOUR_AGENT_DOMAIN`.
 
 ### Set your authtoken
 
-This sample application reads your ngrok credentials from the environment, so run the following command, replacing `YOUR_AUTHTOKEN` with the authtoken you created in the previous step:
+The app reads your authtoken from the environment.
+Set it to the authtoken you created earlier:
 
 ```bash
 export NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
@@ -184,54 +188,40 @@ export NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
 
 ## Use the sample app
 
-This sample application is a custom ngrok agent built using the Python SDK.
-In a previous step, you updated the domain on line `109` of `agent.py`.
-
-The sample application uses this domain to serve a local REST API built into it with FastAPI.
-You'll use this API to create, delete, and list tunnels remotely.
-
-The application persists tunnels in a local JSON file, `ngrok_config.json`, and recreates them when the application restarts.
-You could extend this application to store tunnel configuration in a backend database.
-
-You can pass policy information directly in the body of the request.
-The application includes a JSON file, `test.json`, which contains the default [policies](/gateway/traffic-policy/) it applies to any new request that doesn't specify policy information.
-You could update this file to control policies applied to new tunnels rather than passing the policy information in each request.
+The app saves its tunnels to `ngrok_config.json` and recreates them when it restarts.
+When a request doesn't include a [Traffic Policy](/gateway/traffic-policy/), the app applies the default policy in `test.json`.
+Edit `test.json` to change the default policy for new tunnels.
 
 ### Start the app
 
-Run the following to start the agent:
-
-```python
+```bash
 python agent.py
 ```
 
 ### List tunnels
 
-Run the following command to list tunnels started by this custom agent application, substituting the domain you set on line `109` for `YOUR_AGENT_DOMAIN`:
+List the tunnels the app has started:
 
-```curl
-curl -k \
- -X GET \
- https://YOUR_AGENT_DOMAIN/tunnels
+```bash
+curl https://YOUR_AGENT_DOMAIN/tunnels
 ```
 
-Initially, you should receive a `200` response with an empty array.
+At first, you should receive a `200` response with an empty array.
 
-### Start a tunnel with default policies
+### Start a tunnel with the default policy
 
-Run the following command to start a tunnel to the device or device gateway where the custom agent application is running, substituting the appropriate values for the variables:
+Start a tunnel to a service on the device, substituting these values:
 
-- `YOUR_HOST` - the host where the API is running, leave blank and remove the colon for `localhost`
-- `YOUR_PORT` - the port where the API is running
-- `YOUR_TUNNEL_DOMAIN` - the domain you want to serve the API on the device or device gateway
-- `YOUR_AGENT_DOMAIN` - the domain you set on line `109` of the code
+- `YOUR_HOST`: the host where the service runs, such as `localhost`
+- `YOUR_PORT`: the port where the service listens
+- `YOUR_TUNNEL_DOMAIN`: the domain to serve the service on, such as `device123.sitea.YOUR_DOMAIN`
 
-```curl
-curl -k \
- -X POST \
- -H "Content-Type: application/json" \
- -d '{"protocol": "http", "forwards_to": "YOUR_HOST:YOUR_PORT", "domain": "YOUR_TUNNEL_DOMAIN"}' \
- https://YOUR_AGENT_DOMAIN/tunnels
+```bash
+curl \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"protocol": "http", "forwards_to": "YOUR_HOST:YOUR_PORT", "domain": "YOUR_TUNNEL_DOMAIN"}' \
+  https://YOUR_AGENT_DOMAIN/tunnels
 ```
 
 You should receive a `200` response similar to the following:
@@ -241,19 +231,13 @@ You should receive a `200` response similar to the following:
 	"url": "https://device123.sitea.configurable-domain.com",
 	"protocol": "http",
 	"forwards_to": "localhost:8001",
-	"domain": "agent.sitea.configurable-domain.com",
+	"domain": "device123.sitea.configurable-domain.com",
 	"policy": null
 }
 ```
 
-The `policy` property is `null` because the request didn't include any [policies](/gateway/traffic-policy/).
-However, this sample application applies the default policies defined in `test.json` if no policies are included in the request.
-
-### List tunnels
-
-If you run the request to list tunnels again, you should receive a `200` response similar to the following.
-Notice that it includes the policies defined in `test.json`.
-You can update the policies in this file to the defaults you want applied to new tunnels when the request doesn't specify any policies:
+The `policy` property is `null` because the request didn't include a policy, so the app applied the default policy from `test.json`.
+List the tunnels again to see it:
 
 ```json
 [
@@ -262,22 +246,21 @@ You can update the policies in this file to the defaults you want applied to new
 		"protocol": "http",
 		"forwards_to": "localhost:8001",
 		"domain": "device123.sitea.configurable-domain.com",
-		"traffic_policy": "{\"on_http_request\": [], \"on_http_response\": [{\"expressions\": [], \"name\": \"Add headers to requests\", \"actions\": [{\"type\": \"add-headers\", \"config\": {\"headers\": {\"is-ngrok\": \"0000000000\"}}}]}]}"
+		"policy": "{\"on_http_request\": [], \"on_http_response\": [{\"expressions\": [], \"name\": \"Add headers to requests\", \"actions\": [{\"type\": \"add-headers\", \"config\": {\"headers\": {\"is-ngrok\": \"0000000000\"}}}]}]}"
 	}
 ]
 ```
 
-### Start a tunnel with policies
+### Start a tunnel with a custom policy
 
-Run the following command, substituting the appropriate values for the variables to create a new tunnel, specifying [policies](/gateway/traffic-policy/) directly in the request.
+To set a policy for one tunnel, include it in the request body:
 
-```curl
-curl -k \
- -X POST \
- -H "Content-Type: application/json" \
- -d '{"protocol": "http", "forwards_to": "YOUR_HOST:YOUR_PORT","domain":"YOUR_DOMAIN", "policy": \
- {"on_http_request":[],"on_http_response":[{"expressions":[],"name":"Add headers to requests","actions":[{"type":"add-headers","config":{"headers":{"is-ngrok":"444"}}}]}]}}' \
- https://YOUR_AGENT_DOMAIN/tunnels
+```bash
+curl \
+  -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"protocol": "http", "forwards_to": "YOUR_HOST:YOUR_PORT", "domain": "YOUR_TUNNEL_DOMAIN", "policy": {"on_http_request": [], "on_http_response": [{"expressions": [], "name": "Add headers to requests", "actions": [{"type": "add-headers", "config": {"headers": {"is-ngrok": "444"}}}]}]}}' \
+  https://YOUR_AGENT_DOMAIN/tunnels
 ```
 
 You should receive a `200` response similar to the following:
@@ -310,17 +293,14 @@ You should receive a `200` response similar to the following:
 }
 ```
 
-#### Delete tunnel
+### Delete a tunnel
 
-Run the following command to delete a tunnel, substituting `YOUR_AGENT_DOMAIN` with the value you set on line `109` of the code and `URL_PART` with the value of the `url_part` property of the list tunnels request:
+Delete a tunnel by passing any unique part of its URL, such as `device123`, for `URL_PART`:
 
-```curl
-curl \
- -X \
- DELETE \
- https://YOUR_AGENT_DOMAIN/tunnels/URL_PART
+```bash
+curl -X DELETE https://YOUR_AGENT_DOMAIN/tunnels/URL_PART
 ```
 
-## Access the API running on the device or device gateway
+## Access the device
 
-You can now access the API on the device or device gateway using the value from `YOUR_TUNNEL_DOMAIN` in the request to remotely manage your device fleet.
+You can now reach the service on the device at `YOUR_TUNNEL_DOMAIN` from anywhere, which lets you manage your device fleet remotely.
