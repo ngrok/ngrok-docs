@@ -930,7 +930,7 @@ AWS Private Link Grants admit one consumer VPC endpoint to one AWS Private Link.
 
 ## ngrok api aws-private-link-grants create
 
-Grant a consumer VPC endpoint on an AWS Private Link. ngrok reads the endpoint from AWS in the given region and records the AWS account that owns it, which must already be an allowed account on the link.
+Grant a consumer VPC endpoint on an AWS Private Link. Use the region of ngrok's endpoint service, which can differ from the consumer endpoint's region. ngrok reads the connection from AWS and records the owning AWS account. That account must already be an allowed account on the link.
 
 ### Usage
 
@@ -942,7 +942,7 @@ ngrok api aws-private-link-grants create [flags]
 
 | Flag              | Description                             |
 | ----------------- | --------------------------------------- |
-|  `--aws-region` | AWS region the endpoint was created in. Must be one of the link's regions. |
+|  `--aws-region` | AWS region of ngrok's endpoint service. Must be one of the link's regions. The consumer endpoint can be in a different region. |
 |  `--private-link-id` | ID of the AWS Private Link the endpoint is admitted to. |
 |  `--vpc-endpoint-id` | The consumer's VPC endpoint ID, which starts with vpce-. |
 |  `--api-key` | API key to use |
@@ -1060,7 +1060,7 @@ ngrok api aws-private-links create [flags]
 |  `--hostnames` | Hostnames or wildcards the link advertises to its consumers. Stored lowercase. |
 |  `--metadata` | User-defined metadata as string key-value pairs. |
 |  `--name` | Name of the link. Unique within the account and never sent to AWS. |
-|  `--regions` | AWS regions, such as us-east-2, the link is reachable through. |
+|  `--regions` | AWS regions of ngrok's endpoint services, such as us-east-2, that the link is reachable through. |
 |  `--api-key` | API key to use |
 |  `--config` | path to config files; they are merged if multiple |
 |  `--log` | path to log file, 'stdout', 'stderr' or 'false' |
@@ -1151,7 +1151,7 @@ ngrok api aws-private-links update <id> [flags]
 |  `--hostnames` | Hostnames or wildcards the link advertises to its consumers. Stored lowercase. Omitted leaves the set alone. A present list replaces it, and an empty list clears it. |
 |  `--metadata` | User-defined metadata as string key-value pairs. |
 |  `--name` | Name of the link. Unique within the account and never sent to AWS. |
-|  `--regions` | AWS regions, such as us-east-2, the link is reachable through. Omitted leaves the set alone. A present list replaces it, and an empty list clears it. Removing a region revokes the grants in it. |
+|  `--regions` | AWS regions of ngrok's endpoint services, such as us-east-2, that the link is reachable through. Omitted leaves the set alone. A present list replaces it, and an empty list clears it. Removing a region revokes the grants in it. |
 |  `--api-key` | API key to use |
 |  `--config` | path to config files; they are merged if multiple |
 |  `--log` | path to log file, 'stdout', 'stderr' or 'false' |
@@ -7181,7 +7181,7 @@ is created; store it securely.
 | [get](#ngrok-api-personal-access-tokens-get)    | Get an access token by ID.                                          |
 | [list](#ngrok-api-personal-access-tokens-list)    | List all access tokens for this account                                          |
 | [revoke](#ngrok-api-personal-access-tokens-revoke)    | Revoke an access token by ID                                          |
-| [update](#ngrok-api-personal-access-tokens-update)    | Update the description or scopes of an access token by ID.                                          |
+| [update](#ngrok-api-personal-access-tokens-update)    | Update the description, scopes, or acl of an access token by ID.                                          |
 
 ### Flags
 
@@ -7208,6 +7208,7 @@ ngrok api personal-access-tokens create [flags]
 
 | Flag              | Description                             |
 | ----------------- | --------------------------------------- |
+|  `--acl` | optional rules that limit what this token can reach. bind: rules limit the endpoints its agent can start. connect: rules limit the private endpoints it can dial, for example connect:*.staging.internal. traffic_policy:deny stops its agent from setting a Traffic Policy. The acl doesn't limit the API calls the token's scopes allow. |
 |  `--description` | human-readable description of this token. Optional, max 255 bytes. |
 |  `--expires-at` | optional expiration time for this token. If unset the token does not expire. |
 |  `--scopes` | scopes this token can use, for example ["endpoints:read"]. Each must be a scope you can grant. |
@@ -7220,7 +7221,7 @@ ngrok api personal-access-tokens create [flags]
 
 ## ngrok api personal-access-tokens delete
 
-Delete an access token by ID. The token stops working within about two minutes and disappears from Get/List, but is not permanently removed -- it may be restored by an ngrok operator as part of a support request.
+Delete an access token by ID. The token stops working within about two minutes and disappears from Get/List, but is not permanently removed -- it may be restored by an ngrok operator as part of a support request. Agents that connected with the token disconnect when it stops working, and they cannot reconnect with it.
 
 ### Usage
 
@@ -7286,7 +7287,7 @@ ngrok api personal-access-tokens list [flags]
 
 ## ngrok api personal-access-tokens revoke
 
-Revoke an access token by ID. The token stops working within about two minutes. Unlike Delete, a revoked token remains visible in Get/List responses.
+Revoke an access token by ID. The token stops working within about two minutes. Unlike Delete, a revoked token remains visible in Get/List responses. Agents that connected with the token disconnect when it stops working, and they cannot reconnect with it.
 
 ### Usage
 
@@ -7307,7 +7308,7 @@ ngrok api personal-access-tokens revoke <id> [flags]
 
 ## ngrok api personal-access-tokens update
 
-Update the description or scopes of an access token by ID.
+Update the description, scopes, or acl of an access token by ID.
 
 ### Usage
 
@@ -7319,6 +7320,7 @@ ngrok api personal-access-tokens update <id> [flags]
 
 | Flag              | Description                             |
 | ----------------- | --------------------------------------- |
+|  `--acl` | replaces the token's acl rules. Omit to keep them. An empty list removes the acl. |
 |  `--description` | human-readable description of this token. Optional, max 255 bytes. |
 |  `--scopes` | replaces the token's scopes. Omit to keep them. |
 |  `--api-key` | API key to use |

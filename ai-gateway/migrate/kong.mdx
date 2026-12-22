@@ -56,10 +56,10 @@ Your client code usually changes in three places: the base URL, the API key, and
     rg -n --hidden \
       -e 'apikey' -e 'x-api-key' -e 'X-Kong-' -e 'ai-cost-' \
       -e 'default_headers' -e 'defaultHeaders' -e 'template://' \
-      -e '<KONG_PROXY_HOST>'
+      -e 'YOUR_KONG_PROXY_HOST'
     ```
 
-    Replace `<KONG_PROXY_HOST>` with the hostname of your Kong proxy, such as `ai.example.com` or `localhost:8000`.
+    Replace `YOUR_KONG_PROXY_HOST` with the hostname of your Kong proxy, such as `ai.example.com` or `localhost:8000`.
     Each match tells you what to change:
 
     | Match | What to change |
@@ -115,7 +115,7 @@ Your client code usually changes in three places: the base URL, the API key, and
       -d '{
         "providerId": "openai",
         "name": "openai-prod",
-        "value": "<OPENAI_API_KEY>"
+        "value": "YOUR_OPENAI_API_KEY"
       }'
     ```
 
@@ -152,7 +152,7 @@ Your client code usually changes in three places: the base URL, the API key, and
       -d '{
         "providerId": "bedrock",
         "name": "bedrock-us-west-2",
-        "value": "<BEDROCK_API_KEY>",
+        "value": "YOUR_BEDROCK_API_KEY",
         "aws": { "region": "us-west-2" }
       }'
     ```
@@ -172,11 +172,14 @@ Your client code usually changes in three places: the base URL, the API key, and
     In ngrok.ai, each app gets an access key.
     An access key configuration controls what that key can call.
 
-    1. On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Kong consumer group or for each consumer with its own ACLs.
-    2. Under **Access**, allow only the providers and models the group could reach in Kong.
-    3. Under **Routing**, add a rule for each provider:
-       choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
-    4. Create one access key for each Kong consumer you're replacing, and assign its configuration.
+    On [**Keys**](https://app.ngrok.ai/keys) → **Configurations**, create one configuration for each Kong consumer group or for each consumer with its own ACLs.
+
+    Under **Access**, allow only the providers and models the group could reach in Kong.
+
+    Under **Routing**, add a rule for each provider:
+    choose **Bring your own API key** and attach the provider keys from the previous step in the order to try them, or choose **ngrok** to pay with credits.
+
+    Create one access key for each Kong consumer you're replacing, and assign its configuration.
 
     The same configuration through the API:
 
@@ -197,7 +200,7 @@ Your client code usually changes in three places: the base URL, the API key, and
                 {
                   "type": "user",
                   "keySelectionStrategy": "ordered",
-                  "keys": [{ "id": "<PRIMARY_PROVIDER_KEY_ID>" }, { "id": "<BACKUP_PROVIDER_KEY_ID>" }]
+                  "keys": [{ "id": "YOUR_PRIMARY_PROVIDER_KEY_ID" }, { "id": "YOUR_BACKUP_PROVIDER_KEY_ID" }]
                 }
               ]
             }
@@ -302,26 +305,28 @@ Your client code usually changes in three places: the base URL, the API key, and
     Kong's `ai-mcp-proxy` plugin and AI MCP Server entities put MCP servers behind Kong.
     [MCP Gateway](/ai-gateway/mcp-gateway) does the same at `https://mcp.ngrok.ai`, with the same access key your agents send for models.
 
-    1. Find each MCP server that Kong proxies in `passthrough-listener` mode or registers as an `upstream-server`.
-       Open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
-       Give the server a **Label** like `github` and set its upstream URL.
-    2. Choose the upstream auth **Mode** that matches what Kong sends:
+    Find each MCP server that Kong proxies in `passthrough-listener` mode or registers as an `upstream-server`.
+    Open [app.ngrok.ai](https://app.ngrok.ai) → **MCP Gateway** → **Servers** and click **Register server**.
+    Give the server a **Label** like `github` and set its upstream URL.
 
-       | Kong upstream auth | MCP Gateway mode |
-       |---|---|
-       | None | `none` |
-       | One shared API key or token on every upstream request | `static`, with the credential stored as a provider key |
-       | `forward_client_headers` | `forward_header` |
-       | An upstream that uses OAuth, with each user signed in | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
-       | Token Vault and AWS SigV4 | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
+    Choose the upstream auth **Mode** that matches what Kong sends:
 
-    3. In each access key configuration, set **MCP servers** and **MCP tools** to match your Kong tool ACLs, such as `github/*` or `github/search_issues`.
-    4. Point your agents at `https://mcp.ngrok.ai` with their access key:
+    | Kong upstream auth | MCP Gateway mode |
+    |---|---|
+    | None | `none` |
+    | One shared API key or token on every upstream request | `static`, with the credential stored as a provider key |
+    | `forward_client_headers` | `forward_header` |
+    | An upstream that uses OAuth, with each user signed in | `oauth_passthrough`. Each client signs in to the upstream itself and connects to the server's own URL, with its access key in `X-Api-Key` |
+    | Token Vault and AWS SigV4 | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
 
-       ```bash
-       claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
-         --header "Authorization: Bearer $NGROK_AI_ACCESS_KEY"
-       ```
+    In each access key configuration, set **MCP servers** and **MCP tools** to match your Kong tool ACLs, such as `github/*` or `github/search_issues`.
+
+    Point your agents at `https://mcp.ngrok.ai` with their access key:
+
+    ```bash
+    claude mcp add --transport http ngrok-mcp-gateway https://mcp.ngrok.ai \
+      --header "Authorization: Bearer $NGROK_AI_ACCESS_KEY"
+    ```
 
     On `https://mcp.ngrok.ai`, tools are named `<label>__<tool>`, such as `github__search_issues`.
     To keep a server's tool names unchanged, connect to the server's own URL instead.
@@ -462,13 +467,17 @@ Your client code usually changes in three places: the base URL, the API key, and
 
     Then move traffic over:
 
-    1. Point one app or one of its environments at ngrok.ai and leave the rest on Kong.
-    2. Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
-    3. Read cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page or with the [Usage API](/ai-gateway/observability).
-       Compare them against Kong's analytics or AI logs.
-       For MCP traffic, select **MCP calls** on the same page.
-    4. Move the remaining apps.
-    5. Remove the Kong consumers' credentials once their traffic stops, then retire the routes and data planes.
+    Point one app or one of its environments at ngrok.ai and leave the rest on Kong.
+
+    Check each response's `Ngrok-AIG-Model` header to confirm the model you expect answered, and `Ngrok-AIG-Removed-Params` for request fields a provider didn't accept.
+
+    Read cost and token counts on the [**Activity**](https://app.ngrok.ai/activity) page or with the [Usage API](/ai-gateway/observability).
+    Compare them against Kong's analytics or AI logs.
+    For MCP traffic, select **MCP calls** on the same page.
+
+    Move the remaining apps.
+
+    Remove the Kong consumers' credentials once their traffic stops, then retire the routes and data planes.
 
     To move an app back to Kong before you remove those credentials, restore its old base URL, key, and `model` values.
 

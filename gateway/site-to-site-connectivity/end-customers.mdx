@@ -1,5 +1,6 @@
 ---
 title: Why Your Vendor Uses ngrok
+sidebarTitle: For Your Customers
 description: Learn why your vendor asked you to install ngrok for site-to-site connectivity, how it works, and why it's secure.
 ---
 
@@ -24,7 +25,7 @@ Ask them to document:
 - Which traffic and configuration records you can review, and where they live.
 - How you revoke access, who acts, and how you confirm that access has stopped.
 
-The [security section](#how-to-ensure-ngrok-does-not-pose-a-security-risk-to-your-infrastructure) covers the controls your vendor can apply, how to [review activity](#how-can-i-review-the-vendors-activity), and how to [revoke access](#how-can-i-revoke-my-vendors-access).
+The [security section](#how-to-ensure-ngrok-does-not-pose-a-security-risk-to-your-infrastructure) covers the controls your vendor can apply, how to [review activity](#how-can-i-review-the-vendor’s-activity), and how to [revoke access](#how-can-i-revoke-my-vendor’s-access).
 
 ### What is ngrok?
 
@@ -40,7 +41,7 @@ ngrok is simpler and more secure than these other solutions for a few reasons:
 - ngrok's network includes DDoS protection and global acceleration for all connections through the [Global Server Load Balancer](https://ngrok.com/blog/gslb-global-server-load-balancing) (GSLB).
 
 ngrok's solution supports multiple models for TLS encryption, including end-to-end encryption.
-Learn more about how your vendor can configure ngrok's encryption: [How does ngrok's traffic encryption work?](#ngrok-traffic-encryption)
+Learn more about how your vendor can configure ngrok's encryption: [How does ngrok's traffic encryption work?](#how-does-ngrok’s-traffic-encryption-work)
 
 ### Who else uses ngrok to provide access to private services?
 
@@ -122,7 +123,7 @@ Start by exploring the [Security, Privacy, and Compliance](https://ngrok.com/sec
 
 Your vendor can implement multiple security practices, including:
 
-- [Prevent unauthorized usage of ngrok](#how-can-i-prevent-ngrok-from-being-used-for-any-purpose-other-than-in-site-to-site-connectivity-with-my-vendor?) outside of the site-to-site connectivity with your vendor.
+- [Prevent unauthorized usage of ngrok](#how-to-prevent-ngrok-from-being-used-for-any-purpose-other-than-in-site-to-site-connectivity-with-your-vendor) outside of the site-to-site connectivity with your vendor.
 - Create a single account tenant, enforce [Account Domain Controls](https://ngrok.com/blog/account-domain-controls) to route all ngrok users with an email address `@your-company.com` into it, and enable role-based access controls to limit those accounts.
 - Create [Service Users](/iam/service-users) to create authtokens not tied to any individual user, and use a different, scoped authtoken for each agent.
 - Apply [Access Control Lists](/iam/rbac#additional-restrictions-with-acls) (ACLs) to authtokens to control where ngrok agents can be created within your network.
@@ -168,7 +169,7 @@ Yes.
 Your vendor can configure your site-to-site connectivity architecture in a few ways to enable this functionality.
 They can:
 
-1. Configure your ngrok agent to trust a [specific root certificate](/gateway/agent/config/v3#connect-cas) you own on the host's OS or a specific PEM file on disk instead of the trusted certificate root for the ngrok network.
+1. Configure your ngrok agent to trust a [specific root certificate](/gateway/agent/config/v3#connect_cas) you own on the host's OS or a specific PEM file on disk instead of the trusted certificate root for the ngrok network.
    You can then use a proxy for deep packet inspection.
 2. Require the outbound connection to `connect.ngrok-agent.com:443` go through a proxy capable of inspection.
 3. Set up a bypass rule for `connect.ngrok-agent.com:443` (or a custom Connect URL hostname) to not perform TLS inspection.
@@ -178,7 +179,7 @@ In any case, your vendor is responsible for configuring these inspection strateg
 
 ### How to prevent ngrok from being used for any purpose other than in site-to-site connectivity with your vendor
 
-The best way to disallow other uses of ngrok on your network is working with your vendor to specify a [custom Connect URL](/gateway/agent/connect-url#custom-connect-url).
+The best way to disallow other uses of ngrok on your network is working with your vendor to specify a [custom Connect URL](/gateway/agent/connect-url#custom-agent-connect-url).
 
 Your vendor configures their DNS to issue certificates for the custom address, such as `your-company.us.connect.your-vendor.com:443`.
 Then they work with you to [reconfigure your ngrok agents](/gateway/agent/connect-url) to use the custom Connect URL.
@@ -190,7 +191,7 @@ This address resolves to a dynamic set of IP addresses, and blocking it at your 
 
 Also block the [ngrok-managed public domains](/gateway/domains#ngrok-managed-domains) such as `ngrok.app` and `ngrok.io`.
 
-Work with your vendor to design an architecture that [prevents unauthorized use](#how-can-i-prevent-ngrok-from-being-used-for-any-purpose-other-than-in-site-to-site-connectivity-with-my-vendor?) and uses the appropriate [encryption model](#ngrok-traffic-encryption) between your services.
+Work with your vendor to design an architecture that [prevents unauthorized use](#how-to-prevent-ngrok-from-being-used-for-any-purpose-other-than-in-site-to-site-connectivity-with-your-vendor) and uses the appropriate [encryption model](#how-does-ngrok’s-traffic-encryption-work) between your services.
 
 ### How can I review the vendor's activity?
 
@@ -239,7 +240,7 @@ You can request the SOC 2 report and view other documents about ngrok's security
 
 ### What data does ngrok have access to, and how long is it stored?
 
-ngrok's access to your data depends on the [encryption model](#ngrok-traffic-encryption) specified by your site-to-site connectivity architecture—reach out to your vendor for more details.
+ngrok's access to your data depends on the [encryption model](#how-does-ngrok’s-traffic-encryption-work) specified by your site-to-site connectivity architecture—reach out to your vendor for more details.
 
 In all cases, ngrok stores information about the machine where you run your agent, such as its IP address, operating system, CPU architecture, and anonymized details about the environment.
 
@@ -309,7 +310,7 @@ Don't update your ngrok agents manually&mdash;your vendor works with you on when
 Yes.
 There are two requirements in this case:
 
-1. The systems in your DMZ must support the general [system requirements](#where-can-i-run-the-ngrok-agent-and-what-are-the-ngrok-agent's-system-requirements?).
+1. The systems in your DMZ must support the general [system requirements](#where-can-the-ngrok-agent-be-run-and-what-are-the-system-requirements).
 2. The upstream service your vendor wants to connect to with ngrok must also be running in your DMZ.
 
 ### How does the agent connect to the ngrok network?
@@ -332,7 +333,7 @@ If the agent doesn't receive a response within the tolerance window (15 seconds 
 
 This mechanism allows your site-to-site connectivity to automatically reestablish after packet loss, dynamic IP changes, or complete network outages.
 
-Your vendor can [configure](/gateway/agent/config/v3#heartbeat-interval) both the heartbeat interval and tolerance per agent.
+Your vendor can [configure](/gateway/agent/config/v3#heartbeat_interval) both the heartbeat interval and tolerance per agent.
 
 ### How does using ngrok, and the availability of the platform, affect your own?
 

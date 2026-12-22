@@ -1,7 +1,7 @@
 ---
-title: "Webhooks to On-Prem Full Tutorial"
-sidebarTitle: "Tutorial"
-description: Follow an in-depth tutorial to set up webhook verification and routing to your internal services, all managed by a single Traffic Policy.
+title: Build a Webhook Gateway
+sidebarTitle: Webhook Gateway
+description: Verify webhooks from providers like GitHub and Stripe at one Cloud Endpoint, then route each one to an internal service without opening your firewall.
 ---
 
 This guide sets up a single entry point where webhooks access your internal services.
@@ -35,11 +35,9 @@ What differs is where your service runs and what you most need to guarantee:
 - **Platform-governed:** A platform team owns service configuration, access, and auth from a single surface.
   Endpoints and policy are declared as version-controlled config, and agents are scoped so developers can't create shadow exposure.
 
-In this tutorial, you'll build the shared front door in steps 1–4, then apply the guardrail for your scenario in step 5.
+In this guide, you'll build the shared front door in steps 1–4, then apply the guardrail for your scenario in step 5.
 
-## Tutorial
-
-### What you'll need
+## What you'll need
 
 - An ngrok account.
   If you don't have one, [sign up](https://dashboard.ngrok.com/signup).
@@ -48,7 +46,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
   You can find these in each provider's developer dashboard.
 - (Optional) The ngrok CLI if you want to create a vault for your webhook secrets.
 
-<Steps titleSize="h3">
+<Steps titleSize="h2">
   <Step title="Give the receiving service a private address">
 
     Each service that handles webhooks gets an internal [Agent Endpoint](/gateway/endpoints/agent-endpoints): a private address that only receives traffic when it's forwarded through the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal) action.
@@ -62,7 +60,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
         It connects outbound over TLS on port 443, so nothing needs to change on the firewall.
 
         ```bash
-        ngrok http $SERVICE_PORT --url https://payment-service.internal
+        ngrok http YOUR_SERVICE_PORT --url https://payment-service.internal
         ```
 
       </Tab>
@@ -72,7 +70,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
         The container only needs outbound network access—no ingress rule, no public IP—so a workload with an egress-only policy can still receive webhooks.
 
         ```bash
-        ngrok http $SERVICE_PORT --url https://payment-service.internal
+        ngrok http YOUR_SERVICE_PORT --url https://payment-service.internal
         ```
 
       </Tab>
@@ -114,12 +112,12 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
     ngrok api vaults create --name "webhook-secrets" --description "Webhook validation secrets"
     ```
 
-    Add each provider's secret, changing `$VAULT_ID` to match the vault ID returned above:
+    Add each provider's secret, changing `YOUR_VAULT_ID` to match the vault ID returned above:
 
     ```bash
-    ngrok api secrets create --name "github-secret" --value "your_github_webhook_secret_here" --vault-id "$VAULT_ID"
-    ngrok api secrets create --name "twilio-secret" --value "your_twilio_auth_token_here"    --vault-id "$VAULT_ID"
-    ngrok api secrets create --name "stripe-secret" --value "your_stripe_secret_here"        --vault-id "$VAULT_ID"
+    ngrok api secrets create --name "github-secret" --value "YOUR_GITHUB_WEBHOOK_SECRET" --vault-id "YOUR_VAULT_ID"
+    ngrok api secrets create --name "twilio-secret" --value "YOUR_TWILIO_AUTH_TOKEN"    --vault-id "YOUR_VAULT_ID"
+    ngrok api secrets create --name "stripe-secret" --value "YOUR_STRIPE_SECRET"        --vault-id "YOUR_VAULT_ID"
     ```
   </Step>
 
@@ -177,7 +175,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
               - type: verify-webhook
                 config:
                   provider: github
-                  secret: "your_github_webhook_secret_here"
+                  secret: "YOUR_GITHUB_WEBHOOK_SECRET"
               - type: forward-internal
                 config:
                   url: https://deploy-service.internal
@@ -188,7 +186,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
               - type: verify-webhook
                 config:
                   provider: twilio
-                  secret: "your_twilio_auth_token_here"
+                  secret: "YOUR_TWILIO_AUTH_TOKEN"
               - type: forward-internal
                 config:
                   url: https://notif-service.internal
@@ -199,7 +197,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
               - type: verify-webhook
                 config:
                   provider: stripe
-                  secret: "your_stripe_secret_here"
+                  secret: "YOUR_STRIPE_SECRET"
               - type: forward-internal
                 config:
                   url: https://payment-service.internal
@@ -222,9 +220,9 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
       <Tab title="Regulated workloads">
         For PHI or other regulated data, keep the payload encrypted the whole way and make sure ngrok never retains it:
 
-        - **End-to-end encryption.** Terminate TLS within your network at [the ngrok agent](/gateway/agent/agent-tls-termination) or at your upstream service.
+        - **End-to-end encryption:** Terminate TLS within your network at [the ngrok agent](/gateway/agent/agent-tls-termination) or at your upstream service.
           With this configuration, ngrok forwards ciphertext rather than decrypting traffic at the edge.
-        - **No stored payloads.** Leave full traffic capture off.
+        - **No stored payloads:** Leave full traffic capture off.
           Use TCP or TLS endpoints to bypass all traffic capture, including most request metadata.
 
         Review ngrok's compliance posture and request a BAA through the [Trust Center](https://trust.ngrok.com) before sending regulated data.
@@ -235,7 +233,7 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
         Let the platform team issue ACL-bound authtokens and manage Traffic Policy config as code.
 
         - **Scope the agent's authtoken with an ACL** so you define what endpoints that agent can start.
-          See [Authtoken ACLs](/gateway/agent/cli-api) for the full syntax, but as an example:
+          See [authtoken ACLs](/gateway/agent/authtokens) for the full syntax, but as an example:
 
         ```
         bind:deploy-service.internal
@@ -250,9 +248,9 @@ In this tutorial, you'll build the shared front door in steps 1–4, then apply 
 
     Add your ngrok URL and provider-specific webhook path within each provider's dashboard:
 
-    - **GitHub**: `https://$NGROK_DOMAIN/github`
-    - **Twilio**: `https://$NGROK_DOMAIN/twilio`
-    - **Stripe**: `https://$NGROK_DOMAIN/stripe`
+    - **GitHub:** `https://YOUR_NGROK_DOMAIN/github`
+    - **Twilio:** `https://YOUR_NGROK_DOMAIN/twilio`
+    - **Stripe:** `https://YOUR_NGROK_DOMAIN/stripe`
 
     Most providers offer a **Send test event** button.
     Trigger one and watch it flow through: a valid event is verified and forwarded to the matching internal service, while a request with a bad or missing signature is rejected at the front door.
@@ -285,3 +283,9 @@ Combine with the [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips) 
 ### Request a new provider
 
 Email support@ngrok.com to [request your provider](/gateway/traffic-policy/actions/verify-webhook#supported-providers).
+
+## What's next?
+
+- Add the [`log` action](/gateway/traffic-policy/actions/log) to send webhook events to your observability platform.
+- Use [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector) to troubleshoot validation failures.
+- Connect a specific provider and tool, such as [GitHub to Jenkins](/gateway/webhooks-to-on-prem/github-to-jenkins) or [GitHub to Argo CD](/gateway/webhooks-to-on-prem/github-to-argo-cd).

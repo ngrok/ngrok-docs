@@ -1,0 +1,84 @@
+---
+title: AI Gateway Extended-Context Pricing
+sidebarTitle: Extended-Context Pricing
+description: Learn how the AI Gateway bills long prompts at higher extended-context rates, where to find each threshold, and how to spot billed requests.
+---
+
+Some providers charge more per token once a prompt gets long.
+For example, OpenAI's `gpt-5.5` bills prompts of up to 272,000 tokens at its standard rates, and larger prompts at higher extended-context rates.
+When you [pay with credits](/ai-gateway/guides/pay-with-credits), the gateway applies the same price bands the provider does.
+When you [bring your own provider key](/ai-gateway/concepts/bring-your-own-keys), your provider bills the model directly, and only the [processing fee](/ai-gateway/concepts/credits#processing-fee) comes from your credits.
+
+## How the gateway picks a band
+
+After each request, the gateway counts the prompt's tokens from the usage the provider reports.
+The count includes input tokens, cache reads and writes, and audio and image input tokens.
+If the provider reports no usage, the gateway uses its own estimate of the prompt.
+
+If the count reaches the model's threshold, every token in the request bills at the extended-context rates, including output and cached tokens.
+A rate the model doesn't list for the extended band bills at its standard price.
+Below the threshold, the whole request bills at the standard rates.
+
+The processing fee doesn't change with the band.
+
+## Find a model's threshold
+
+The [List Models API](/ai-gateway/api-reference/models/list) returns extended-context rates in `providers[].pricing.rates`, after the standard token rates.
+Each extended-context rate has a `min_input_tokens` condition, which is the smallest prompt that rate applies to.
+
+```bash
+curl https://api.ngrok.ai/v1/models \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY"
+```
+
+For example, `gpt-5.5` lists these token rates:
+
+```json
+{
+  "currency": "USD",
+  "rates": [
+    { "type": "prompt", "unit": "token", "price": "0.000005" },
+    { "type": "completion", "unit": "token", "price": "0.00003" },
+    { "type": "input_cache_read", "unit": "token", "price": "0.0000005" },
+    {
+      "type": "prompt",
+      "unit": "token",
+      "price": "0.00001",
+      "conditions": { "min_input_tokens": 272001 }
+    },
+    {
+      "type": "completion",
+      "unit": "token",
+      "price": "0.000045",
+      "conditions": { "min_input_tokens": 272001 }
+    },
+    {
+      "type": "input_cache_read",
+      "unit": "token",
+      "price": "0.000001",
+      "conditions": { "min_input_tokens": 272001 }
+    }
+  ]
+}
+```
+
+A model without `min_input_tokens` rates bills every prompt at its standard rates.
+
+## Check which requests used extended rates
+
+Each event from the [List Usage API](/ai-gateway/api-reference/usage/list) has an `extendedPricing` field.
+It's `true` when the attempt billed at the extended-context rates.
+
+## Limits and availability
+
+If a model has a threshold but ngrok doesn't know its extended-context input and output rates, you can't pay for that model with credits.
+The gateway rejects the request with [`ERR_NGROK_27238`](/ai-gateway/reference/error-codes#err_ngrok_27238) before it reaches the provider.
+To use the model, [attach your own provider key](/ai-gateway/guides/attaching-provider-keys) or pick another model.
+
+[Custom providers](/ai-gateway/concepts/custom-providers) don't use extended-context rates, because you set their pricing yourself.
+
+## Next steps
+
+- [Credits](/ai-gateway/concepts/credits): Buy credits and see what they pay for
+- [Hosted tool billing](/ai-gateway/concepts/hosted-tools): See how credits pay for web search and other hosted tools
+- [List Models API](/ai-gateway/api-reference/models/list): Read model pricing, including extended-context rates
