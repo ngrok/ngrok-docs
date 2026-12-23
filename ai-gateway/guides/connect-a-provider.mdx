@@ -65,7 +65,7 @@ The credential fields depend on the vendor:
 | `modal` | `token_id` and `token_secret` |
 
 ngrok checks the credential with the vendor before it saves it.
-The check calls only the vendor's management API, so it never runs inference or wakes a deployment.
+The check never runs inference or wakes a deployment.
 The response is the connection:
 
 ```json
@@ -73,7 +73,8 @@ The response is the connection:
   "id": "intgr_2xyzABC123",
   "uri": "/provider-connections/intgr_2xyzABC123",
   "vendor": "fireworks",
-  "connected": true
+  "connected": true,
+  "status": "ok"
 }
 ```
 
@@ -149,7 +150,8 @@ For an endpoint ngrok doesn't detect, [add it yourself](/ai-gateway/guides/provi
 ngrok lists the endpoints again:
 
 - When you connect, and when you [check the connection](#check-a-connection) and the credential still works.
-- About once an hour after that, or 10 minutes after a refresh that failed.
+- About every 5 minutes after that for Modal and Vast.ai, and about once an hour for Fireworks and Morph.
+- After a refresh that failed, about 5 minutes later for Modal and Vast.ai, and about 10 minutes later for Fireworks and Morph.
 - Soon after the vendor answers a request with a 404, at most once a minute per connection.
 
 New endpoints and models appear on their own, and access key restrictions still apply to them.
@@ -176,7 +178,7 @@ The suffix doesn't change when ngrok refreshes the list.
 ### Endpoint status
 
 Each endpoint and model shows the state the vendor last reported, such as ready, scaled to zero, starting, stopped, failed, or unavailable.
-The status can be an hour old, so it never blocks a request: the gateway still sends requests to an endpoint whatever its status shows, and passes the vendor's answer back to you.
+The status can be out of date until the next [refresh](#refresh), so it never blocks a request: the gateway still sends requests to an endpoint whatever its status shows, and passes the vendor's answer back to you.
 
 Discovered models that are `unavailable` leave `/v1/models`, but the dashboard still shows them.
 If the vendor returns a 404 for one, the gateway returns `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_UNAVAILABLE`.
