@@ -31,8 +31,12 @@ curl -X POST https://api.ngrok.ai/provider-connections \
 
 ## What ngrok detects
 
-ngrok lists one endpoint for each serverless endpoint whose worker groups use a template that sets `BACKEND=openai` and `MODEL_NAME`.
-The endpoint's URL is `https://openai.vast.ai/<name>`, and it serves the one model that `MODEL_NAME` names.
+ngrok lists one endpoint for each serverless endpoint whose worker groups name the model they serve.
+The endpoint's URL is `https://openai.vast.ai/<name>`, and it serves that one model.
+ngrok reads the model from the worker group's template, plus any environment the worker group adds:
+
+- A template that sets `MODEL_NAME` must also set `BACKEND=openai`. The endpoint serves `MODEL_NAME`.
+- A template that sets `VLLM_MODEL`, such as Vast.ai's current vLLM template, serves `VLLM_MODEL`. If `VLLM_ARGS` has `--served-model-name`, the endpoint serves the first name it gives instead.
 
 ngrok skips these, and shows why:
 
@@ -40,16 +44,19 @@ ngrok skips these, and shows why:
 |---------|--------|
 | Endpoints with no name | Vast.ai hasn't finished creating them. |
 | Endpoints with no worker group | Nothing serves them. |
-| Templates without `MODEL_NAME` | ngrok can't tell which model the endpoint serves. |
-| Templates without `BACKEND=openai` | They don't accept Chat Completions. |
+| Templates without `MODEL_NAME` or `VLLM_MODEL` | ngrok can't tell which model the endpoint serves. |
+| `MODEL_NAME` templates without `BACKEND=openai` | They don't accept Chat Completions. |
 | Worker groups that serve different models | One endpoint must serve one model. |
+
+For an endpoint ngrok skips, [add it yourself](/ai-gateway/guides/provider-endpoints#add-an-endpoint-to-a-connected-vendor) with its `https://openai.vast.ai/<name>` URL.
+A model ID on an endpoint you add can contain a slash, such as `Qwen/Qwen3-8B`.
 
 ## Model IDs
 
 A model's ID is the endpoint's name, such as `vast:llama-8b`.
 The Vast.ai dashboard shows endpoint names as `Endpoint-<name>`; the model ID uses only `<name>`.
 
-The endpoint picks the model, so the gateway replaces the request's `model` with the endpoint's `MODEL_NAME`.
+The endpoint picks the model, so the gateway replaces the request's `model` with the model the endpoint serves.
 The gateway also asks for usage on streamed requests, which Vast.ai sends only when the request asks.
 
 ## Cold starts

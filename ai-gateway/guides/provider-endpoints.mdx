@@ -4,7 +4,7 @@ sidebarTitle: Provider Endpoints
 description: Give one AI Gateway provider several base URLs, each with its own models, for per-deployment URLs and servers that share one set of keys.
 ---
 
-{/* DRAFT: this page describes the end state of the Provider Integrations project: today's code, plus the open pull requests and tickets landing as planned. Check every fact against what shipped before this PR leaves draft. */}
+{/* DRAFT: this page describes the end state of the Provider Integrations project: what is on main, plus the open pull requests and tickets landing as planned. Check every fact against what shipped before this PR leaves draft. */}
 
 A provider can have several **endpoints**.
 Each endpoint has its own base URL, its own API surfaces, and its own models.
@@ -92,16 +92,45 @@ The response lists every endpoint with its `id`, `url`, `source`, `status`, and 
 ### Add an endpoint to a connected vendor
 
 ngrok lists the endpoints a [connected vendor](/ai-gateway/guides/connect-a-provider) account can call, but some it can't detect, such as a web server you deploy on Modal yourself, or a Modal Dedicated Endpoint.
-For those, select **Add endpoint** on the provider's page in [app.ngrok.ai](https://app.ngrok.ai) and paste the endpoint's URL.
-You type the models in, or let ngrok read them from the endpoint's `/v1/models`.
-ngrok reads them only when you ask, because the call can wake a cold endpoint.
+Add those yourself.
+The vendor must be connected first.
 
-An endpoint you add this way has `source: manual` and uses the connection's credential.
-ngrok's refresh doesn't change it.
+In [app.ngrok.ai](https://app.ngrok.ai), open the vendor's page from **Providers**.
+Under **Your endpoints**, select **Add endpoint** and enter the **Base URL**, then select **Add models** on the new endpoint and enter its **Model IDs**.
+Select **Test** on a model to send it one request.
+Discovered endpoints show a **Discovered** badge, and you can't change them.
 
-**Add endpoint** works the same way on a custom provider's page.
+With the API, send the endpoint to [`POST /providers/{id}/endpoints`](/ai-gateway/api-reference/providers/add-endpoint), where `id` is the built-in provider's ID, such as `modal`:
 
-{/* OPEN: no ticket gives the public API a way to add an endpoint to a built-in provider. POST and PATCH /providers take only custom providers, so this section names only the dashboard. */}
+```bash
+curl -X POST https://api.ngrok.ai/providers/modal/endpoints \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://my-workspace--my-server.modal.run/v1",
+    "models": [{ "modelId": "my-llama" }]
+  }'
+```
+
+Leave out `supportedApiSurfaces` to use the provider's.
+[Update](/ai-gateway/api-reference/providers/update-endpoint) the endpoint with `PATCH /providers/{id}/endpoints/{endpointId}`: a field you leave out keeps its value, and `models` replaces the whole list.
+[Delete](/ai-gateway/api-reference/providers/delete-endpoint) it with `DELETE` on the same path.
+
+An endpoint you add this way:
+
+- Has `source: manual` and sends requests with the connection's credential.
+- Stays as you set it. ngrok's refresh doesn't change it.
+- Can't use a model ID that the built-in provider already has in the ngrok catalog.
+- Can't be deleted while a [virtual model](/ai-gateway/guides/virtual-models) targets one of its models.
+- Is deleted when you disconnect the vendor.
+
+Adding an endpoint, or changing its URL, clears the zero data retention confirmation on the connection's provider key, because ngrok can't tell whether the new URL keeps request data.
+Confirm it again if your account uses zero data retention.
+
+Built-in providers that don't need a connection, such as OpenAI, don't take endpoints you add.
+Use a custom provider for those URLs.
+
+{/* OPEN: the spec lets the dashboard read an endpoint's models from its `/v1/models` on request. The shipped dashboard only takes typed model IDs. */}
 
 ## Errors
 
@@ -114,6 +143,16 @@ ngrok's refresh doesn't change it.
 | `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINTS_LIMIT_EXCEEDED` | The list has more than 100 endpoints. | Split the endpoints across providers. |
 
 All five return 400.
+
+Adding an endpoint to a built-in provider can also return these:
+
+| Error | When | Fix |
+|-------|------|-----|
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_REQUIRED` (400) | The vendor isn't connected. | Connect the vendor first. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINTS_UNSUPPORTED` (400) | The provider doesn't take endpoints you add. | Create a custom provider for the URL. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_MODEL_ID_ALREADY_EXISTS` (400) | The model ID is already on the provider, such as a built-in catalog model. | Pick another model ID. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_NOT_FOUND` (404) | No endpoint you added has that ID. Discovered endpoints count as not found here. | Use the ID of an endpoint you added. |
+
 Two endpoints that list the same model ID fail the same way as a duplicate model ID on one provider.
 Each endpoint URL follows the [URL rules for custom providers](/ai-gateway/concepts/custom-providers#url-requirements).
 

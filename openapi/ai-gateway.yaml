@@ -25,6 +25,8 @@ tags:
     description: Manage AI Gateway providers and the models they expose.
   - name: AI Gateway Custom Providers
     description: Manage custom AI Gateway providers and the models they expose.
+  - name: AI Gateway Catalog
+    description: Read the built-in AI Gateway providers from the ngrok catalog.
   - name: AI Gateway Models
     description: Read-only listing of AI Gateway models available to the authenticated account.
   - name: AI Gateway Provider Keys
@@ -766,6 +768,93 @@ paths:
                 $ref: '#/components/schemas/AIGatewayProviderConnection'
         default:
           $ref: '#/components/responses/Error'
+  /providers/{id}/endpoints:
+    parameters:
+      - $ref: '#/components/parameters/AIGatewayProviderID'
+    post:
+      tags:
+        - AI Gateway Providers
+      summary: Add an Endpoint to a Built-in AI Gateway Provider
+      description: |
+        Add an endpoint that discovery does not find to a built-in provider that the account
+        connects to, such as a dedicated deployment. The endpoint sends requests with the
+        connection's credential, and a disconnect deletes it.
+      operationId: CreateAIGatewayProviderEndpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIGatewayProviderEndpointCreate'
+      responses:
+        '201':
+          description: The new endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderEndpoint'
+        default:
+          $ref: '#/components/responses/Error'
+  /providers/{id}/endpoints/{endpointId}:
+    parameters:
+      - $ref: '#/components/parameters/AIGatewayProviderID'
+      - $ref: '#/components/parameters/AIGatewayProviderEndpointID'
+    patch:
+      tags:
+        - AI Gateway Providers
+      summary: Update an Endpoint of a Built-in AI Gateway Provider
+      description: |
+        Change an endpoint that the account added to a built-in provider. Omit a field to keep
+        its stored value. Models is a full replacement list. Discovery manages the endpoints it
+        finds, so they cannot change here.
+      operationId: UpdateAIGatewayProviderEndpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIGatewayProviderEndpointUpdate'
+      responses:
+        '200':
+          description: The updated endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayProviderEndpoint'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+        - AI Gateway Providers
+      summary: Delete an Endpoint of a Built-in AI Gateway Provider
+      description: |
+        Delete an endpoint that the account added to a built-in provider, with its models. The
+        delete is blocked while a virtual model targets one of those models.
+      operationId: DeleteAIGatewayProviderEndpoint
+      responses:
+        '204':
+          description: The endpoint was deleted.
+        default:
+          $ref: '#/components/responses/Error'
+  /catalog/providers:
+    get:
+      tags:
+        - AI Gateway Catalog
+      summary: List Built-in AI Gateway Catalog Providers
+      description: |
+        List the built-in providers from the ngrok catalog, each with its models, its
+        supported API surfaces, and the state of the account's connection to the vendor
+        when the provider needs one. Built-in providers are not configurable.
+      operationId: ListAIGatewayCatalogProviders
+      responses:
+        '200':
+          description: The built-in AI Gateway catalog providers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIGatewayCatalogProviderList'
+        default:
+          $ref: '#/components/responses/Error'
   /providers:
     get:
       tags:
@@ -1432,6 +1521,13 @@ components:
       in: path
       required: true
       description: Unique identifier for an AI Gateway provider connection.
+      schema:
+        type: string
+    AIGatewayProviderEndpointID:
+      name: endpointId
+      in: path
+      required: true
+      description: Unique identifier for an endpoint of an AI Gateway provider.
       schema:
         type: string
     AIGatewayProviderID:
@@ -2665,6 +2761,8 @@ components:
         - id
         - modelId
         - unsupportedParams
+        - inputModalities
+        - outputModalities
       properties:
         id:
           type: string
@@ -2680,6 +2778,22 @@ components:
         unsupportedParams:
           type: array
           description: Request params this provider does not support for this model. Empty when none.
+          items:
+            type: string
+        inputModalities:
+          type: array
+          nullable: true
+          description: |
+            Input modalities this model accepts (text, image, audio, video, or file).
+            Null when unset, which means the modalities are unknown.
+          items:
+            type: string
+        outputModalities:
+          type: array
+          nullable: true
+          description: |
+            Output modalities this model produces (text, image, audio, video, or file).
+            Null when unset, which means the modalities are unknown.
           items:
             type: string
     AIGatewayProvider:
@@ -2774,7 +2888,7 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-          description: Model identifier (for example "llama-3"). Must be unique within the request's `models` list.
+          description: Model identifier (for example "llama-3").
         providerModelId:
           type: string
           maxLength: 255
@@ -2783,13 +2897,28 @@ components:
             Optional; omit to send modelId as-is.
         unsupportedParams:
           type: array
-          maxItems: 100
-          uniqueItems: true
-          description: Request params this provider does not support for this model. Entries must be unique and non-empty.
+          description: Request params this provider does not support for this model.
           items:
             type: string
-            minLength: 1
             maxLength: 255
+        inputModalities:
+          type: array
+          description: |
+            Input modalities this model accepts: text, image, audio, video, or file.
+            Case does not matter. Unknown values are ignored. An empty list, or a list
+            with no known value, clears the field. On update, omit the field to keep
+            the stored value.
+          items:
+            type: string
+        outputModalities:
+          type: array
+          description: |
+            Output modalities this model produces: text, image, audio, video, or file.
+            Case does not matter. Unknown values are ignored. An empty list, or a list
+            with no known value, clears the field. On update, omit the field to keep
+            the stored value.
+          items:
+            type: string
     AIGatewayProviderEndpointWrite:
       type: object
       additionalProperties: false
@@ -2859,6 +2988,233 @@ components:
           description: Models this endpoint serves. Empty when it has none.
           items:
             $ref: '#/components/schemas/AIGatewayProviderModel'
+    AIGatewayProviderEndpointCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: Base URL of the endpoint.
+        supportedApiSurfaces:
+          type: array
+          description: API surfaces the endpoint supports. Omit the field to use the provider's surfaces.
+          items:
+            $ref: '#/components/schemas/SupportedAPISurface'
+        models:
+          type: array
+          description: Models the endpoint serves. A model ID is unique within a provider.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderModelCreate'
+    AIGatewayProviderEndpointUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: Base URL of the endpoint.
+        supportedApiSurfaces:
+          type: array
+          description: API surfaces the endpoint supports. Omit the field to keep the stored surfaces.
+          items:
+            $ref: '#/components/schemas/SupportedAPISurface'
+        models:
+          type: array
+          description: Models the endpoint serves. Omit the field to keep the stored models.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderModelCreate'
+    AIGatewayCatalogProvider:
+      type: object
+      additionalProperties: false
+      required:
+        - providerId
+        - name
+        - description
+        - status
+        - connectionRequired
+      properties:
+        providerId:
+          type: string
+          description: Catalog provider identifier used as the address segment in model strings (for example "openai").
+        name:
+          type: string
+          description: Display name for this built-in provider.
+        description:
+          type: string
+        logoUrl:
+          type: string
+        websiteUrl:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - inactive
+          x-enum-varnames:
+            - CatalogProviderActive
+            - CatalogProviderInactive
+        supportedApiSurfaces:
+          type: array
+          description: API surfaces supported by this provider.
+          items:
+            $ref: '#/components/schemas/SupportedAPISurface'
+        models:
+          type: array
+          description: Models this built-in provider exposes.
+          items:
+            $ref: '#/components/schemas/AIGatewayCatalogModel'
+        endpoints:
+          type: array
+          description: |
+            Endpoints the account owns under this built-in provider, each with its own
+            models. A connection to the vendor adds them. Omitted when the account has none.
+          items:
+            $ref: '#/components/schemas/AIGatewayProviderEndpoint'
+        zeroDataRetention:
+          $ref: '#/components/schemas/AIGatewayCatalogProviderZeroDataRetention'
+        connectionRequired:
+          type: boolean
+          description: |
+            True when this provider serves requests only through the account's own
+            connection to the vendor.
+        connectionStatus:
+          type: string
+          enum:
+            - connected
+            - not_connected
+            - failing
+            - unknown
+          x-enum-varnames:
+            - ConnectionConnected
+            - ConnectionNotConnected
+            - ConnectionFailing
+            - ConnectionUnknown
+          description: |
+            State of the account's connection to the vendor. "failing" means a connection
+            exists but does not work, for example because its last check failed. "unknown"
+            means ngrok could not read the connection. Omitted when connectionRequired is false.
+        connectionId:
+          type: string
+          description: |
+            ID of the account's connection to the vendor. Use it with /provider-connections.
+            Omitted when the account has none.
+    AIGatewayCatalogProviderList:
+      type: object
+      additionalProperties: false
+      required:
+        - aiGatewayCatalogProviders
+      properties:
+        aiGatewayCatalogProviders:
+          type: array
+          description: The built-in AI Gateway catalog providers.
+          items:
+            $ref: '#/components/schemas/AIGatewayCatalogProvider'
+    AIGatewayCatalogModel:
+      type: object
+      additionalProperties: false
+      required:
+        - modelId
+        - displayName
+        - description
+        - created
+        - inputModalities
+        - outputModalities
+      properties:
+        modelId:
+          type: string
+          description: |
+            Model identifier (for example "openai/gpt-4o"). Clients address it as
+            "<providerId>:<modelId>" in access-key configurations and model strings.
+        displayName:
+          type: string
+        description:
+          type: string
+        created:
+          type: integer
+          format: int64
+        released:
+          type: integer
+          format: int64
+        tokenizer:
+          type: string
+        instructionType:
+          type: string
+        inputModalities:
+          type: array
+          items:
+            type: string
+        outputModalities:
+          type: array
+          items:
+            type: string
+        contextLength:
+          type: integer
+          format: int64
+        maxInputTokens:
+          type: integer
+          format: int64
+        maxCompletionTokens:
+          type: integer
+          format: int64
+        supportsImplicitCaching:
+          type: boolean
+    AIGatewayCatalogProviderZeroDataRetention:
+      type: object
+      additionalProperties: false
+      description: |
+        Zero data retention support that the ngrok catalog lists for the provider. It is the
+        same for every account, because it does not read an account's keys or settings. The
+        gateway's zero data retention checks set it. Read it before you turn zero data retention on.
+      required:
+        - managed
+        - managedModelIds
+        - billedModels
+        - ownKey
+      properties:
+        managed:
+          type: string
+          enum:
+            - supported
+            - some_models
+            - pending
+            - not_supported
+          x-enum-varnames:
+            - AIGatewayCatalogProviderZDRManagedSupported
+            - AIGatewayCatalogProviderZDRManagedSomeModels
+            - AIGatewayCatalogProviderZDRManagedPending
+            - AIGatewayCatalogProviderZDRManagedNotSupported
+          description: |
+            Whether ngrok's own key serves the models ngrok bills.
+            `supported`: all of them. `some_models`: the `managedModelIds` of `billedModels`.
+            `pending`: none yet, because ngrok is setting up its account with the provider.
+            `not_supported`: none, or ngrok bills no model of the provider.
+        managedModelIds:
+          type: array
+          description: The models ngrok bills that ngrok's key serves with zero data retention on, sorted.
+          items:
+            type: string
+        billedModels:
+          type: integer
+          description: The models of the provider that ngrok bills.
+        ownKey:
+          type: string
+          enum:
+            - eligible
+            - needs_attestation
+            - not_eligible
+          x-enum-varnames:
+            - AIGatewayCatalogProviderZDROwnKeyEligible
+            - AIGatewayCatalogProviderZDROwnKeyNeedsAttestation
+            - AIGatewayCatalogProviderZDROwnKeyNotEligible
+          description: |
+            Whether an account's own key can serve the provider's models.
+            `eligible`: with no extra step. `needs_attestation`: after the account confirms
+            that its provider account has zero data retention. `not_eligible`: no key can.
     AIGatewayProviderCreate:
       type: object
       additionalProperties: false
