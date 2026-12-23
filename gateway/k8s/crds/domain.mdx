@@ -1,7 +1,7 @@
 ---
 title: Domain Custom Resource
 sidebarTitle: Domain
-description: Reference documentation for the Domain Kubernetes custom resource for managing reserved hostnames for ngrok endpoints.
+description: Look up every field of the Domain Kubernetes custom resource, which manages reserved hostnames for your ngrok endpoints.
 ---
 
 ## Domain custom resource
@@ -11,19 +11,23 @@ description: Reference documentation for the Domain Kubernetes custom resource f
 ### **kind:** `Domain`
 
 <Warning title="ingress.k8s.ngrok.com/v1alpha1 Domain is deprecated">
-    `ngrok.com/v1` `Domain` replaces the deprecated `ingress.k8s.ngrok.com/v1alpha1` `Domain`. Only `spec.metadata` changed (now a map of strings). Keep the same name and namespace when you migrate.
-    The Operator migrates the Domains it created; migrate your own before 1.1, and upgrade through both 0.25 and 1.0. See the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md).
+`ngrok.com/v1` `Domain` replaces the deprecated `ingress.k8s.ngrok.com/v1alpha1` `Domain`.
+Only `spec.metadata` changed (now a map of strings).
+Keep the same name and namespace when you migrate.
+The Operator migrates the Domains it created; migrate your own before 1.1, and upgrade through both 0.25 and 1.0.
+See the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md).
 </Warning>
 
 Domains define the hostnames that should be reserved for your ngrok endpoints.
-They are automatically created by the controller based on the `Ingress`, `Gateway`, `CloudEndpoint` and `AgentEndpoint` custom resources you create.
+They are automatically created by the controller based on the `Ingress`, `Gateway`, `CloudEndpoint`, and `AgentEndpoint` custom resources you create.
 Standard ngrok subdomains will automatically be created and reserved for you.
 Custom domains will also be created and reserved, but will be up to you to configure the DNS records for them.
 See the [custom domain](/gateway/k8s/guides/custom-domain) guide for more details.
 
 If you delete all the `Ingress`/`Gateway`/`CloudEndpoint`/`AgentEndpoint` objects for a particular host, as a safety precaution, the Operator does _NOT_ delete the domains and thus does not unregister them.
 This ensures you don't lose domains while modifying or recreating ingress objects.
-You can still manually delete a `Domain` resource via `kubectl delete domains.ngrok.com YOUR_DOMAIN_NAME`. Its `spec.reclaimPolicy` controls whether the reservation is released in ngrok.
+You can still manually delete a `Domain` resource via `kubectl delete domains.ngrok.com YOUR_DOMAIN_NAME`.
+Its `spec.reclaimPolicy` controls whether the reservation is released in ngrok.
 
 ## Domain structure and types
 
@@ -62,11 +66,11 @@ The following sections outline each field of the `Domain` custom resource, wheth
 
 | Field Name                                 | Type                | Required | Default                           | Description                                                                         |
 | ------------------------------------------ | ------------------- | -------- | --------------------------------- | ----------------------------------------------------------------------------------- |
-| [`spec.description`](#specdescription)     | `string`            | no       | `"Created by ngrok-operator"`     | Human-readable description for this `Domain` to help identify/describe it           |
-| [`spec.metadata`](#specmetadata)           | `map[string]string` | no       | `{"owned-by": "ngrok-operator"}`  | Arbitrary key/value data associated with the object in the ngrok API/dashboard      |
-| [`spec.domain`](#specdomain)               | `string`            | yes      | none                              | The domain name to reserve                                                          |
-| [`spec.resolvesTo`](#specresolvesto)       | `[]Object`          | no       | none                              | The list of resolving targets for the domain                                        |
-| [`spec.reclaimPolicy`](#specreclaimpolicy) | `string` (enum)     | no       | `"Delete"`                        | Whether to release the reservation in ngrok when the `Domain` is deleted            |
+| [`spec.description`](#spec-description)     | `string`            | no       | `"Created by ngrok-operator"`     | Human-readable description for this `Domain` to help identify/describe it           |
+| [`spec.metadata`](#spec-metadata)           | `map[string]string` | no       | `{"owned-by": "ngrok-operator"}`  | Arbitrary key/value data associated with the object in the ngrok API/dashboard      |
+| [`spec.domain`](#spec-domain)               | `string`            | yes      | none                              | The domain name to reserve                                                          |
+| [`spec.resolvesTo`](#spec-resolvesto)       | `[]Object`          | no       | none                              | The list of resolving targets for the domain                                        |
+| [`spec.reclaimPolicy`](#spec-reclaimpolicy) | `string` (enum)     | no       | `"Delete"`                        | Whether to release the reservation in ngrok when the `Domain` is deleted            |
 
 ### `spec.description`
 
@@ -93,7 +97,8 @@ Values must be strings.
 
 The domain name to reserve. example: `example-domain.ngrok.app`
 
-This field is immutable. Reserved domains cannot be renamed through the ngrok API, so changing `spec.domain` on an existing `Domain` is rejected.
+This field is immutable.
+Reserved domains cannot be renamed through the ngrok API, so changing `spec.domain` on an existing `Domain` is rejected.
 To reserve a different domain, create a new `Domain` resource.
 
 **Type:** `string`
@@ -133,7 +138,8 @@ The `Domain` resource includes status information that reflects the current stat
 
 ### `status.observedGeneration`
 
-The most recent `metadata.generation` the Operator observed. When it matches `metadata.generation`, the status reflects the latest spec.
+The most recent `metadata.generation` the Operator observed.
+When it matches `metadata.generation`, the status reflects the latest spec.
 
 **Type:** `int64`
 
@@ -180,7 +186,8 @@ The list of resolving targets for the domain.
 
 ### `status.cnameTarget`
 
-The CNAME target for custom domains. This field is only populated for custom (non-ngrok) domains and indicates where you should point your DNS records.
+The CNAME target for custom domains.
+This field is only populated for custom (non-ngrok) domains and indicates where you should point your DNS records.
 
 **Type:** `string`
 
@@ -188,7 +195,8 @@ The CNAME target for custom domains. This field is only populated for custom (no
 
 ### `status.acmeChallengeCNAMETarget`
 
-The CNAME target for the ACME challenge. This field is only populated for wildcard domains.
+The CNAME target for the ACME challenge.
+This field is only populated for wildcard domains.
 
 **Type:** `string`
 

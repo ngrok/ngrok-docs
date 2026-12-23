@@ -655,18 +655,35 @@ function wrapTermsOnLoad() {
 
   console.log("Is pricing page", isPricingPage)
 
+  // Match longer titles first so "Traffic Policy Units" isn't claimed by "Traffic Policy"
+  const candidates = activeTerms
+    .flatMap(termObj => termObj.titles.map(termTitle => ({ termObj, termTitle })))
+    .sort((a, b) => b.termTitle.length - a.termTitle.length);
+
   // Get all mdx-content containers
   const mdxContainers = document.querySelectorAll('div[class*="mdx-content"]');
 
-  // Track which terms have been wrapped to only wrap the first instance
+  // Track which terms have been wrapped to only wrap the first instance.
+  // This function reruns whenever the page changes, so start with the terms
+  // that earlier runs already wrapped.
   const wrappedTerms = new Set();
+  const markWrapped = (termObj) => {
+    termObj.titles.forEach(title => wrappedTerms.add(title.toLowerCase()));
+  };
+  document.querySelectorAll('button[data-definition-term]').forEach(button => {
+    const wrappedTitle = button.getAttribute('data-definition-term');
+    activeTerms.filter(termObj => termObj.titles.includes(wrappedTitle)).forEach(markWrapped);
+  });
 
   mdxContainers.forEach((container, containerIndex) => {
     // Find all p spans and li elements within this container
     const pSpans = container.querySelectorAll('span[data-as="p"]');
     const tableCells = container.querySelectorAll('strong');
     const listItems = container.querySelectorAll('li');
-    const elementsToProcess = [...pSpans, ...tableCells, ...listItems];
+    // Sort by position on the page so the first mention is the one that gets wrapped
+    const elementsToProcess = [...pSpans, ...tableCells, ...listItems].sort((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    );
 
     elementsToProcess.forEach((element, elementIndex) => {
       const elementText = element.textContent;
@@ -676,31 +693,29 @@ function wrapTermsOnLoad() {
         return;
       }
 
-      activeTerms.forEach(termObj => {
-        termObj.titles.forEach(termTitle => {
-          // Skip if this term is already wrapped or if it appears in the page title
-          if (wrappedTerms.has(termTitle) || pageTitleText.includes(termTitle.toLowerCase())) {
-            return;
+      candidates.forEach(({ termObj, termTitle }) => {
+        // Skip if this term is already wrapped or if it appears in the page title
+        if (wrappedTerms.has(termTitle.toLowerCase()) || pageTitleText.includes(termTitle.toLowerCase())) {
+          return;
+        }
+        
+        // Skip if we're already on the page that this term links to
+        if (termObj.link && window.location.pathname.includes(termObj.link)) {
+          return;
+        }
+        
+        // Create regex for term matching (no global flag to replace only first occurrence)
+        const flags = termObj.caseSensitive ? '' : 'i';
+        const regex = new RegExp(`\\b${escapeRegex(termTitle)}\\b`, flags);
+        
+        // Check if term exists in this element
+        if (regex.test(element.textContent)) {
+          // Use text node replacement instead of innerHTML replacement
+          if (replaceInTextNodes(element, regex, termTitle, termObj)) {
+            markWrapped(termObj);
+            return; // Exit early since we only want first instance
           }
-          
-          // Skip if we're already on the page that this term links to
-          if (termObj.link && window.location.pathname.includes(termObj.link)) {
-            return;
-          }
-          
-          // Create regex for term matching (no global flag to replace only first occurrence)
-          const flags = termObj.caseSensitive ? '' : 'i';
-          const regex = new RegExp(`\\b${escapeRegex(termTitle)}\\b`, flags);
-          
-          // Check if term exists in this element
-          if (regex.test(element.textContent)) {
-            // Use text node replacement instead of innerHTML replacement
-            if (replaceInTextNodes(element, regex, termTitle, termObj)) {
-              wrappedTerms.add(termTitle);
-              return; // Exit early since we only want first instance
-            }
-          }
-        });
+        }
       });
     });
   });
@@ -769,6 +784,7 @@ function replaceInTextNodes(element, regex, termTitle, termObj) {
       const button = document.createElement('button');
       button.setAttribute('data-state', 'closed');
       button.setAttribute('data-tooltip', definition);
+      button.setAttribute('data-definition-term', termTitle);
       if (link) {
         button.setAttribute('data-link', link);
       }

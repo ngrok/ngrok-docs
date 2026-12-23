@@ -13,7 +13,8 @@ Common use cases include:
 - Giving teammates temporary access to a development cluster
 - Accessing clusters running in air-gapped or private networks
 
-The ngrok Operator creates a persistent, secure tunnel from your cluster to ngrok's global network. However, the **type of ngrok endpoint** you need depends on which Kubernetes authentication strategy your cluster uses, since some auth mechanisms rely on TLS client certificates that require end-to-end TLS passthrough.
+The ngrok Operator creates a persistent, secure tunnel from your cluster to ngrok's global network.
+However, the **type of ngrok endpoint** you need depends on which Kubernetes authentication strategy your cluster uses, since some auth mechanisms rely on TLS client certificates that require end-to-end TLS passthrough.
 
 ## Prerequisites
 
@@ -22,7 +23,8 @@ The ngrok Operator creates a persistent, secure tunnel from your cluster to ngro
 
 ## Kubernetes authentication strategies
 
-As of Kubernetes 1.33, the following authentication strategies are available. From a `kubectl` client perspective they correspond to specific fields in your kubeconfig, which determines which ngrok endpoint type to use.
+As of Kubernetes 1.33, the following authentication strategies are available.
+From a `kubectl` client perspective they correspond to specific fields in your kubeconfig, which determines which ngrok endpoint type to use.
 
 | Authentication Strategy | kubeconfig Indicator | ngrok Compatible? | Required Endpoint Type |
 |---|---|---|---|
@@ -37,9 +39,12 @@ As of Kubernetes 1.33, the following authentication strategies are available. Fr
 > *Kubernetes can delegate authentication to a reverse proxy that sits in front of the API server. Since the proxy itself handles authentication—-not the API server or `kubectl`—-ngrok's role is limited to transporting traffic. Whether this works depends on where the proxy sits in your architecture relative to the ngrok tunnel. This topology is outside the scope of this guide.
 ### Why endpoint type matters
 
-**HTTPS endpoints** terminate TLS on ngrok's network. The `Authorization: Bearer <token>` header passes through transparently to the Kubernetes API server, so any token-based strategy works.
+**HTTPS endpoints** terminate TLS on ngrok's network.
+The `Authorization: Bearer <token>` header passes through transparently to the Kubernetes API server, so any token-based strategy works.
 
-**TLS endpoints** pass the raw TLS stream through to the upstream without ngrok terminating it. This means the full TLS handshake—including the client certificate—travels end-to-end from `kubectl` to the Kubernetes API server. This is required for X.509 client certificate authentication.
+**TLS endpoints** pass the raw TLS stream through to the upstream without ngrok terminating it.
+This means the full TLS handshake—including the client certificate—travels end-to-end from `kubectl` to the Kubernetes API server.
+This is required for X.509 client certificate authentication.
 
 If you use HTTPS with client certificate auth, ngrok will terminate TLS before the client cert reaches the API server and authentication will fail.
 
@@ -75,7 +80,8 @@ users:
 
 ### Exec credential plugin
 
-Your kubeconfig has an `exec` block under `user`. This is used by cloud providers (EKS, GKE, AKS) and OIDC login tools:
+Your kubeconfig has an `exec` block under `user`.
+This is used by cloud providers (EKS, GKE, AKS) and OIDC login tools:
 
 ```yaml
 # Amazon EKS
@@ -116,13 +122,15 @@ users:
       - --oidc-client-id=my-client-id
 ```
 
-Most exec plugins (including all cloud provider implementations) produce a bearer token, not a client certificate. Check the plugin documentation to confirm. If the plugin returns a token:
+Most exec plugins (including all cloud provider implementations) produce a bearer token, not a client certificate.
+Check the plugin documentation to confirm.
+If the plugin returns a token:
 
 → Use the **[HTTPS endpoint setup](#scenario-1-bearer-token-or-exec-plugin-producing-a-token-https)**.
 
 If the plugin returns `clientCertificateData` and `clientKeyData`:
 
-→ Use the **[TLS passthrough setup](#scenario-2-x509-client-certificate-or-exec-plugin-producing-a-certificate-tls-passthrough)**.
+→ Use the **[TLS passthrough setup](#scenario-2-x-509-client-certificate-or-exec-plugin-producing-a-certificate-tls-passthrough)**.
 
 ### X.509 client certificate
 
@@ -146,7 +154,7 @@ users:
     client-key: /path/to/client.key
 ```
 
-→ Use the **[TLS passthrough setup](#scenario-2-x509-client-certificate-or-exec-plugin-producing-a-certificate-tls-passthrough)**.
+→ Use the **[TLS passthrough setup](#scenario-2-x-509-client-certificate-or-exec-plugin-producing-a-certificate-tls-passthrough)**.
 
 ## Scenario 1: Bearer token or exec plugin producing a token (HTTPS)
 
@@ -154,7 +162,8 @@ Use this scenario when your kubeconfig uses `token`, `tokenFile`, or an `exec` b
 
 ### Apply the AgentEndpoint manifest
 
-Create an `AgentEndpoint` that exposes the in-cluster Kubernetes API service. Replace `my-k8s-api.ngrok.app` with your reserved ngrok domain.
+Create an `AgentEndpoint` that exposes the in-cluster Kubernetes API service.
+Replace `my-k8s-api.ngrok.app` with your reserved ngrok domain.
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -211,7 +220,8 @@ Remove the previous certificate data as ngrok will now be terminating HTTPS for 
 kubectl config unset clusters.YOUR_CLUSTER_NAME.certificate-authority-data
 ```
 
-Alternatively, edit `~/.kube/config` directly. The cluster entry should look like:
+Alternatively, edit `~/.kube/config` directly.
+The cluster entry should look like:
 
 ```yaml
 clusters:
@@ -232,11 +242,13 @@ kubectl cluster-info
 
 ## Scenario 2: X.509 client certificate or exec plugin producing a certificate (TLS passthrough)
 
-Use this scenario when your kubeconfig uses `client-certificate-data` / `client-key-data` fields or an `exec` plugin that outputs a client certificate. The `tls://` endpoint type passes the raw TLS stream through ngrok without termination, so your client certificate reaches the Kubernetes API server directly.
+Use this scenario when your kubeconfig uses `client-certificate-data` / `client-key-data` fields or an `exec` plugin that outputs a client certificate.
+The `tls://` endpoint type passes the raw TLS stream through ngrok without termination, so your client certificate reaches the Kubernetes API server directly.
 
 ### Apply the AgentEndpoint manifest
 
-Create an `AgentEndpoint` using the `tls://` scheme for the public URL and `tcp://` for the upstream. Replace `my-k8s-api.ngrok.app` with your desired domain.
+Create an `AgentEndpoint` using the `tls://` scheme for the public URL and `tcp://` for the upstream.
+Replace `my-k8s-api.ngrok.app` with your desired domain.
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -276,14 +288,16 @@ kubectl apply -f kubernetes-api-endpoint.yaml
 
 ### Update your kubeconfig
 
-With TLS passthrough, ngrok forwards the raw TLS handshake to the Kubernetes API server. The server still presents its original cluster certificate, so you keep `certificate-authority-data` pointing to the cluster CA.
+With TLS passthrough, ngrok forwards the raw TLS handshake to the Kubernetes API server.
+The server still presents its original cluster certificate, so you keep `certificate-authority-data` pointing to the cluster CA.
 ```bash
 # Set the new server URL (https:// — TLS is handled end-to-end by kube-apiserver)
 kubectl config set-cluster YOUR_CLUSTER_NAME \
   --server=https://my-k8s-api.ngrok.app
 ```
 
-Alternatively, edit `~/.kube/config` directly. The cluster entry should look like:
+Alternatively, edit `~/.kube/config` directly.
+The cluster entry should look like:
 
 ```yaml
 clusters:
@@ -311,7 +325,8 @@ Unable to connect to the server: tls: failed to verify certificate: x509: certif
 
 then the certificate presented by your Kubernetes API server is only valid for those server names and you will either need to:
 
-1. Create/Obtain a valid certificate and instruct your kubeapi server to use it. For example, you can use `--apiserver-cert-extra-sans` if using [kubeadm](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/) OR
+1. Create/Obtain a valid certificate and instruct your kubeapi server to use it.
+   For example, you can use `--apiserver-cert-extra-sans` if using [kubeadm](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/) OR
 2. Disable the TLS server verification step, as shown below, which comes with security implications that you should consider.
 
 ```bash
@@ -323,7 +338,8 @@ kubectl config set-cluster YOUR_CLUSTER_NAME \
   --insecure-skip-tls-verify
 ```
 
-Alternatively, edit `~/.kube/config` directly. The cluster entry should look like:
+Alternatively, edit `~/.kube/config` directly.
+The cluster entry should look like:
 
 ```yaml
 clusters:
@@ -333,13 +349,15 @@ clusters:
     server: https://my-k8s-api.ngrok.app
 ```
 
-## Security Recommendations
+## Security recommendations
 
-Exposing the Kubernetes API server publicly increases your attack surface. Apply these controls:
+Exposing the Kubernetes API server publicly increases your attack surface.
+Apply these controls:
 
 ### Restrict access by IP
 
-Use a Traffic Policy on your `AgentEndpoint` to allow only known IP ranges. This prevents unauthorized clients from even reaching the API server.
+Use a Traffic Policy on your `AgentEndpoint` to allow only known IP ranges.
+This prevents unauthorized clients from even reaching the API server.
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -369,7 +387,8 @@ See the [restrict IPs guide](/gateway/k8s/guides/how-to/restrict-ips) for more d
 
 ### Kubernetes RBAC remains your primary authorization layer
 
-ngrok handles transport security—the existing Kubernetes RBAC rules still control what any authenticated user can do. Ensure that service accounts and user accounts exposed through the ngrok endpoint follow the principle of least privilege.
+ngrok handles transport security—the existing Kubernetes RBAC rules still control what any authenticated user can do.
+Ensure that service accounts and user accounts exposed through the ngrok endpoint follow the principle of least privilege.
 
 ### Remove access when no longer needed
 
