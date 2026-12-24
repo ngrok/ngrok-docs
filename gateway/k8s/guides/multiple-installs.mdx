@@ -1,7 +1,7 @@
 ---
 title: Running Multiple ngrok Operator Installations
 sidebarTitle: Multiple Installations
-description: How to run multiple instances of the ngrok Kubernetes Operator in a single cluster using namespace-scoped installations.
+description: Learn how to run multiple instances of the ngrok Kubernetes Operator in a single cluster using namespace-scoped installations.
 ---
 
 By default, the `ngrok-operator` watches for resources such as `Ingress` objects and ngrok custom resources across all namespaces.
@@ -30,13 +30,13 @@ Uninstalling that specific release would remove the CRDs and break every other o
 Always install CRDs separately when using multiple operators.
 </Warning>
 
-If you already have an existing operator installation with bundled CRDs, see [Migrating CRDs to a separate chart](#migrating-crds-to-a-separate-chart) below.
+If you already have an existing operator installation with bundled CRDs, see [Migrating CRDs to a separate chart](#migrating-crds-to-a-separate-chart).
 
 ## Namespace-scoped installations
 
 Each operator installation must be scoped to watch a specific namespace using `ngrok.features.ingress.watchNamespace`.
 This ensures each operator only reconciles `Ingress` objects and custom resources within its own namespace, including any derived resources like `CloudEndpoint` and `AgentEndpoint` that the operator creates from `Ingress` objects.
-The commands below read your [access token](https://dashboard.ngrok.com/access-tokens) from the `NGROK_ACCESS_TOKEN` environment variable.
+The following commands read your [access token](https://dashboard.ngrok.com/access-tokens) from the `NGROK_ACCESS_TOKEN` environment variable.
 
 ```bash
 helm install ngrok-operator ngrok/ngrok-operator \
@@ -54,21 +54,21 @@ helm install ngrok-operator ngrok/ngrok-operator \
   --set ngrok.features.ingress.watchNamespace=team-b
 ```
 
-Now you can create `Ingress` objects or custom resources like `CloudEndpoint` in either namespace, and only the operator watching that namespace will reconcile them.
-Resources created in a namespace without a corresponding operator will not be reconciled.
+Now you can create `Ingress` objects or custom resources like `CloudEndpoint` in either namespace, and only the operator watching that namespace reconciles them.
+Resources created in a namespace without a corresponding operator aren't reconciled.
 
 <Warning title="Namespace separation is required for multi-install">
 You **must** use `ngrok.features.ingress.watchNamespace` to scope each operator to its own namespace.
 Using only `ngrok.features.ingress.ingressClass.name` to separate operators is **not sufficient**.
 
 The operator creates derived custom resources (such as `CloudEndpoint` and `AgentEndpoint`) from `Ingress` objects.
-While `ngrok.features.ingress.watchNamespace` limits the operator's watch scope for both `Ingress` objects and these derived resources, there is no mechanism to filter derived resource events by the `ingressClass` of the parent `Ingress` that caused them to be created.
+While `ngrok.features.ingress.watchNamespace` limits the operator's watch scope for both `Ingress` objects and these derived resources, there's no mechanism to filter derived resource events by the `ingressClass` of the parent `Ingress` that caused them to be created.
 Without namespace separation, multiple operators would attempt to reconcile each other's derived resources.
 </Warning>
 
 <Tip>
 Each operator already defaults to the `ngrok` ingress class, so namespace scoping alone is sufficient to separate multiple installations.
-You can optionally set `ngrok.features.ingress.ingressClass.name` to use a custom class name, but this is not required for most setups.
+You can optionally set `ngrok.features.ingress.ingressClass.name` to use a custom class name, but this isn't required for most setups.
 </Tip>
 
 ## Migrating CRDs to a separate chart
@@ -119,7 +119,7 @@ for crd in $(kubectl get crds -o name | grep ngrok); do
 done
 ```
 
-**Step 3:** Install the `ngrok-crds` chart into the same namespace you used above (this will be a no-op since the CRDs already exist):
+**Step 3:** Install the `ngrok-crds` chart into the same namespace you used in Step 2 (this is a no-op since the CRDs already exist):
 
 ```bash
 helm install ngrok-crds ngrok/ngrok-crds --namespace=CRDS_NAMESPACE

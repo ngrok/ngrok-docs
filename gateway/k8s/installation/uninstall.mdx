@@ -1,7 +1,7 @@
 ---
 title: Uninstalling the ngrok Kubernetes Operator
 sidebarTitle: Uninstall
-description: How to uninstall the ngrok Kubernetes Operator, clean up resources, and understand what happens during the process.
+description: Learn how to uninstall the ngrok Kubernetes Operator, clean up resources, and understand what happens during the process.
 ---
 
 The `ngrok-operator` Helm chart uses [finalizers](/gateway/k8s/guides/finalizers) on its custom resources to ensure proper cleanup of ngrok API resources before deletion.
@@ -22,7 +22,7 @@ When you run this command, a `pre-delete` helm hook job automatically:
 2. Waits while the operator removes the finalizer from every resource it manages
 3. Allows the helm uninstall to proceed, tearing down the operator deployment and, if bundled, the CRDs (except the [six kept `ngrok.com` CRDs](#crds-left-behind-after-uninstall))
 
-Your ngrok API resources remain in your account and can be managed through the [ngrok dashboard](https://dashboard.ngrok.com) or API.
+Your ngrok API resources remain in your account, and you can manage them through the [ngrok dashboard](https://dashboard.ngrok.com) or API.
 
 ## Cleaning up ngrok account resources
 
@@ -42,8 +42,8 @@ Now when you run `helm uninstall ngrok-operator -n ngrok-operator`, the `pre-del
 3. Allow the helm uninstall to proceed
 
 <Note title="Ingress objects are not deleted">
-The cleanup job removes finalizers from user-created `Ingress` objects but does not delete them.
-You can delete them manually afterwards if desired.
+The cleanup job removes finalizers from user-created `Ingress` objects but doesn't delete them.
+You can delete them manually afterward if desired.
 </Note>
 
 ## Recommended setup
@@ -56,7 +56,7 @@ The following recommendations make uninstalling simpler and help avoid stuck res
 
 - **Install CRDs separately** using the `ngrok-crds` chart.
   This decouples CRD lifecycle from the operator.
-  See [Separate CRD installation](#separate-crd-installation) below.
+  See [Separate CRD installation](#separate-crd-installation).
 
 - **Delete resources before uninstalling** if you want to clean up your ngrok account.
   Deleting `Ingress` objects and custom resources like `CloudEndpoint` while the operator is still running gives it time to properly clean up the corresponding ngrok API resources.
@@ -150,7 +150,7 @@ See [CRDs left behind](#crds-left-behind-after-uninstall) to remove them.
 
 ## Multiple installations
 
-If you have multiple operators installed (see [Multiple Installations](/gateway/k8s/guides/multiple-installs)), the uninstall behavior depends on how they were installed and which one you are uninstalling.
+If you have multiple operators installed (see [Multiple Installations](/gateway/k8s/guides/multiple-installs)), the uninstall behavior depends on how they were installed and which one you're uninstalling.
 
 <Warning title="Install CRDs separately with multiple operators">
 If one operator release includes the CRDs, all running operators rely on them.
@@ -184,12 +184,12 @@ ngrok:
       enabled: false
 ```
 
-With the cleanup job disabled, you are responsible for removing finalizers and cleaning up resources before uninstalling.
+With the cleanup job disabled, you're responsible for removing finalizers and cleaning up resources before uninstalling.
 See [Manually removing finalizers](/gateway/k8s/guides/finalizers#manually-removing-finalizers) for instructions.
 
 ## Triggering cleanup without Helm
 
-If you are not using a system that supports helm hooks (for example, some GitOps tools), you can trigger the cleanup process manually by deleting the `KubernetesOperator` resource.
+If you're not using a system that supports helm hooks (for example, some GitOps tools), you can trigger the cleanup process manually by deleting the `KubernetesOperator` resource.
 
 Both `KubernetesOperator` kinds use the plural `kubernetesoperators`, so name the group in every `kubectl` command.
 Delete the legacy `ngrok.k8s.ngrok.com` one first, if it exists: while it exists, deleting the `ngrok.com` one is treated as a rollback and skips the drain.
@@ -211,9 +211,9 @@ Once the `KubernetesOperator` resource is deleted, you can proceed to uninstall 
 
 After uninstalling, your cluster may be in different states depending on how the install and uninstall were done:
 
-- **Ingress objects**: Still exist but without finalizers and aren't being reconciled
-- **Custom resources**: May be fully deleted, or may still exist without finalizers but with their Status information intact.
-- **ngrok API resources**: May still exist in your account or may have been deleted (depending on `drainPolicy`)
+- **Ingress objects:** Still exist but without finalizers and aren't being reconciled
+- **Custom resources:** May be fully deleted, or may still exist without finalizers but with their Status information intact.
+- **ngrok API resources:** May still exist in your account or may have been deleted (depending on `drainPolicy`)
 
 **If ngrok API resources were cleaned up** (`drainPolicy=Delete`): Reinstalling the operator will recreate them from your existing Kubernetes resources.
 
@@ -261,7 +261,7 @@ The drain-related status fields are:
 |---|---|
 | `Draining` condition | `True` while the drain is running or retrying (reason `DrainInProgress` or `DrainFailed`), `False` with reason `DrainCompleted` when finished |
 | `drain.drainedResources` | Number of resources drained in the latest attempt |
-| `drain.failedResources` | Number of resources that could not be drained in the latest attempt |
+| `drain.failedResources` | Number of resources that couldn't be drained in the latest attempt |
 | `drain.totalResources` | Total number of resources the drain processes |
 | `drain.errors` | List of the most recent errors encountered during drain |
 
@@ -271,8 +271,8 @@ If resources are stuck with unresolved finalizers (for example, because the oper
 
 ### Namespace stuck in Terminating state
 
-A namespace will not delete if it contains resources with unresolved finalizers.
-Resolve the stuck resources first using the methods above, then the namespace deletion will complete.
+A namespace won't delete if it contains resources with unresolved finalizers.
+Resolve the stuck resources first using the methods in [Resources stuck in Terminating state](#resources-stuck-in-terminating-state), then the namespace deletion will complete.
 
 ### Cleanup job timeout
 

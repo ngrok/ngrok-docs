@@ -34,10 +34,10 @@ From a `kubectl` client perspective they correspond to specific fields in your k
 | X.509 Client Certificate | `client-certificate-data` + `client-key-data` fields | ✅ Yes | TLS (passthrough) |
 | Exec Plugin (certificate output) | `exec` block producing `clientCertificateData` | ✅ Yes | TLS (passthrough) |
 | Authenticating Proxy | External proxy infrastructure | ⚠️ Architecture dependent | N/A |
-| Anonymous | No credentials | ✅ Yes (add ngrok-level auth!) | HTTPS |
+| Anonymous | No credentials | ✅ Yes (add ngrok-level auth) | HTTPS |
 
 > *Kubernetes can delegate authentication to a reverse proxy that sits in front of the API server.
-> Since the proxy itself handles authentication—-not the API server or `kubectl`—-ngrok's role is limited to transporting traffic.
+> Since the proxy itself handles authentication—not the API server or `kubectl`—ngrok's role is limited to transporting traffic.
 > Whether this works depends on where the proxy sits in your architecture relative to the ngrok tunnel.
 > This topology is outside the scope of this guide.
 ### Why endpoint type matters
@@ -84,7 +84,7 @@ users:
 ### Exec credential plugin
 
 Your kubeconfig has an `exec` block under `user`.
-This is used by cloud providers (EKS, GKE, AKS) and OIDC login tools:
+Cloud providers (EKS, GKE, AKS) and OIDC login tools use this:
 
 ```yaml
 # Amazon EKS
@@ -212,13 +212,13 @@ Find the name of the cluster entry you want to update:
 kubectl config get-clusters
 ```
 
-Replace the server with your ngrok endpoint(ex: `https://my-k8s-api.ngrok.app`)
+Replace the server with your ngrok endpoint (for example, `https://my-k8s-api.ngrok.app`):
 
 ```bash
 kubectl config set-cluster YOUR_CLUSTER_NAME --server=https://my-k8s-api.ngrok.app
 ```
 
-Remove the previous certificate data as ngrok will now be terminating HTTPS for you:
+Remove the previous certificate data as ngrok now terminates HTTPS for you:
 ```bash
 kubectl config unset clusters.YOUR_CLUSTER_NAME.certificate-authority-data
 ```
@@ -326,11 +326,11 @@ If you get an error message like:
 Unable to connect to the server: tls: failed to verify certificate: x509: certificate is valid for kubernetes, kubernetes.default, kubernetes.default.svc, kubernetes.default.svc.cluster.local, localhost, not my-k8s-api.ngrok.app
 ```
 
-then the certificate presented by your Kubernetes API server is only valid for those server names and you will either need to:
+then the certificate presented by your Kubernetes API server is only valid for those server names and you'll either need to:
 
 1. Create/Obtain a valid certificate and instruct your kubeapi server to use it.
    For example, you can use `--apiserver-cert-extra-sans` if using [kubeadm](https://kubernetes.io/docs/reference/setup-tools/kubeadm/kubeadm-init/) OR
-2. Disable the TLS server verification step, as shown below, which comes with security implications that you should consider.
+2. Disable the TLS server verification step, as shown in the following commands, which comes with security implications that you should consider.
 
 ```bash
 # Remove the cluster CA — it cannot be used in conjunction with --insecure-skip-tls-verify

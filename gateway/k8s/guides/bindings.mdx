@@ -7,16 +7,16 @@ description: Use public, internal, and Kubernetes bindings on Operator endpoints
 ngrok supports the concept of endpoint bindings which allow you to control how your endpoints are accessed.
 This page gives a brief overview of each type of binding as well as how they are used with the ngrok Kubernetes Operator.
 
-With the Kubernetes Operator, bindings can be used on the `CloudEndpoint` and `AgentEndpoint` custom resources.
+With the Kubernetes Operator, you can use bindings on the `CloudEndpoint` and `AgentEndpoint` custom resources.
 
 ## Public binding
 
 Endpoints with a public binding have a publicly addressable URL that receives traffic from the internet via the ngrok cloud service's global points of presence.
-for example, These endpoints might use an ngrok subdomain or a custom domain.
+For example, these endpoints might use an ngrok subdomain or a custom domain.
 
 Public endpoint URLs must:
 
-- Use either a Domain or TCP Address
+- Use either a domain or TCP address
 - Use the public binding
 
 Example URLs:
@@ -24,7 +24,7 @@ Example URLs:
 - https://example.ngrok.app
 - https://blog.example.com
 
-Example `CloudEndpoint` (the same `spec.bindings` configuration works for `AgentEndpoint` as well)
+Example `CloudEndpoint` (the same `spec.bindings` configuration works for `AgentEndpoint` as well):
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -45,20 +45,20 @@ spec:
             url: https://my-k8s-service.internal
 ```
 
-The public binding and URL for the above `CloudEndpoint` make it accessible on the public internet at `https://example-cloud-endpoint.ngrok.app`
+The public binding and URL for the preceding `CloudEndpoint` make it accessible on the public internet at `https://example-cloud-endpoint.ngrok.app`.
 
 [Learn more about Public Endpoints](/gateway/endpoints/public-endpoints/).
 
 ## Internal binding
 
-Endpoints with an internal binding can only receive traffic forwarded to them from other Endpoints in your ngrok account via the forward-internal Traffic Policy action.
+Endpoints with an internal binding can only receive traffic forwarded to them from other endpoints in your ngrok account via the forward-internal Traffic Policy action.
 
 Example URLs:
 
 - https://example.internal
 - tcp://ssh.internal:22
 
-Example `AgentEndpoint` (the same `spec.bindings` configuration works for `CloudEndpoint` as well)
+Example `AgentEndpoint` (the same `spec.bindings` configuration works for `CloudEndpoint` as well):
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -74,22 +74,22 @@ spec:
     url: http://my-service.default:80
 ```
 
-The internal binding and URL on the above internal `AgentEndpoint` make it not accessible via the public internet.
-It can be accessed by using the `forward-internal` action from a Traffic Policy on other endpoints.
-This is not limited to the Kubernetes cluster that you installed the Operator in, and you could, for example, create a public endpoint using the ngrok dashboard/API/CLI that forwards to this endpoint.
+The internal binding and URL on the preceding internal `AgentEndpoint` make it not accessible via the public internet.
+You can access it by using the `forward-internal` action from a Traffic Policy on other endpoints.
+This isn't limited to the Kubernetes cluster that you installed the Operator in, and you could, for example, create a public endpoint using the ngrok dashboard/API/CLI that forwards to this endpoint.
 
 [Learn more about Internal Endpoints](/gateway/endpoints/internal-endpoints/).
 
 ## Kubernetes binding
 
 <Warning title="The target namespace must exist before the bound endpoint is created">
-The ngrok Operator does not create the target namespace for you.
+The ngrok Operator doesn't create the target namespace for you.
 Before creating a Kubernetes-bound endpoint, ensure the namespace referenced in the URL (the `<namespace>` in `<scheme>://<service-name>.<namespace>`) already exists in the cluster—otherwise the `BoundEndpoint` will fail to project with [`ERR_NGROK_20003`](/errors/err_ngrok_20003) and a `namespaces "<name>" not found` message in its status.
 
 You can create the namespace with `kubectl create ns YOUR_NAMESPACE`.
 </Warning>
 
-Endpoints with a kubernetes binding are private endpoints that are only available inside of Kubernetes clusters where you installed the ngrok Kubernetes Operator.
+Endpoints with a Kubernetes binding are private endpoints that are only available inside of Kubernetes clusters where you installed the ngrok Kubernetes Operator.
 
 Example URLs:
 
@@ -98,7 +98,7 @@ Example URLs:
 
 Public endpoint URLs must:
 
-- Use the kubernetes binding
+- Use the Kubernetes binding
 - The `spec.url` must follow the format `<scheme>://<service-name>.<service-namespace>`
 
 ```yaml
@@ -116,16 +116,16 @@ spec:
     url: http://my-service.my-namespace:80
 ```
 
-The kubernetes binding and URL for the above `AgentEndpoint` make it a Kubernetes bound endpoint.
+The Kubernetes binding and URL for the preceding `AgentEndpoint` make it a Kubernetes bound endpoint.
 Endpoints with a binding of `kubernetes` can be made available as projected services in any cluster running the ngrok Operator.
-These endpoints are not accessible on the public internet, but can be used to enable services in your Kubernetes cluster to access the endpoint by making requests to a projected `Service` that is created for the endpoint.
+These endpoints aren't accessible on the public internet, but can be used to enable services in your Kubernetes cluster to access the endpoint by making requests to a projected `Service` that is created for the endpoint.
 
 ### How Kubernetes bound endpoints work
 
-An endpoint with a Kubernetes binding will cause instances of the ngrok Kubernetes Operator to create a `BoundEndpoint` custom resource for the endpoint.
-The `BoundEndpoint` will cause the endpoint to be projected into the cluster as a `Service` resource.
+An endpoint with a Kubernetes binding causes instances of the ngrok Kubernetes Operator to create a `BoundEndpoint` custom resource for the endpoint.
+The `BoundEndpoint` causes the endpoint to be projected into the cluster as a `Service` resource.
 
-This enables many different use-cases such as enabling secure communication between different Kubernetes clusters using Kubernetes bound endpoints.
+This enables many different use cases such as enabling secure communication between different Kubernetes clusters using Kubernetes bound endpoints.
 
 For example, the following endpoint:
 
@@ -144,7 +144,7 @@ spec:
     url: http://my-service.my-namespace:80
 ```
 
-Will cause the following `BoundEndpoint` to be created by the Operator.
+Causes the Operator to create the following `BoundEndpoint`.
 You can also configure the same options on `CloudEndpoint` resources.
 
 ```yaml
@@ -165,7 +165,7 @@ spec:
     service: my-service
 ```
 
-Which in-turn causes the Operator to project the following `Service` into your cluster
+Which in turn causes the Operator to project the following `Service` into your cluster:
 
 ```yaml
 apiVersion: v1
@@ -191,13 +191,13 @@ spec:
   type: ExternalName
 ```
 
-When anything in the cluster makes a request to the `my-bound-service.my-namespace` `Service` it will hit the above `AgentEndpoint` and ultimately be routed to the `my-service.my-namespace` `Service`.
+When anything in the cluster makes a request to the `my-bound-service.my-namespace` `Service` it will hit the preceding `AgentEndpoint` and ultimately be routed to the `my-service.my-namespace` `Service`.
 
-This can be used within a single cluster to use ngrok Traffic Policies on your endpoints for `Service` to `Service` networking to perform operations such as rate limiting and header manipulation.
+You can use this within a single cluster to use ngrok Traffic Policies on your endpoints for `Service` to `Service` networking to perform operations such as rate limiting and header manipulation.
 Furthermore, the true power in Kubernetes bindings is allowing you to project a `Service` in one cluster to one or more other clusters running the ngrok Kubernetes Operator.
 When doing this, you can configure networking between different Kubernetes clusters without needing to expose any publicly accessible URLs that would need to require authentication to prevent unwanted access.
-This is not simply limited to Kubernetes clusters.
-You could for example, create a Kubernetes bound endpoint using the ngrok CLI/SDK to project workloads running on another system such as a Virtual Machine into your Kubernetes clusters.
+This isn't simply limited to Kubernetes clusters.
+You could, for example, create a Kubernetes bound endpoint using the ngrok CLI/SDK to project workloads running on another system such as a virtual machine into your Kubernetes clusters.
 
 ### Kubernetes pod identity in Traffic Policy
 
@@ -205,16 +205,16 @@ When a connection arrives on a Kubernetes-bound endpoint, ngrok makes the origin
 This enables policies that make access control decisions based on the Kubernetes workload initiating the connection, such as restricting access to pods in a specific namespace or matching on pod annotations.
 
 Pod identity variables are only available on endpoints with a `kubernetes` binding.
-They are not populated on public or internal endpoints.
+They aren't populated on public or internal endpoints.
 
 For a full reference of the available variables, error handling, and usage examples, see [Restricting Access by Kubernetes Pod Identity](/gateway/k8s/guides/how-to/pod-identity).
 
 ### Enable bindings for the Operator
 
-By default, the kubernetes bindings feature is not enabled for the ngrok Operator.
-Without enabling the feature, you can still create endpoints like any of the above examples for `internal`/`public`/`kubernetes` endpoints, but the Operator will not create any `BoundEndpoint` resources for endpoints in your ngrok account with a Kubernetes binding.
+By default, the Kubernetes bindings feature isn't enabled for the ngrok Operator.
+Without enabling the feature, you can still create endpoints like any of the preceding examples for `internal`/`public`/`kubernetes` endpoints, but the Operator won't create any `BoundEndpoint` resources for endpoints in your ngrok account with a Kubernetes binding.
 
-To enable the feature and allow your Operator to create `BoundEndpoints` in response to endpoints with a kubernetes binding, use the helm value `ngrok.features.bindings.enabled`.
+To enable the feature and allow your Operator to create `BoundEndpoints` in response to endpoints with a Kubernetes binding, use the Helm value `ngrok.features.bindings.enabled`.
 For example, if you installed the ngrok Operator with the default name/namespace, the following command will enable bindings.
 
 ```bash
@@ -225,12 +225,12 @@ See the [Operator Helm page](/gateway/k8s/installation/helm) for more informatio
 
 ### Restrict Kubernetes bound endpoints
 
-By default, the Operator will create a `BoundEndpoint` in response to all endpoints in your account with a Kubernetes binding type.
+By default, the Operator creates a `BoundEndpoint` in response to all endpoints in your account with a Kubernetes binding type.
 You can modify your Operator to only process a subset of them with the `ngrok.features.bindings.endpointSelectors` Helm value.
 
-`ngrok.features.bindings.endpointSelectors` is a list of cel expressions used to filter which kubernetes-bound endpoints should be projected into this cluster.
+`ngrok.features.bindings.endpointSelectors` is a list of CEL expressions used to filter which Kubernetes-bound endpoints should be projected into this cluster.
 It defaults to `["true"]` which causes it to process all endpoints with a Kubernetes type binding.
-This can be modified to anything you like to control which endpoints the Operator should process.
+You can modify this to anything you like to control which endpoints the Operator should process.
 This strategy can enable you to easily only project endpoints into certain clusters running the ngrok Kubernetes Operator.
 
 ## Bindings with `Ingresses`
@@ -238,9 +238,9 @@ This strategy can enable you to easily only project endpoints into certain clust
 By default, the endpoint that serves an `Ingress` hostname (an `AgentEndpoint` with the default `endpoints` [mapping strategy](/gateway/k8s/guides/annotations), a `CloudEndpoint` with `endpoints-verbose`) has a `public` binding.
 Change it with the `ngrok.com/bindings` annotation.
 
-For more information about bindings, see [the bindings page](/gateway/k8s/guides/bindings)
+For more information about bindings, see [the bindings page](/gateway/k8s/guides/bindings).
 
-The following `Ingress` will create an endpoint with an `internal` binding.
+The following `Ingress` creates an endpoint with an `internal` binding.
 
 <Note>
 With the internal binding, the URL must end in `.internal`.
@@ -274,10 +274,10 @@ spec:
 As with `Ingress`, the endpoint that serves a Gateway hostname has a `public` binding by default.
 Change it with the `ngrok.com/bindings` annotation.
 
-For more information about bindings, see [the bindings page](/gateway/k8s/guides/bindings)
+For more information about bindings, see [the bindings page](/gateway/k8s/guides/bindings).
 
-The following configuration will create an endpoint with an `internal` binding.
-The annotation can be used on the `Gateway` but not `HTTPRoute`.
+The following configuration creates an endpoint with an `internal` binding.
+You can use the annotation on the `Gateway` but not `HTTPRoute`.
 
 <Note>
 With the internal binding, the URL must end in `.internal`.
