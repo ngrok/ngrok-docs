@@ -31,7 +31,7 @@ In this tutorial, you'll learn how to implement ngrok as an API gateway with the
 
 ### Deploy a demo API service (optional)
 
-If you don't yet have API services you'd like to bring online with an API gateway, or just want to quickly wire up a POC using ngrok, use the [ngrok demo API](https://github.com/ngrok-samples/api-demo), which responds with details about the request.
+If you don't yet have API services you'd like to bring online with an API gateway, or just want to quickly wire up a proof of concept (POC) using ngrok, use the [ngrok demo API](https://github.com/ngrok-samples/api-demo), which responds with details about the request.
 
 Assuming you have Docker installed on the systems where your API services run, you can deploy a container listening on port `4000`.
 
@@ -46,7 +46,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 ```
 
 <Steps titleSize="h2">
-  <Step title="Create an internal Agent endpoint">
+  <Step title="Create an internal Agent Endpoint">
 
     Your upstream API service needs a way of receiving traffic from the ngrok network, which you can establish with an Agent Endpoint on an internal URL like `https://abc.internal`.
     Replace `4000` if you've brought your own API service.
@@ -111,7 +111,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
         	```bash
         	ngrok api endpoints create \
         	--bindings public \
-        	--url https://$YOUR_DOMAIN
+        	--url https://$YOUR_DOMAIN \
         		--traffic-policy "$(cat policy.yaml)"
         	```
 
@@ -163,7 +163,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     Two important concepts of Traffic Policy to note:
 
     - [Phases](/gateway/traffic-policy/how-it-works#phases) are the distinct points in the lifecycle of a request where you can filter and take action.
-      For this use case, `on_http_request` is used, which activates when ngrok receives an HTTP request over an established connection.
+      For this use case, you use `on_http_request`, which activates when ngrok receives an HTTP request over an established connection.
     - [Expressions](/gateway/traffic-policy/how-it-works#expressions) define when to run your actions.
       They're written in [Common Expression Language](https://github.com/google/cel-spec), and must evaluate to `true` to run the corresponding action.
 
@@ -252,8 +252,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 
   <Step title="Add traffic management policies">
 
-    Your API gateway routes traffic, but doesn't yet do essential work of an API
-    gateway: offload all the non-functional requirements away from your services.
+    Your API gateway routes traffic, but doesn't yet do essential work of an API gateway: offload all the non-functional requirements away from your services.
 
     One great feature of ngrok's building blocks of endpoints and Traffic Policy rules is that they're composable—you can reuse them, chain them, and apply them at multiple stages in the lifecycle of an API request.
 
@@ -273,7 +272,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     - Offload all this logic from your API services and run it in ngrok's network.
 
     You can use any OAuth provider for JWT validation.
-    The process with Auth0 is covered below.
+    The steps below cover the process with Auth0.
 
     - Log in to your [Auth0 tenant dashboard](https://manage.auth0.com/dashboard).
     - Select **Applications** → **APIs**, then **+ Create API**.
@@ -335,7 +334,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 
     For example, one of your services (like `abc` on port `4000`, if you're following along with the demo service) may need additional protection from unintentional misuse and malicious attacks.
 
-    The [`rate-limit` Traffic Policy action](/gateway/traffic-policy/actions/rate-limit) allows you to reject requests with a `429` error code once a user or group have exceeded your customizable threshold.
+    The [`rate-limit` Traffic Policy action](/gateway/traffic-policy/actions/rate-limit) allows you to reject requests with a `429` error code once a user or group has exceeded your customizable threshold.
 
     Create a new file named `abc-policy.yaml` on the system where you're running your API services and ngrok agent and paste in the YAML below.
 
