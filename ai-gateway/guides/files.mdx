@@ -158,7 +158,8 @@ Files work in these request types:
 The gateway picks credentials for a file request the same way it does for a model request to that provider: from the [routing rule](/ai-gateway/guides/access-key-configurations) in the access key's configuration.
 If the access key has no configuration, or the configuration has no rule for that provider, the gateway uses your stored [provider key](/ai-gateway/guides/attaching-provider-keys) when you have one, and [credits](/ai-gateway/guides/pay-with-credits) otherwise.
 
-Each request uses one credential and doesn't switch partway. A file stored with your own key lives in your provider account, and a file uploaded with credits lives with ngrok.ai, so they're never mixed.
+Each request uses one credential and doesn't switch partway.
+A file stored with your own key lives in your provider account, and a file uploaded with credits lives with ngrok.ai, so they're never mixed.
 
 Upload files and send the requests that use them with the same access key, so both go through the same credentials.
 To be sure, add a routing rule for the provider to the access key's configuration.
@@ -175,20 +176,31 @@ Requests go straight through to your provider account:
 
 ngrok.ai stores the file under an ngrok.ai account at the provider and keeps track of which files belong to your account:
 
-- **Expiry**: Files expire 72 hours after upload. On OpenAI, any `expires_after` you send is replaced with that 72-hour expiry.
-- **Storage limit**: Your account can hold up to 5 GB of files per provider. Delete files you no longer need to free up room. Expired files stop counting once they're removed, shortly after they expire.
-- **Listing**: Listing only returns files your account uploaded with credits. Pages hold at most 100 files. Follow the cursor in the response (`after` for OpenAI, `after_id` for Anthropic) to read the rest. OpenAI's `order=asc` and Anthropic's `before_id` aren't supported.
-- **Using files**: A request can only reference files your account uploaded with credits. If a request references any other file ID, the gateway won't use credits for that model. It uses your own provider key for that provider if one is routed, and otherwise returns [`ERR_NGROK_27240`](/ai-gateway/reference/error-codes#err_ngrok_27240).
+- **Expiry:** Files expire 72 hours after upload.
+  On OpenAI, any `expires_after` you send is replaced with that 72-hour expiry.
+- **Storage limit:** Your account can hold up to 5 GB of files per provider.
+  Delete files you no longer need to free up room.
+  Expired files stop counting once they're removed, shortly after they expire.
+- **Listing:** Listing only returns files your account uploaded with credits.
+  Pages hold at most 100 files.
+  Follow the cursor in the response (`after` for OpenAI, `after_id` for Anthropic) to read the rest.
+  OpenAI's `order=asc` and Anthropic's `before_id` aren't supported.
+- **Using files:** A request can only reference files your account uploaded with credits.
+  If a request references any other file ID, the gateway won't use credits for that model.
+  It uses your own provider key for that provider if one is routed, and otherwise returns [`ERR_NGROK_27240`](/ai-gateway/reference/error-codes#err_ngrok_27240).
 
 ## Limits
 
-- **File size**: An upload can be at most 512 MiB, whichever credentials it uses.
-- **Timeout**: A transfer must finish within your account's total timeout, 120 seconds by default. Raise it in [Account Settings](/ai-gateway/guides/account-settings) for large files on slow connections.
-- **Credits**: Uploads, listings, metadata, and downloads need a positive [credit](/ai-gateway/concepts/credits) balance, but they don't spend credits. Deletes work at a zero balance, so you can always free storage.
+- **File size:** An upload can be at most 512 MiB, whichever credentials it uses.
+- **Timeout:** A transfer must finish within your account's total timeout, 120 seconds by default.
+  Raise it in [Account Settings](/ai-gateway/guides/account-settings) for large files on slow connections.
+- **Credits:** Uploads, listings, metadata, and downloads need a positive [credit](/ai-gateway/concepts/credits) balance, but they don't spend credits.
+  Deletes work at a zero balance, so you can always free storage.
 
 ## Errors
 
-File errors use the provider's error format, so your SDK raises its usual exception. A request that doesn't name a provider gets the OpenAI format.
+File errors use the provider's error format, so your SDK raises its usual exception.
+A request that doesn't name a provider gets the OpenAI format.
 
 | Code | Status | What happened |
 |------|--------|---------------|
