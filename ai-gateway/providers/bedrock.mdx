@@ -4,15 +4,15 @@ sidebarTitle: Amazon Bedrock
 description: Learn how to call models on Amazon Bedrock through the ngrok AI Gateway with a Bedrock API key or an IAM role in your AWS account.
 ---
 
-[Amazon Bedrock](https://aws.amazon.com/bedrock/) runs models from Anthropic, Amazon, and open-weight labs in your AWS account.
+[Amazon Bedrock](https://aws.amazon.com/bedrock/) runs models from Anthropic, OpenAI, xAI, Amazon, and open-weight labs in your AWS account.
 The gateway accepts these APIs for Bedrock models:
 
 - Anthropic Messages: send requests to `/v1/messages`.
-  They reach Claude Haiku 4.5, Claude Sonnet 4.6, Claude Opus 4.5, and Claude Opus 4.6 through InvokeModel, streaming included.
+  They reach the Claude models through InvokeModel, streaming included.
 - Bedrock InvokeModel: send requests to `/model/<MODEL_ID>/invoke`, or to `/model/<MODEL_ID>/invoke-with-response-stream` for a stream.
 - Bedrock Converse: send requests to `/model/<MODEL_ID>/converse`, or to `/model/<MODEL_ID>/converse-stream` for a stream.
 - OpenAI Chat Completions and Responses: send requests to `/v1/chat/completions` or `/v1/responses`.
-  They reach [Gemma 4](#gemma-4).
+  They reach [Gemma 4](#gemma-4), GPT-6 Sol, and GPT-5.6 Luna.
 
 Chat Completions, Responses, Messages, generateContent, and Converse requests also reach the models that serve another of those formats, through [translation](/ai-gateway/guides/use-any-model-with-any-sdk).
 InvokeModel requests reach only the Claude models.
@@ -34,8 +34,8 @@ Even though Amazon Bedrock is a **built-in provider**, it still requires you to 
     The identity that makes the call needs `aws-marketplace:Subscribe`, `aws-marketplace:Unsubscribe`, and `aws-marketplace:ViewSubscriptions`.
     The GPT OSS models and the Amazon, MiniMax, Mistral, Moonshot AI, Qwen, and Z.ai models don't need a subscription.
 
-    Before you call a Claude model, complete the Anthropic First Time Use (FTU) form.
-    AWS requires it for Anthropic models earlier than Claude Opus 4.7, which covers every Claude model on this page.
+    AWS requires the Anthropic First Time Use (FTU) form for Anthropic models earlier than Claude Opus 4.7, such as Claude Haiku 4.5 and Claude Opus 4.6.
+    Complete it before you call one of these models.
     Open the Anthropic model in **Model catalog** in the [Amazon Bedrock console](https://console.aws.amazon.com/bedrock/) to find it.
     You submit the form once per AWS account, or once in your AWS organization's management account.
     See [Access Amazon Bedrock foundation models](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html).
@@ -132,7 +132,8 @@ If you replace it with a narrower policy, the key's IAM user needs at least thes
       ],
       "Resource": [
         "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*"
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*",
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:project/default"
       ]
     },
     {
@@ -148,6 +149,7 @@ If you replace it with a narrower policy, the key's IAM user needs at least thes
 ```
 
 `bedrock:CallWithBearerToken` lets the key call Bedrock as a bearer token.
+Responses requests to GPT-6 Sol and GPT-5.6 Luna need the invoke actions on your account's default project, `project/default`.
 Converse requests use the same two invoke permissions as InvokeModel requests.
 An inference profile can run a request in any region of its geography, so the policy covers every region.
 The `bedrock-mantle` statement covers Gemma 4, which runs on the bedrock-mantle endpoint.
@@ -163,8 +165,8 @@ A Bedrock key can hold an IAM role in your AWS account instead of an API key.
 ngrok assumes the role with an external ID that only this key has, and makes short-lived Bedrock credentials from it, so ngrok stores no AWS secret.
 Use a role when your AWS organization doesn't allow long-term Bedrock API keys, or when you want to grant and revoke ngrok's access through IAM.
 
-A role key serves the Claude models and the Converse models.
-It can't call Gemma 4, so keep a Bedrock API key for Gemma 4.
+A role key serves every model except Gemma 4, which runs on the bedrock-mantle endpoint.
+Keep a Bedrock API key for Gemma 4.
 A role key has no value, so you can't rotate it.
 
 Before you start, [turn on model access](#setup) in the AWS account that holds the role.
@@ -308,7 +310,8 @@ The trust policy names the ngrok principal and requires the key's external ID:
 
 ngrok sends no session tags or source identity, so don't require them in the trust policy.
 
-The role's policy allows the bearer token and the two invoke actions:
+The role's policy allows the bearer token and the two invoke actions.
+The `project/default` resource lets Responses requests reach GPT-6 Sol and GPT-5.6 Luna:
 
 ```json
 {
@@ -327,7 +330,8 @@ The role's policy allows the bearer token and the two invoke actions:
       ],
       "Resource": [
         "arn:aws:bedrock:*::foundation-model/*",
-        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*"
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:inference-profile/*",
+        "arn:aws:bedrock:*:YOUR_ACCOUNT_ID:project/default"
       ]
     }
   ]
@@ -385,7 +389,12 @@ A model ID with a different geography prefix, such as `eu.anthropic.claude-haiku
 Gemma 4 runs in-region only, with no inference profile.
 Keys in `us-east-1`, `us-east-2`, `us-west-2`, and `eu-central-1` serve it.
 GLM-4.7, GLM-5, Ministral 3B, and Qwen3 Coder 30B A3B Instruct serve `us-east-1` keys only.
-The gateway doesn't support `global.` model IDs.
+
+The Claude models, GPT-6 Sol, and GPT-5.6 Luna also take `global.` model IDs, such as `global.anthropic.claude-haiku-4-5-20251001-v1:0`.
+The gateway sends a `global.` ID to the key's own region, and only from a key in a source region of the global inference profile.
+Only a request that names `global.` uses the global profile, because AWS can run it in any commercial region.
+An account with zero data retention on can't use `global.` IDs, because ngrok checks a key's data retention only in the regions of its geography profiles.
+The gateway refuses these requests with `400` and [`ERR_NGROK_AI_GATEWAY_MODEL_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_model_zero_data_retention_unsupported).
 
 When none of your keys is in a region that serves the model, the gateway returns a `400` error with `ERR_NGROK_AI_GATEWAY_MODEL_REGION_UNSUPPORTED`:
 
@@ -545,6 +554,22 @@ Bedrock keeps Responses output by default.
 The gateway sends `store: false`, so Bedrock doesn't keep it.
 The gateway removes `store` and `previous_response_id` from a Responses request to Gemma 4 and lists them in the `Ngrok-AIG-Removed-Params` [response header](/ai-gateway/how-it-works#response-headers), so a request can't continue an earlier response on Bedrock.
 
+## Data retention
+
+Claude Fable 5, Claude Fable 5.1, Claude Fable 5.2, and Claude Opus 5.6 need the Bedrock data retention mode `aws_review`, or the legacy `provider_data_share`.
+An AWS account that AWS approved for zero data retention on the model can also use `none` or `default`.
+With another mode, Bedrock refuses every request to these models with `400` and a message that says the data retention mode isn't available for this model.
+The mode applies per region, and a mode set on a Bedrock project overrides the account mode.
+Set the mode in each region the key uses before you send requests to these models.
+The gateway calls these models on the bedrock-runtime endpoint, which keeps its own setting apart from bedrock-mantle, so set the mode for bedrock-runtime.
+See [Data retention](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html) for how to set it.
+
+For these models, Bedrock keeps your inputs and outputs for up to 30 days, by default within the AWS boundary, and AWS may review them.
+AWS doesn't share them with Anthropic.
+The gateway refuses a request to these models from an account with zero data retention on, with `400` and [`ERR_NGROK_AI_GATEWAY_MODEL_ZERO_DATA_RETENTION_UNSUPPORTED`](/errors/err_ngrok_ai_gateway_model_zero_data_retention_unsupported).
+
+Send `bedrock:anthropic/claude-fable-5-2` or `bedrock:anthropic/claude-opus-5-6` in a Messages or InvokeModel request.
+
 ## Try Amazon Bedrock before Anthropic
 
 A bare Claude model ID, such as `anthropic/claude-haiku-4-5`, goes to Anthropic first.
@@ -579,8 +604,9 @@ The gateway sends Amazon Bedrock only the models in the catalog.
 
 Each model takes these request formats:
 
-- Claude Haiku 4.5, Claude Sonnet 4.6, Claude Opus 4.5, and Claude Opus 4.6: Messages and Bedrock InvokeModel.
+- The Claude models: Messages and Bedrock InvokeModel.
 - Gemma 4 31B and Gemma 4 26B A4B: Chat Completions and Responses.
+- GPT-6 Sol and GPT-5.6 Luna: Chat Completions, Responses, and Bedrock Converse.
 - Every other model: Bedrock Converse.
   This page calls them the Converse models.
 
@@ -588,9 +614,9 @@ Each model takes these request formats:
 
 | Symptom | Fix |
 |---------|-----|
-| [`ERR_NGROK_27226`](/ai-gateway/reference/error-codes#err_ngrok_27226) | The API you called doesn't reach that model. Send Messages or InvokeModel requests to the Claude models, Chat Completions or Responses requests to Gemma 4, and Converse requests to the other models. See [Available models](#available-models). |
+| [`ERR_NGROK_27226`](/ai-gateway/reference/error-codes#err_ngrok_27226) | The API you called doesn't reach that model. Send Messages or InvokeModel requests to the Claude models, Chat Completions or Responses requests to Gemma 4, GPT-6 Sol, and GPT-5.6 Luna, and Converse requests to the other models. See [Available models](#available-models). |
 | `ERR_NGROK_AI_GATEWAY_MODEL_REGION_UNSUPPORTED` | None of your Bedrock keys is in a region that serves the model. Add a key in a region that serves it. See [Regions](#regions). |
-| `403` error that names `bedrock:CallWithBearerToken` and a service control policy | A service control policy in your AWS organization denies `bedrock:CallWithBearerToken`, which blocks API keys for the Claude and Converse models. Ask your AWS administrator to allow `bedrock:CallWithBearerToken` for the account. |
+| `403` error that names `bedrock:CallWithBearerToken` and a service control policy | A service control policy in your AWS organization denies `bedrock:CallWithBearerToken`, which blocks API keys for every model except Gemma 4. Ask your AWS administrator to allow `bedrock:CallWithBearerToken` for the account. |
 | `403` `AccessDeniedException` that says the model isn't available or needs AWS Marketplace actions | [Turn on model access](#setup) for the model in that AWS account. After you submit the FTU form, the model can stay pending and keep returning this error, so wait and retry. The gateway doesn't try your other Bedrock keys, because keys in the same account get the same refusal. |
 
 ## Next steps
