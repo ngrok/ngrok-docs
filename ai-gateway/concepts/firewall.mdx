@@ -12,9 +12,9 @@ An agent can delete an operating system by accident with a single shell command,
 
 Firewall stops those calls in the AI Gateway, before your agent runs them:
 
-- **No code changes**: you attach a policy to [access keys](/ai-gateway/concepts/access-keys), so every agent that uses those keys gets the same checks.
-- **Blocked before it runs**: Firewall checks each tool call the model returns before your agent receives it, even in a streamed response.
-- **Agents recover**: a block returns a normal response that tells the model what was blocked and why, so the agent can change course instead of failing.
+- **No code changes:** you attach a policy to [access keys](/ai-gateway/concepts/access-keys), so every agent that uses those keys gets the same checks.
+- **Blocked before it runs:** Firewall checks each tool call the model returns before your agent receives it, even in a streamed response.
+- **Agents recover:** a block returns a normal response that tells the model what was blocked and why, so the agent can change course instead of failing.
 
 You describe what to check in a **Firewall policy**: a named set of rules, a mode, and what to do when a check can't run.
 
@@ -137,41 +137,41 @@ When you make a policy your baseline, configurations that picked the same policy
 
 ## What your agent sees
 
-A block is not an HTTP error.
+A block isn't an HTTP error.
 The gateway returns a normal `200` response, so your agent keeps working and the model can react to the block:
 
-- **Blocked request**: the response holds one assistant message that says which rule blocked the request.
-- **Blocked tool call**: the gateway replaces the call with assistant text that names the tool and the rule, and tells the model not to retry it with the same arguments.
+- **Blocked request:** the response holds one assistant message that says which rule blocked the request.
+- **Blocked tool call:** the gateway replaces the call with assistant text that names the tool and the rule, and tells the model not to retry it with the same arguments.
 
 The response also carries a `safeguard_results` field, and the `Ngrok-AIG-Firewall-Request` header reports request rule results.
 See [What a blocked caller gets](/ai-gateway/reference/firewall#what-a-blocked-caller-gets) for the exact formats.
 
 ## Things to know
 
-- **What Firewall doesn't check**: Firewall doesn't redact PII, and it doesn't check the text of a model's answer.
+- **What Firewall doesn't check:** Firewall doesn't redact PII, and it doesn't check the text of a model's answer.
 It checks requests and tool calls.
-- **Other endpoints**: Firewall can't check requests to other endpoints, such as the [Gemini Interactions API](/ai-gateway/sdks/google#supported-endpoints).
+- **Other endpoints:** Firewall can't check requests to other endpoints, such as the [Gemini Interactions API](/ai-gateway/sdks/google#supported-endpoints).
 **On error** decides what happens to them.
 If a policy that applies to the key uses Enforce and Block, the gateway rejects them with [`ERR_NGROK_27228`](/ai-gateway/reference/error-codes#err_ngrok_27228).
 Otherwise, they go through unchecked with the header `Ngrok-AIG-Firewall: unscreened; reason=unsupported_endpoint`.
-- **Legacy functions**: Firewall checks tool calls, not the function calls a model returns for the legacy Chat Completions `functions` field.
+- **Legacy functions:** Firewall checks tool calls, not the function calls a model returns for the legacy Chat Completions `functions` field.
 When a policy has response rules, **On error** decides those requests the same way, and the header reason is `legacy_functions`.
 Send `tools` instead of `functions`.
-- **Streamed Gemini function call arguments**: with `streamFunctionCallArguments`, Gemini sends each function call in fragments, which Firewall doesn't join.
+- **Streamed Gemini function call arguments:** with `streamFunctionCallArguments`, Gemini sends each function call in fragments, which Firewall doesn't join.
 When a policy has response rules, **On error** decides those requests the same way, and the header reason is `stream_function_call_arguments`.
 When they go through, request rules still run, but tool calls aren't checked.
-- **OpenAI-defined tools**: in a Responses request, Firewall can't read the arguments of tools that OpenAI defines and your app runs, such as local shell, computer use, and `apply_patch`.
+- **OpenAI-defined tools:** in a Responses request, Firewall can't read the arguments of tools that OpenAI defines and your app runs, such as local shell, computer use, and `apply_patch`.
 Tool names rules still match these calls by name, such as `local_shell` or `apply_patch`.
 For other rules, **On error** decides.
-- **Provider-run tools**: tools that the provider runs before the response returns, such as OpenAI and Anthropic web search or Gemini code execution, never reach your agent, so Firewall doesn't check them.
-- **`previous_response_id`**: when Firewall blocks a tool call in a Responses request, OpenAI still keeps the original call.
+- **Provider-run tools:** tools that the provider runs before the response returns, such as OpenAI and Anthropic web search or Gemini code execution, never reach your agent, so Firewall doesn't check them.
+- **`previous_response_id`:** when Firewall blocks a tool call in a Responses request, OpenAI still keeps the original call.
 If your next request uses `previous_response_id`, OpenAI expects a tool output for a call your app never received.
 Send the conversation in `input` instead.
-- **Latency**: tool names and regex rules add almost no latency.
+- **Latency:** tool names and regex rules add almost no latency.
 Each decision rule calls the decision model, which can add up to 1.5 seconds before the check counts as failed.
-- **Streaming**: in Enforce mode, the gateway holds each streamed tool call until its checks finish, so your agent never receives a call that wasn't checked.
+- **Streaming:** in Enforce mode, the gateway holds each streamed tool call until its checks finish, so your agent never receives a call that wasn't checked.
 The rest of the stream keeps flowing.
-- **Usage logs**: for now, Firewall results don't appear in [usage logs](/ai-gateway/observability).
+- **Usage logs:** for now, Firewall results don't appear in [usage logs](/ai-gateway/observability).
 Read the response headers and `safeguard_results` to see what Firewall did.
 
 ## Next steps
