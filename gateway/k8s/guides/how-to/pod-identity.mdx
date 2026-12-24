@@ -6,7 +6,8 @@ description: Use the namespace, name, or annotations of the calling pod to decid
 
 Configure Traffic Policies on Kubernetes-bound endpoints to allow or deny connections based on the identity of the originating pod.
 
-When a connection arrives on a Kubernetes-bound endpoint, ngrok makes pod metadata available as Traffic Policy variables under `conn.k8s.pod.*`. This lets you write policies that make access control decisions based on which Kubernetes workload is initiating the connection, not just IP address or network location.
+When a connection arrives on a Kubernetes-bound endpoint, ngrok makes pod metadata available as Traffic Policy variables under `conn.k8s.pod.*`.
+This lets you write policies that make access control decisions based on which Kubernetes workload is initiating the connection, not just IP address or network location.
 
 Use cases include:
 
@@ -16,7 +17,8 @@ Use cases include:
 
 ## Requirements
 
-- ngrok Kubernetes Operator Helm chart **0.22.1 or later** (0.24 or later for the `ngrok.com/` annotation prefix). See [Updates & Upgrades](/gateway/k8s/installation/update) for instructions on upgrading.
+- ngrok Kubernetes Operator Helm chart **0.22.1 or later** (0.24 or later for the `ngrok.com/` annotation prefix).
+  See [Updates & Upgrades](/gateway/k8s/installation/update) for instructions on upgrading.
 
 ## Available pod identity variables
 
@@ -31,11 +33,14 @@ The following variables are available in Traffic Policy expressions on connectio
 | `conn.k8s.pod.metadata.error_code` | An error code set when pod identity could not be resolved. See [Handling errors](#handling-errors) below. | N/A |
 | `conn.k8s.pod.metadata.error_message` | A human-readable error message providing additional detail when `conn.k8s.pod.metadata.error_code` is set. | N/A |
 
-These variables are only populated for connections to endpoints with a `kubernetes` binding. They are not available on public or internal endpoints.
+These variables are only populated for connections to endpoints with a `kubernetes` binding.
+They are not available on public or internal endpoints.
 
 ### Annotations
 
-Only annotations prefixed with `ngrok.com/` (or the legacy `k8s.ngrok.com/`, until 1.0) are included. The combined size of all included annotations is subject to a 1024-byte cumulative limit. If this limit is exceeded, `conn.k8s.pod.metadata.error_code` will be set to `ERR_NGROK_28000` and a truncated annotation map being returned.
+Only annotations prefixed with `ngrok.com/` (or the legacy `k8s.ngrok.com/`, until 1.0) are included.
+The combined size of all included annotations is subject to a 1024-byte cumulative limit.
+If this limit is exceeded, `conn.k8s.pod.metadata.error_code` will be set to `ERR_NGROK_28000` and a truncated annotation map being returned.
 
 To use an annotation in a Traffic Policy expression, add the `ngrok.com/` prefix to it in your pod spec:
 
@@ -54,14 +59,18 @@ conn.k8s.pod.metadata.annotations["ngrok.com/tenant-id"] == "tenant-abc"
 
 ## Handling errors
 
-Pod identity is resolved at connection time. In some circumstances, identity information may be unavailable; for example, immediately after a pod first starts, or if the originating pod cannot be uniquely identified due to network configuration. When this happens, the `conn.k8s.pod.*` metadata variables will not be set, and the error variables will be populated instead.
+Pod identity is resolved at connection time.
+In some circumstances, identity information may be unavailable; for example, immediately after a pod first starts, or if the originating pod cannot be uniquely identified due to network configuration.
+When this happens, the `conn.k8s.pod.*` metadata variables will not be set, and the error variables will be populated instead.
 
 | Error code | Meaning |
 |---|---|
 | [`ERR_NGROK_28000`](/errors/err_ngrok_28000) | The combined size of one or more pod identity variables exceeded the allowed limit. |
 | [`ERR_NGROK_28001`](/errors/err_ngrok_28001) | Pod identity metadata could not be found for this connection. |
 
-Because pod identity may not always be available, **your Traffic Policy should explicitly handle the case where identity is missing**. The two common approaches are fail-closed (deny the connection if identity is unavailable) and fail-open (allow the connection to proceed). Which you choose depends on your security requirements.
+Because pod identity may not always be available, **your Traffic Policy should explicitly handle the case where identity is missing**.
+The two common approaches are fail-closed (deny the connection if identity is unavailable) and fail-open (allow the connection to proceed).
+Which you choose depends on your security requirements.
 
 ### Fail-closed (recommended for security-sensitive endpoints)
 
@@ -101,9 +110,12 @@ on_tcp_connect:
 
 ## Known limitations
 
-- **Pods using `hostNetwork: true`** share the node's IP address and cannot be uniquely identified. Pod identity is not supported for these pods.
-- **Some CNI configurations** may prevent reliable pod identity resolution. If you observe unexpected `ERR_NGROK_28001` errors, verify that your CNI preserves pod source IPs.
-- Pod identity is evaluated once when the connection is established. If a pod's metadata changes after connection, the policy continues to use the identity that was captured at connect time.
+- **Pods using `hostNetwork: true`** share the node's IP address and cannot be uniquely identified.
+  Pod identity is not supported for these pods.
+- **Some CNI configurations** may prevent reliable pod identity resolution.
+  If you observe unexpected `ERR_NGROK_28001` errors, verify that your CNI preserves pod source IPs.
+- Pod identity is evaluated once when the connection is established.
+  If a pod's metadata changes after connection, the policy continues to use the identity that was captured at connect time.
 
 ## Pod identity examples
 
@@ -232,7 +244,8 @@ spec:
 
 ### Multi-tenant isolation
 
-Deny any connection whose pod namespace does not match the endpoint's own namespace. This is a common pattern for multi-tenant clusters where each tenant runs in a dedicated namespace.
+Deny any connection whose pod namespace does not match the endpoint's own namespace.
+This is a common pattern for multi-tenant clusters where each tenant runs in a dedicated namespace.
 
 ```yaml
 apiVersion: ngrok.com/v1
