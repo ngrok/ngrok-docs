@@ -1,0 +1,83 @@
+---
+title: How Deploy Previews Work
+sidebarTitle: How Previews Work
+description: Follow a pull request through ngrok Ship, from the image its workflow builds to the preview environment, the pull request comment, idle sleep, and cleanup.
+---
+
+A deploy preview is an environment that ngrok Ship creates for one pull request and stops when the pull request closes.
+It builds with the same workflow as your releases and runs on the same compute pools.
+What sets it apart is where its settings come from: your app's preview template.
+
+## From pull request to preview
+
+1. You open a pull request.
+   Your app's workflow builds an image from GitHub's merge of the pull request into its base branch, so the preview runs what the merge would ship.
+1. Ship creates a preview environment for the pull request and releases the image on it.
+   The environment is named for the pull request's number, such as `pr-7`, and Ship posts a check on the pull request that finishes when the rollout ends.
+1. Ship comments on the pull request with a **Deploy Previews** table.
+1. Every push to the pull request builds again.
+   Ship releases the new image on the same preview and updates the same comment.
+1. When the pull request merges or closes, Ship stops the preview.
+
+## The pull request comment
+
+Ship keeps one comment on each pull request and edits it in place.
+The comment has a row for each preview, with the app, the preview's URL, the commit it's serving, and a status.
+
+The status is the status of the newest release on the preview, or one of these:
+
+| Status | What it means |
+| --- | --- |
+| **Sleeping** | The preview got no traffic for its idle sleep period. The next request wakes it. |
+| **Disabled** | The preview's environment is disabled. |
+| **Stopped** | The pull request merged or closed, and Ship stopped the preview. |
+
+## What a preview starts with
+
+Your app has one preview template, and each new preview copies its settings from it:
+
+- **A URL made from a template:** Ship replaces `{pr_number}` in the template with the pull request's number.
+  The default template is `https://preview-YOUR_APP_NAME-{pr_number}.ngrok.direct`, which is a private URL.
+  See [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access).
+- **Its own settings:** A preview has its own replica count, CPU and memory, environment variables, and compute pools, separate from the environment that serves your users.
+- **Idle sleep after 24 hours:** A new template sets previews to sleep after 24 hours without traffic.
+- **A header that keeps it out of search results:** Ship adds `X-Robots-Tag: noindex, nofollow` to a preview's HTTP responses.
+
+A change to the template applies to new previews.
+Previews that already exist keep the settings they started with.
+See [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template).
+
+## Which pull requests get a preview
+
+Every pull request in your repository gets a preview, except these:
+
+- **A pull request from a fork:** The workflow skips it, because a fork can't get the credentials the build needs.
+- **A pull request from a branch that one of your app's environments deploys:** That branch already deploys on its own pushes, so a preview would build the same commit twice.
+- **A pull request that Ship opens to update its workflow file:** Those change the workflow, not your app.
+
+The preview template narrows that further with a source branch and a target branch.
+For example, a target branch of `main` limits previews to pull requests into `main`.
+Each field matches one branch name exactly, and a blank field matches every branch.
+
+## Idle sleep
+
+A preview that gets no traffic for its idle sleep period stops its replicas, and its status changes to **Sleeping**.
+The next request to its URL wakes it.
+See [Idle sleep](/ship/apps/idle-sleep).
+
+Idle sleep applies when every endpoint on the preview is an HTTP or HTTPS URL without a wildcard.
+A preview with a TCP, TLS, or wildcard endpoint stays awake.
+
+## Cleanup
+
+Ship stops a preview when its pull request merges or closes.
+The two get the same cleanup, and the preview's status in the comment changes to **Stopped**.
+If Ship misses GitHub's notice that the pull request closed, a later sweep stops the preview.
+
+A merge into the branch your app deploys from also starts a release there, like any other push.
+
+## Next steps
+
+- [Deploy previews quickstart](/ship/use-cases/deploy-previews/quickstart) to turn previews on and follow one pull request.
+- [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) to keep previews private, or make them public behind a login.
+- [Read how Ship works](/ship/how-it-works) to see what happens between a push and a live release.

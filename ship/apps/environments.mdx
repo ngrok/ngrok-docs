@@ -1,0 +1,151 @@
+---
+title: Environments
+description: Add, change, turn off, and delete the environments of an ngrok Ship app, and see what each one needs before it can deploy.
+---
+
+An environment is one running copy of your ngrok Ship app.
+It has its own URL, its own variables, and its own replicas, and it deploys one branch of your repository.
+
+An app you create from a repository starts with one environment.
+Add another when you want a second copy of the app, such as a `staging` environment that deploys a `staging` branch.
+Ship can also create an environment for each pull request.
+See [Deploy previews](/ship/use-cases/deploy-previews/overview).
+
+## What an environment has
+
+| Setting | What it does |
+| --- | --- |
+| Name | Identifies the environment within its app, such as `main` or `staging`. |
+| Branch | The branch the environment deploys. Each push to it starts a release. |
+| URL | Where ngrok serves the environment, with **Public** or **Private** access. |
+| Compute pools | The [compute pools](/ship/compute-pools) its replicas run on. |
+| Replicas, CPU, and memory | How many copies of your container run, and how much CPU and memory each one reserves. See [Replicas, CPU, and memory](/ship/apps/replicas). |
+| Variables | The [environment variables](/ship/apps/variables) each replica starts with. |
+| Continuous delivery | Whether a push to the branch deploys by itself. It's on for a new environment. |
+| Idle sleep | Whether the environment stops its replicas while it gets no traffic. See [Idle sleep](/ship/apps/idle-sleep). |
+
+Each environment keeps its own settings.
+Changing one environment never changes another.
+
+## Add an environment
+
+Ask your AI agent:
+
+```txt wrap
+Add an environment named staging to my Ship app YOUR_APP_NAME that deploys the staging branch. Give it one replica, and the same compute pool, CPU, and memory as the main environment. Serve it at https://YOUR_APP_NAME-staging.ngrok.app on port 8080.
+```
+
+Swap in your own environment name, branch, URL, and port.
+The AI agent reads your `main` environment, then calls `ship_create_environment`.
+
+Keep the sentence that names the compute pool, CPU, and memory.
+An environment needs a pool to run on, and without the CPU and memory, a replica reserves none.
+
+What happens next depends on the branch:
+
+- **A branch your app already builds, such as `main`:** Ship deploys the image it already has for that branch.
+  In testing, a new environment on `main` was live 30 seconds after the AI agent created it.
+- **A branch that's new to your app:** Ship opens a pull request that adds the branch to your app's workflow file.
+  In testing, the pull request appeared 4 seconds after the environment did.
+  Merge it, then push to the branch to start the first build.
+  Until that build finishes, the environment's URL shows Ship's status page.
+
+A new environment starts with the [default variables](/ship/apps/variables#default-variables) only.
+It doesn't copy the variables you added to another environment, so ask for the ones it needs.
+
+An environment's name can use lowercase letters, digits, hyphens, and underscores.
+It starts and ends with a letter or a digit, and no other environment in the app can have the same name.
+
+### Add an environment in the dashboard
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and go to its **Settings** tab.
+1. Under **Environments**, select **Add Environment**.
+1. Under **Start from**, choose **Blank environment**, or choose an existing environment to copy its settings.
+   A copy brings the other environment's variables with it, but not its name or branch.
+1. Under **General**, enter an **Environment name** and the **Branch** it deploys.
+1. Under **Access**, check the **URL**.
+   The dashboard fills in `https://YOUR_APP_NAME-YOUR_ENVIRONMENT_NAME.ngrok.app`.
+1. Under **Compute pools**, choose where the environment runs.
+1. Select **Create Environment**.
+
+## Change the branch an environment deploys
+
+Ask your AI agent:
+
+```txt wrap
+Change the staging environment of my Ship app YOUR_APP_NAME to deploy the release branch instead of staging. Keep everything else as it is.
+```
+
+The branch has to exist in your repository.
+If it doesn't, Ship rejects the change and says so.
+
+When the new branch already has an image for its latest commit, Ship deploys it right away.
+When it doesn't, the environment keeps serving what it has until the new branch gets a build.
+If the branch is new to your app, Ship updates the workflow file with a pull request, the same way it does for a new environment.
+
+In the dashboard, the setting is **Branch**, under **Continuous delivery** on the environment's **Settings** tab.
+
+## Pause, sleep, or turn off
+
+Ship has three ways to hold an environment back, and each one stops something different.
+
+| What you do | What stops | What keeps working |
+| --- | --- | --- |
+| Pause continuous delivery | Pushes to the branch stop deploying. | The replicas keep running, and the URL keeps serving the release that's live. |
+| Turn on idle sleep | The replicas stop while the environment gets no traffic. | The URL still answers, and the next HTTP request starts the replicas again. |
+| Turn the environment off | The replicas stop, and the URL stops answering. | The environment keeps its settings, its history, and its URL's name. |
+
+For the first two, see [Pause and resume continuous delivery](/mcp-server/ship#what-you-can-ask) and [Idle sleep](/ship/apps/idle-sleep).
+
+### Turn an environment off and on
+
+Ask your AI agent:
+
+```txt wrap
+Turn off the staging environment of my Ship app YOUR_APP_NAME for now. Don't delete it.
+```
+
+The AI agent calls `ship_update_environment`, and the environment's state changes to `disabled`.
+Ship stops the environment's replicas and removes its endpoint.
+In testing, the URL of a live environment returned an HTTP 404 response within two seconds.
+
+While an environment is off, you can't change its settings, its name, or its branch.
+Pushes to its branch don't deploy.
+
+To turn it back on, ask:
+
+```txt wrap
+Turn the staging environment of my Ship app YOUR_APP_NAME back on.
+```
+
+Ship starts a release from the newest build of the environment's branch, with the environment's current settings.
+In testing, an environment answered requests again 47 seconds after it was turned back on.
+Until then, its URL showed Ship's status page.
+
+In the dashboard, open the environment's **Settings** tab.
+Under **Danger Zone**, find **Disable this environment**, type the environment's name to confirm, and select **Disable environment**.
+A disabled environment's page has an **Enable environment** button at the top.
+
+## Delete an environment
+
+<Warning>
+Deleting an environment removes its settings and its release history, and you can't undo it.
+To stop an environment and keep both, [turn it off](#turn-an-environment-off-and-on) instead.
+</Warning>
+
+1. Open the environment in the ngrok dashboard and go to its **Settings** tab.
+1. Under **Danger Zone**, find **Delete this environment** and type the environment's name to confirm.
+1. Select **Delete environment**.
+
+Ship stops the environment's replicas and removes its endpoint.
+It releases the `ngrok.app` name it reserved for the environment's URL.
+If no other environment deploys the same branch, Ship opens a pull request that takes the branch out of your app's workflow file.
+
+The ngrok MCP server has no tool that deletes an environment, so you delete environments in the dashboard.
+
+## Next steps
+
+- [Variables and secrets](/ship/apps/variables): Give an environment its own configuration.
+- [Releases and rollouts](/ship/apps/releases): Read an environment's history, redeploy it, or roll it back.
+- [Deploy previews](/ship/use-cases/deploy-previews/overview): Get an environment for each pull request.
+- [How Ship works](/ship/how-it-works): See how the parts of an app fit together.

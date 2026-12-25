@@ -1,0 +1,72 @@
+---
+title: Give an App a Private URL
+sidebarTitle: Private URL
+description: Move an ngrok Ship app from its public URL to a private ngrok.direct URL that opens only for people on your ngrok account who run ngrok v4.
+---
+
+A private URL takes your app off the public internet.
+The URL ends in `.ngrok.direct`, has no public address, and opens only for people on your ngrok account who run ngrok v4.
+
+This guide moves an app you've already deployed from its public URL to a private one.
+
+## What you'll need
+
+- A Ship app.
+  See the [Ship quickstart](/ship/quickstart).
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+- ngrok v4 running on your computer and signed in to the same ngrok account as your app.
+  See the [ngrok v4 install guide](https://ngrok-v4-cli-guide.ngrok.app/install.html).
+
+<Steps titleSize="h2">
+  <Step title="Change the URL">
+    Ask your AI agent:
+
+    ```txt wrap
+    Give my Ship app YOUR_APP_NAME a private URL. Change the URL of its main environment to https://YOUR_APP_NAME.ngrok.direct, and keep the endpoint's port and other settings as they are. Tell me the URL and its access when you're done.
+    ```
+
+    The AI agent changes the endpoint's URL with `ship_update_environment`.
+    A URL that ends in `.ngrok.direct` is private, so Ship sets the endpoint's access to **Private** for you.
+    The name before `.ngrok.direct` is a single label, such as `my-app`, with no dots in it.
+
+    The change starts a release, which restarts your replicas on the same image.
+    In testing, that rollout took about 10 seconds.
+
+    Your app's public URL stops working as soon as the change is saved, and Ship releases its `ngrok.app` name.
+    Update anything that still points at the old URL, such as a bookmark or a webhook.
+  </Step>
+
+  <Step title="Open the private URL">
+    With ngrok v4 running and signed in, open `https://YOUR_APP_NAME.ngrok.direct` in your browser.
+
+    For anyone outside your ngrok account, and for anyone who isn't running ngrok v4, the name doesn't resolve.
+    To check that ngrok v4 is connected, run `ngrok agent status`.
+  </Step>
+</Steps>
+
+## Set a private URL in the dashboard
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and select the environment.
+1. On the environment's **Settings** tab, under **Network + Access**, open the endpoint.
+1. Set **Access** to **Private**.
+   The dashboard changes the URL to end in `.internal`.
+1. Change the end of the URL from `.internal` to `.ngrok.direct`, then save your changes.
+
+A URL that ends in `.internal` is private too, but a new ngrok v4 install routes only `.ngrok.direct` names.
+The [install guide](https://ngrok-v4-cli-guide.ngrok.app/install.html) has the command that adds `.internal`.
+
+## Make the app public again
+
+Ask your AI agent to change the URL back to one that ends in `.ngrok.app`:
+
+```txt wrap
+Give my Ship app YOUR_APP_NAME a public URL again. Change the URL of its main environment to https://YOUR_APP_NAME.ngrok.app, and keep the endpoint's port and other settings as they are.
+```
+
+Every ngrok account shares the `ngrok.app` names, so choose another name if someone took yours in the meantime.
+
+## Next steps
+
+- [Internal apps quickstart](/ship/use-cases/internal-apps/quickstart) to keep a public URL and put a login in front of it.
+- [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) to see how pull request previews use private URLs.
+- [Read how Ship works](/ship/how-it-works) to see what a release does to your replicas.

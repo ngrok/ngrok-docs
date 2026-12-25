@@ -1,0 +1,232 @@
+---
+title: Replicas, CPU, and Memory
+sidebarTitle: Replicas
+description: Set how many replicas an ngrok Ship environment runs and how much CPU and memory each one gets, and find out why a replica doesn't start.
+---
+
+A replica is one running copy of your app's container.
+Each environment of an ngrok Ship app runs a number of replicas that you set, and ngrok spreads requests across them.
+
+Ship has no autoscaling.
+An environment runs the number of replicas you asked for until you ask for a different number.
+The one exception is [idle sleep](/ship/apps/idle-sleep), which stops all of an environment's replicas while it gets no traffic.
+
+## Change the number of replicas
+
+Ask your AI agent:
+
+```txt wrap
+Run 2 replicas in the main environment of my Ship app YOUR_APP_NAME. Keep everything else as it is.
+```
+
+The AI agent calls `ship_update_environment`, and Ship starts a [release](/ship/apps/releases) right away.
+In testing, an environment went from one replica to two in 17 seconds.
+
+A new environment runs one replica.
+Ship sets no upper limit on the number, so what limits it is the room in the environment's [compute pools](/ship/compute-pools).
+
+### Change the number of replicas in the dashboard
+
+1. Open the environment in the ngrok dashboard and go to its **Settings** tab.
+1. Under **Orchestration**, choose **Single replica** or **Highly available**.
+   **Highly available** starts at three replicas and shows a **Replicas** field for another number.
+1. Select **Save changes**.
+
+## Set CPU and memory
+
+Ask your AI agent:
+
+```txt wrap
+Give each replica in the main environment of my Ship app YOUR_APP_NAME a quarter of a CPU and 256 MiB of memory. Keep everything else as it is.
+```
+
+Swap in the CPU and memory your app needs.
+Both settings are for one replica, so two replicas with 256 MiB each use 512 MiB of your pool.
+
+Ship measures CPU in millicores, where 1000 millicores is one CPU, and memory in MiB.
+On every kind of compute pool except Amazon ECS and RunPod, the two settings work like this:
+
+| Setting | What a replica gets |
+| --- | --- |
+| CPU | A reserved share of a machine's CPU. A replica can use more than its share when the machine has CPU to spare. |
+| Memory | A reserved amount of memory, which is also the most the replica can use. A replica that goes over is stopped and started again. |
+| Neither | No reserved CPU or memory, and no ceiling. A replica uses whatever the machine has free, and it's the first to lose out when the machine runs short. |
+
+A new environment has neither setting unless you ask for it.
+Set both for an app you depend on, and set memory to what your app uses at its busiest.
+
+To clear a setting, ask for a CPU or memory of zero.
+
+### Set CPU and memory in the dashboard
+
+1. Open the environment in the ngrok dashboard and go to its **Settings** tab.
+1. Under **Orchestration**, select **Resources**.
+1. Choose **Custom**, then enter **CPU** in millicores and **Memory** in MiB.
+   **Best effort** clears both.
+1. Select **Done**, then **Save changes**.
+
+### Amazon ECS and RunPod pools
+
+On an Amazon ECS pool, each replica is one AWS Fargate task, and the two settings choose the task's size.
+Fargate has a fixed list of sizes, so Ship rounds your settings up to the next one and says so on the replica's page.
+With neither setting, a replica gets the smallest Fargate size.
+
+On a RunPod pool with CPU compute, the two settings choose how many vCPUs the pod gets, starting at two.
+On a RunPod pool with GPU compute, a replica needs a GPU count instead, and Ship doesn't use the CPU and memory settings.
+
+## A change replaces every replica
+
+Changing the number of replicas, the CPU, or the memory starts a release, and that release replaces all of the environment's replicas.
+Ship doesn't add or remove one replica at a time.
+
+1. Ship starts a full new set of replicas with the new settings.
+1. It waits until every new replica is ready and passes your app's [health checks](/ship/apps/health-checks).
+1. It switches traffic to the new set, then stops the old one.
+
+The old replicas serve every request until the switch.
+
+Both sets run at the same time, so your compute pool needs room for both.
+An environment that goes from two replicas to three runs five until the switch.
+
+Each replica gets a new ID with each release.
+Your app can read its own place in the set from the [default variables](/ship/apps/variables#default-variables) `NGROK_REPLICA_INDEX` and `NGROK_DEPLOYMENT_REPLICA_COUNT`.
+
+## Where replicas run
+
+Ship assigns each replica to a [runner](/ship/compute-pools) in one of the environment's compute pools.
+It spreads an environment's replicas across runners, so each new replica goes to the runner that has the fewest.
+
+What that gets you depends on the kind of pool:
+
+- **A pool of virtual machines** has one runner on each machine.
+  Replicas land on different machines until there are more replicas than machines, and then they share.
+- **A pool that's a Kubernetes cluster** has one runner for the whole cluster.
+  Kubernetes chooses the machine for each replica, and two replicas can share one.
+
+In testing, three replicas across three runners landed one on each.
+Two replicas on a pool with one machine both ran on that machine.
+
+More replicas protect you from a machine that fails only when the pool has more than one machine.
+
+## When a replica doesn't fit
+
+Ship doesn't compare your settings with the room in your pool when you save them.
+A setting that's too large is accepted, and you find out during the release.
+
+In testing, an environment on one machine with 2 CPUs asked for 4 CPUs for each replica.
+Here's what happened:
+
+1. Ship accepted the change and started a release.
+1. Each new replica waited for a machine.
+   Its message read "0/1 nodes are available: 1 Insufficient cpu."
+1. After two minutes, each new replica was reported as failed, with the same message.
+1. The old replicas kept serving every request.
+1. The rollout failed 15 minutes after it started, and the old replicas stayed live.
+
+A smaller setting saved during those 15 minutes waited.
+Ship started a release for it in the same second that the failed rollout ended.
+
+Ship doesn't try a failed release again by itself.
+If nothing is waiting when a rollout fails, change a setting or [redeploy](/ship/apps/releases#redeploy-an-environment) to start a new one.
+Saving a setting with the value it already has doesn't start a release.
+
+To find out why a release is waiting, ask your AI agent:
+
+```txt wrap
+Why isn't the latest release of my Ship app YOUR_APP_NAME live yet?
+```
+
+The AI agent calls `ship_diagnose_release` and reports each replica that isn't ready, with its message.
+
+In the dashboard, a replica that's waiting for a machine reads **Awaiting placement**, then **Unschedulable** after two minutes.
+
+To fix it, ask for less CPU or memory, run fewer replicas, or [add machines to the pool](/ship/compute-pools).
+Remember that a change needs room for the old and the new replicas at once.
+
+## When a replica runs out of memory
+
+A replica that uses more memory than its setting is stopped and started again on the same machine.
+It keeps its ID, and its restart count goes up.
+
+In testing, an app that uses about 38 MB of memory got a setting of 24 MiB, in an environment with no health check.
+Here's what happened:
+
+1. Ship started a release, and the new replica's container started.
+1. Ship counted the new replica as ready and switched traffic to it.
+   The rollout succeeded in 39 seconds.
+1. The container was stopped for using too much memory, then started and stopped again.
+   Two minutes later it had restarted four times.
+1. The environment's URL stopped answering until the memory setting was raised.
+
+Ship reported that release as succeeded the whole time, because a replica is ready as soon as its container starts.
+
+A [health check](/ship/apps/health-checks) makes a release wait until your app answers a request.
+The same memory setting on an app with a health check never went live.
+The check timed out on the new replicas, and the old replica kept serving every request.
+
+To see why a replica keeps restarting, ask your AI agent:
+
+```txt wrap
+Is any replica of the main environment of my Ship app YOUR_APP_NAME restarting? Tell me why.
+```
+
+The AI agent reads the replica.
+In the test above, the replica's container read `OOMKilled` with exit code 137, next to the message "Back-off restarting failed container".
+
+In the dashboard, the replica's status reads **Out of memory** or **Crash looping**, with the number of restarts.
+
+A container that's stopped for memory doesn't get to write a last line, so the replica's logs show only a normal start.
+
+## See an environment's replicas
+
+Ask your AI agent:
+
+```txt wrap
+Show me the replicas of the main environment of my Ship app YOUR_APP_NAME. Tell me which runner each one is on and whether it's ready.
+```
+
+In the dashboard, the **Replicas** tab of an app, an environment, or a compute pool lists replicas, grouped by the release they belong to.
+Select a row with more than one replica to see each of them.
+
+| Column | What it shows |
+| --- | --- |
+| **Status** | Whether the replica is serving, such as **Running**, **Starting**, **Awaiting placement**, **Crash looping**, **Out of memory**, **Unhealthy**, or **Sleeping**. |
+| **Resources** | The CPU and memory the replica is using, next to what you reserved for it. |
+| **Age** | How long ago the replica's container last started. |
+
+Select a replica to open its page, which shows its runner, its endpoints, the result of each health check, and how many times its container restarted.
+
+To see which replica answered a request, read the `ngrok-replica-id` header on the response.
+
+Neither the dashboard nor the ngrok MCP server restarts or stops one replica.
+To replace an environment's replicas, [redeploy it](/ship/apps/releases#redeploy-an-environment).
+
+When a replica's container exits, your compute pool starts it again on the same machine, and the replica keeps its ID.
+Ship counts the restarts and shows them on the replica.
+
+## Read a replica's logs
+
+Ask your AI agent:
+
+```txt wrap
+Show me the last 50 log lines from each replica of the main environment of my Ship app YOUR_APP_NAME.
+```
+
+The AI agent calls `ship_get_replica_logs`, which returns up to 200 lines at a time.
+
+For a replica that restarted, the tool can also read the container that ran before the restart, on every kind of pool except Amazon ECS and RunPod.
+In testing, it had nothing to return for a container that was stopped for using too much memory.
+
+In the dashboard, open a replica and go to its **Logs** tab.
+**Follow** keeps the newest lines in view, and **History** sets how far back the page reads, from 100 lines to the beginning.
+
+Ship reads logs from your compute pool each time you ask, and it doesn't keep its own copy.
+When a replica is gone, so are its logs.
+The exception is a rollout that failed: Ship keeps the end of the logs of up to three of its replicas for 14 days, so you can still read why they didn't start.
+
+## Next steps
+
+- [Health checks](/ship/apps/health-checks): Have a release wait until your app answers.
+- [Idle sleep](/ship/apps/idle-sleep): Stop an environment's replicas while it gets no traffic.
+- [Compute pools](/ship/compute-pools): Add machines to the pool your replicas run on.
+- [Releases and rollouts](/ship/apps/releases): Read why a release failed, redeploy, or roll back.

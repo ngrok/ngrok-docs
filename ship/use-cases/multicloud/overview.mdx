@@ -1,0 +1,77 @@
+---
+title: Multicloud Overview
+sidebarTitle: Overview
+description: Run an ngrok Ship app on two cloud providers at once, or move it from one provider to another, while the app keeps the same URL.
+---
+
+A price change or a provider outage can give you a reason to run your app somewhere else.
+The people who use your app shouldn't have to learn a new URL when you do.
+
+On ngrok Ship, where an app runs is one setting on its environment: the list of compute pools.
+ngrok serves your app's URL, and the pools only run the replicas behind it.
+
+That gives you two things to do with the list:
+
+- **Run on two providers at once:** Add a pool from a second provider and run two replicas, and ngrok sends requests to both.
+- **Move to another provider:** Replace the pool with one from another provider, and Ship starts your replicas there.
+
+Either way, your app keeps its URL, its repository, and its settings.
+
+## How an app runs on more than one provider
+
+A [compute pool](/ship/compute-pools) is a group of machines at one cloud provider, in one region.
+An environment runs on one or more pools, and Ship places the environment's replicas on the runners in those pools.
+
+Every request arrives at ngrok first, at your app's endpoint, and ngrok forwards it to a replica wherever that replica runs.
+A replica on DigitalOcean and a replica on Linode answer the same URL.
+
+Changing an environment's pools starts a release.
+Ship starts replicas on the new pools from the image that's already live, switches traffic to them, and then stops the old replicas.
+In testing, a one-replica app moved from DigitalOcean to Linode in about a minute and answered a request every second along the way.
+
+## How Ship places replicas
+
+Ship spreads an environment's replicas across runners.
+Each new replica goes to the runner that has the fewest of them so far.
+
+Two pools with one runner each get one replica each when you run two replicas.
+A virtual machine pool has one runner for each machine, and a Kubernetes pool has one runner for the cluster, so the split follows the number of runners in each pool.
+In testing, three replicas on a pool of two Droplets and a one-runner Linode cluster landed one on each runner.
+Ask your AI agent which pool each replica is running on to see what Ship chose.
+
+When you delete a pool that an environment runs on, Ship restarts that pool's replicas on the environment's other pools.
+In testing, a replica on a deleted Linode pool was answering from DigitalOcean 39 seconds later.
+The other replicas kept answering in the meantime, and no request failed.
+
+## Pick the approach for your situation
+
+| What you want | What to do | Start here |
+| ------------- | ---------- | ---------- |
+| An app that runs on two providers at once | Add a second pool and run two replicas | [Multicloud quickstart](/ship/use-cases/multicloud/quickstart) |
+| To leave one provider for another | Change the environment to run only on the new pool | [Move an app to another provider](/ship/use-cases/multicloud/move-providers) |
+| To try a new provider before you leave the old one | Run on both pools first, then move | The [quickstart](/ship/use-cases/multicloud/quickstart), then [the move](/ship/use-cases/multicloud/move-providers) |
+
+## What Ship doesn't do
+
+- **Ship moves replicas and leaves your data where it is:** A database stays with the provider that runs it, and your app connects to it from the new pool with the same connection string.
+  See [Connect a database](/ship/databases).
+- **A move doesn't delete the old pool:** The pool keeps running, and your cloud provider bills you for it until you [delete it](/ship/compute-pools#delete-a-compute-pool).
+- **Pull request previews keep their own pools:** The preview template names the pools that previews run on, and changing an environment's pools doesn't change the template.
+  See [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template).
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/ship/use-cases/multicloud/quickstart">
+    Add a pool on a second provider and run one replica on each.
+  </Card>
+  <Card title="Move an app to another provider" icon="truck-fast" href="/ship/use-cases/multicloud/move-providers">
+    Change the pool an app runs on with one prompt, and keep its URL.
+  </Card>
+  <Card title="Compute pools" icon="server" href="/ship/compute-pools">
+    See the providers Ship supports, and create, resize, or delete a pool.
+  </Card>
+  <Card title="How Ship works" icon="gears" href="/ship/how-it-works">
+    See what a release does to your replicas.
+  </Card>
+</Columns>

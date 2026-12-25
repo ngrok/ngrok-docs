@@ -1,0 +1,202 @@
+---
+title: Domains
+description: See which domain ngrok Ship gives your app, serve the app on a domain you own, and learn what Ship does with a domain when you delete the app.
+---
+
+A domain is the hostname in your app's URL, such as `my-app.ngrok.app` or `app.example.com`.
+ngrok Ship reserves a domain on your ngrok account whenever you give an environment a public URL, and ngrok serves it over HTTPS with a certificate it manages.
+
+This page covers the domain your app starts with, how to serve the app on a domain you own, and what Ship does with a domain when you delete the app that used it.
+
+## The domain your app starts with
+
+A new app's URL is on `ngrok.app`, such as `https://YOUR_APP_NAME.ngrok.app`.
+Ship reserves that name on your ngrok account when it creates the app.
+Each [environment](/ship/apps/environments) has its own URL, so each one reserves its own name.
+
+An `ngrok.app` name works right away.
+ngrok runs its DNS and its certificate, so you have nothing to set up.
+Every ngrok account shares the `ngrok.app` names, so you can't use a name another account already holds.
+
+A private URL, which ends in `.ngrok.direct`, isn't a domain you reserve, and it doesn't show up in your list of domains.
+See [Give an app a private URL](/ship/use-cases/internal-apps/private-url).
+
+## Use a domain you own
+
+You can serve your app on any hostname you own, such as `app.example.com`.
+You add the URL to your app, create one DNS record at your DNS provider, and wait for ngrok to issue a certificate.
+
+You'll need access to the domain's DNS records.
+Custom domains are available on ngrok's [pay-as-you-go plan](https://ngrok.com/pricing).
+
+<Steps titleSize="h3">
+  <Step title="Add the URL to your app">
+    Ask your AI agent, with your own app name and hostname:
+
+    ```txt wrap
+    Add the URL https://YOUR_DOMAIN to the main environment of my Ship app YOUR_APP_NAME, as a second endpoint named custom on the same container port as the primary endpoint. Keep the primary endpoint and all of its settings as they are. Then show me the DNS record I need to create for YOUR_DOMAIN.
+    ```
+
+    The AI agent adds the endpoint with `ship_update_environment`.
+    Ship reserves the domain on your ngrok account when it creates the endpoint, so you don't add the domain yourself first.
+
+    Adding an endpoint starts a [release](/ship/apps/releases), which restarts your replicas on the same image.
+    In testing, that release was live in 29 seconds.
+
+    Your app now has two URLs, and its `ngrok.app` URL keeps working.
+    The new endpoint starts without the sign-in or other access settings of your first one.
+    If your app's URL has a login in front of it, add the same login to the new endpoint.
+  </Step>
+
+  <Step title="Create the DNS record">
+    At your DNS provider, create the record the AI agent showed you:
+
+    - **Type:** `CNAME`
+    - **Name:** your hostname, such as `app` for `app.example.com`
+    - **Value:** the domain's CNAME target, which ends in `.ngrok-cname.com`
+
+    Create the record after you add the URL, never before.
+    ngrok doesn't reserve a hostname that already points at ngrok.
+
+    Until the record exists, the domain reports a `DNS_ERROR` that says its CNAME record isn't pointing at the target.
+    That's the normal state of a new domain, and it clears by itself after you create the record.
+
+    The CNAME target is also in the ngrok dashboard.
+    Open your domain from [Domains](https://dashboard.ngrok.com/ship/domains) and go to its **DNS & TLS** tab, which shows each record's **Type**, **Name**, and **Value**.
+    The tab checks your DNS every 30 seconds and tells you what it finds.
+    For some DNS providers, such as Cloudflare, it can also create the record for you after you connect the provider.
+  </Step>
+
+  <Step title="Wait for the certificate">
+    ngrok requests a certificate from Let's Encrypt once it finds your DNS record, and renews it for you.
+    It looks for the record again on its own schedule, so you don't tell it when the record is ready.
+    In testing, the app answered on its own domain about three minutes after the DNS record was saved.
+
+    Until the certificate is ready, a browser that opens your domain shows a certificate warning.
+    If your browser can't find the domain at all, wait a few minutes, because DNS servers remember for a short time that the name didn't exist.
+    To check on the certificate, ask your AI agent:
+
+    ```txt wrap
+    Show me the DNS records and the certificate status for my domain YOUR_DOMAIN.
+    ```
+
+    When the certificate is ready, open `https://YOUR_DOMAIN` to see your app.
+  </Step>
+</Steps>
+
+### Add a domain you own in the dashboard
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps), select the environment, and go to its **Settings** tab.
+1. Under **Network + Access**, select **New endpoint**.
+1. Enter a **Name**, such as `custom`.
+1. Under **Access**, enter your **URL**, such as `https://app.example.com`, and the same **Container port** as your first endpoint.
+1. Select **Create endpoint**.
+
+The app's page then shows a **Set up DNS** button, which opens the domain's **DNS & TLS** tab.
+
+## Move an app to a new URL
+
+To serve your app only on your own domain, change the URL of its endpoint:
+
+```txt wrap
+Change the URL of the main environment of my Ship app YOUR_APP_NAME to https://YOUR_DOMAIN, and keep the endpoint's port and other settings as they are. Then show me the DNS record I need to create for YOUR_DOMAIN.
+```
+
+The old URL stops working as soon as the change is saved, and Ship doesn't redirect it to the new one.
+Your new domain doesn't serve the app until its DNS record and certificate are ready.
+To avoid that gap, [add the domain as a second endpoint](#use-a-domain-you-own) first, then remove the old endpoint when the new one works.
+
+## Add a domain before you use it
+
+You can also add a domain to your ngrok account before any app uses it.
+Do this in the ngrok dashboard when you want to:
+
+- Upload your own certificate, or use no certificate, in place of the one ngrok manages.
+- Limit the domain to the ngrok points of presence you choose.
+  See [region pinning](/gateway/domains/region-pinning).
+- Keep the domain on your account when you delete the app.
+  See [What Ship releases and what it keeps](#what-ship-releases-and-what-it-keeps).
+
+1. In the ngrok dashboard, open [Domains](https://dashboard.ngrok.com/ship/domains) and select **New domain**.
+1. Enter your hostname, such as `app.example.com`.
+   Start it with `*.` for a wildcard.
+1. Under **Options**, change the certificate or the region if you need to.
+1. Select **Create domain & set up DNS**.
+
+The dashboard opens the domain's **DNS & TLS** tab, where you find the record to create.
+When you give an environment a URL on that hostname, Ship uses the domain that's already there.
+
+## Wildcard domains and pull request previews
+
+A wildcard domain, such as `*.example.com`, covers every name one level below it.
+An app whose URL is `https://api.example.com` uses the wildcard, and Ship reserves nothing new.
+The wildcard doesn't cover a deeper name such as `v2.api.example.com`.
+
+A wildcard domain you own needs two DNS records: the `CNAME` for `*.example.com`, and a second `CNAME` for `_acme-challenge.example.com` that lets ngrok issue its certificate.
+The domain's **DNS & TLS** tab shows both.
+
+Add a wildcard domain before you put [pull request previews](/ship/use-cases/deploy-previews/overview) on a domain you own.
+With `*.preview.example.com` on your account, a URL template of `https://pr-{pr_number}.preview.example.com` gives every preview a working URL with no further setup.
+Without the wildcard, each pull request reserves its own domain, and each one needs its own DNS record.
+
+## Apex domains
+
+An apex domain is the root of a DNS zone, such as `example.com`.
+It needs an ALIAS, ANAME, or flattened CNAME record, and not every DNS provider offers one.
+See [apex domains](/gateway/domains/custom-domains#apex-domains) for what to create, or use a subdomain such as `www.example.com`.
+
+## What Ship releases and what it keeps
+
+Ship cleans up the domains it reserved for you, and leaves alone the ones you added yourself.
+
+| What you do | A domain Ship reserved | A domain you added yourself |
+| --- | --- | --- |
+| Delete the app or the environment | Released | Kept |
+| Change the endpoint's URL, or remove the endpoint | Released | Kept |
+| [Turn the environment off](/ship/apps/environments) | Kept | Kept |
+
+Ship keeps a domain it reserved if another endpoint on your account still uses it.
+
+Ship releases the domain as soon as you make the change.
+In testing, the domain was gone from the account one second after its endpoint was removed, and its URL returned an HTTP 404 response.
+
+When Ship releases a domain you own, delete its DNS record at your DNS provider too.
+ngrok doesn't reserve the hostname again while a record still points it at ngrok.
+
+To delete a domain yourself, open it from [Domains](https://dashboard.ngrok.com/ship/domains), go to its **Settings** tab, and use **Delete this domain** under **Danger Zone**.
+
+## If ngrok can't reserve the domain
+
+ngrok can't reserve a domain for your URL when:
+
+- Another ngrok account holds the name.
+- A DNS record already points the hostname at ngrok.
+- Your plan doesn't include custom domains or wildcard domains.
+- Your account has used every domain its plan includes.
+  Each `ngrok.app` name Ship reserves counts as one of them.
+
+When you add or change a URL on an environment that already exists, nothing reports the problem.
+Ship saves the change, and you see these signs instead:
+
+- The domain isn't in your list of [Domains](https://dashboard.ngrok.com/ship/domains), so your AI agent has no DNS record to show you.
+- The URL returns an HTTP 404 response with the error code `ERR_NGROK_3200`.
+- The release that the change started stays in progress.
+  Your app keeps answering on its other URL.
+
+To find the cause, select **New domain** on the [Domains](https://dashboard.ngrok.com/ship/domains) page and enter the same hostname.
+The page checks the name as you type, so you don't have to create the domain there.
+
+Ship keeps trying, so you don't add the URL again after you fix the cause.
+When ngrok can reserve the domain, the release finishes by itself.
+
+If a DNS record already points the hostname at ngrok, delete the record and wait for the domain to show up in your list.
+In testing, Ship reserved the domain seven minutes after the record was deleted.
+Then create the record again.
+A domain's CNAME target stays the same each time ngrok reserves it on your account, so the record has the same value as before.
+
+## Next steps
+
+- [Environments](/ship/apps/environments): Give each branch its own URL.
+- [Internal apps](/ship/use-cases/internal-apps/overview): Put a login in front of a URL, or make it private.
+- [How to use a custom domain](/gateway/domains/custom-domains): Read more about DNS records, apex domains, and certificates on ngrok.
+- [Ship tools for the ngrok MCP server](/mcp-server/ship): See what your AI agent can check and change.

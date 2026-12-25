@@ -1,0 +1,83 @@
+---
+title: Deploy Previews Quickstart
+sidebarTitle: Quickstart
+description: Turn on pull request previews for an ngrok Ship app, open a pull request, and find the preview's URL in the comment Ship posts on it.
+---
+
+This quickstart turns on previews for an ngrok Ship app you've already deployed, then follows one pull request from its first build to its cleanup.
+You'll ask your AI agent to turn previews on, open a pull request, and find the preview's URL in the comment Ship posts on it.
+
+## What you'll need
+
+- A Ship app deployed from a GitHub repository, with its workflow pull request merged.
+  See the [Ship quickstart](/ship/quickstart).
+- A compute pool with room for one more replica.
+  Each open pull request runs its own replica until the preview sleeps or the pull request closes.
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+- ngrok v4 running on your computer and signed in to the same ngrok account as your app, to open the preview's URL.
+  See the [ngrok v4 install guide](https://ngrok-v4-cli-guide.ngrok.app/install.html).
+
+<Steps titleSize="h2">
+  <Step title="Turn on previews">
+    Ask your AI agent:
+
+    ```txt wrap
+    Turn on pull request previews for my Ship app YOUR_APP_NAME. Run the previews on my compute pool named YOUR_POOL_NAME, and use the same container port, CPU, and memory as the app's main environment. Keep the default preview URL, and tell me the URL template when you're done.
+    ```
+
+    The AI agent calls `ship_update_app`, which creates the app's preview template.
+    The default URL template is `https://preview-YOUR_APP_NAME-{pr_number}.ngrok.direct`.
+    That's a private URL, which opens for people on your ngrok account who run ngrok v4.
+    If your reviewers are outside your account or don't run ngrok v4, see [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) before you go on.
+
+    The CPU and memory are what Ship reserves for each preview's replica.
+    The prompt copies them from your main environment, so a preview reserves what your app already does.
+    To give previews a different amount, name it in the prompt, because the ngrok MCP server can't change a preview template later.
+
+    Your repository needs no change.
+    The workflow Ship added already runs on pull requests.
+
+    The ngrok dashboard turns previews on only while you create an app.
+    On the **New App** page, choose **Deploy from main + PR previews**, where `main` is your repository's default branch.
+  </Step>
+
+  <Step title="Open a pull request">
+    Push a branch to your repository and open a pull request from it.
+    The workflow's `build` check starts on the pull request, the same check that builds your releases.
+    Ship adds a check of its own, such as `ngrok ship / YOUR_APP_NAME / pr-7` for pull request 7, which finishes when the preview's rollout ends.
+  </Step>
+
+  <Step title="Find the preview's URL">
+    Ship comments on the pull request under the heading **Deploy Previews**.
+    The comment is a table with one row for each preview:
+
+    | Column | What it shows |
+    | --- | --- |
+    | **App** | Your app's name, linked to the preview environment in the ngrok dashboard. |
+    | **URL** | The preview's URL, with the pull request's number in place of `{pr_number}`. |
+    | **Deployed** | The commit the URL is serving now. |
+    | **Status** | The status of the newest release on the preview. |
+
+    Open the URL when **Deployed** shows the pull request's newest commit.
+    If the URL doesn't load in your browser, see [Private previews](/ship/use-cases/deploy-previews/preview-access#private-previews).
+
+    The preview is also on your app's **Previews** tab in the ngrok dashboard, with its pull request's number, title, branch, and author.
+  </Step>
+
+  <Step title="Push a change">
+    Push another commit to the pull request's branch.
+    The workflow builds it, and Ship releases it on the same preview at the same URL.
+    Ship edits its comment in place, so the pull request keeps one **Deploy Previews** comment however many times you push.
+  </Step>
+
+  <Step title="Merge or close the pull request">
+    Ship stops the preview when the pull request merges or closes, and its status in the comment changes to **Stopped**.
+    A merge into the branch your app deploys from also starts a release there, like any other push.
+  </Step>
+</Steps>
+
+## Next steps
+
+- [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) to keep previews private, or make them public behind a login.
+- [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template) to limit which pull requests get a preview or change what each one starts with.
+- [Read how deploy previews work](/ship/use-cases/deploy-previews/how-previews-work) to see what Ship builds, when a preview sleeps, and what cleanup removes.
