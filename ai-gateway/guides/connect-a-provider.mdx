@@ -1,0 +1,265 @@
+---
+title: Connect Fireworks, Modal, and Other Vendors to the AI Gateway
+sidebarTitle: Connect a Provider
+description: Connect a vendor account to the AI Gateway with your own credential, so you can call the models and deployments that account can reach.
+---
+
+Some built-in providers, such as Fireworks, Modal, Morph, and Vast.ai, serve models that belong to your vendor account: your deployments and your endpoints.
+You **connect** your vendor account with your own credential.
+The AI Gateway checks the credential with the vendor, finds the endpoints and models it can call, and sends your requests to the vendor with it.
+You pay the vendor for inference, and ngrok bills its usual per-token processing fee, as with [your own provider keys](/ai-gateway/concepts/bring-your-own-keys).
+
+## Supported vendors
+
+| Vendor | `vendor` | Credential | Guide |
+|--------|----------|------------|-------|
+| Fireworks | `fireworks` | API key | [Fireworks](/ai-gateway/providers/fireworks) |
+| Modal | `modal` | Proxy token (token ID and token secret) | [Modal](/ai-gateway/providers/modal) |
+| Morph | `morph` | API key | [Morph](/ai-gateway/providers/morph#connect-your-account) |
+| Vast.ai | `vast` | API key | [Vast.ai](/ai-gateway/providers/vast) |
+
+Fireworks, Modal, and Vast.ai serve requests only through a connection.
+Morph also takes credits and ordinary provider keys, and a connection adds your Morph dedicated endpoints.
+Connected vendors support Chat Completions requests, streaming and not streaming.
+
+## What you'll need
+
+- An ngrok.ai account with an [access key](/ai-gateway/concepts/access-keys).
+- A credential from the vendor.
+  Each vendor guide says which one to create.
+- An [AI Gateway API key](/ai-gateway/concepts/access-keys#credentials-overview), if you want to use the API instead of the dashboard.
+
+## Connect a vendor
+
+### Via the dashboard
+
+1. Open **Providers** in [app.ngrok.ai](https://app.ngrok.ai), and stay on the **Built-in** tab.
+   The **Connection** column shows each vendor that needs a connection as **Connected**, **Not connected**, **Failing**, or **Unknown**.
+2. Open the vendor's row menu and select **Connect**.
+3. In the **Connect** dialog, paste the vendor credential and submit it.
+
+ngrok checks the credential and opens the vendor's page.
+**Your endpoints** on that page lists the endpoints and models ngrok found.
+Select **Test** on a model to send it one request.
+**Test** can cost money at the vendor and can wake a cold endpoint.
+
+### Via the AI Gateway API
+
+Send the vendor name and the credential fields to the [connections API](/ai-gateway/api-reference/provider-connections/create):
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "vendor": "fireworks",
+    "credential": { "token": "'"$FIREWORKS_API_KEY"'" }
+  }'
+```
+
+The credential fields depend on the vendor:
+
+| Vendor | `credential` fields |
+|--------|---------------------|
+| `fireworks`, `morph`, `vast` | `token` |
+| `modal` | `token_id` and `token_secret` |
+
+ngrok checks the credential with the vendor before it saves it.
+The check never runs inference or wakes a deployment.
+The response is the connection:
+
+```json
+{
+  "id": "intgr_2xyzABC123",
+  "uri": "/provider-connections/intgr_2xyzABC123",
+  "vendor": "fireworks",
+  "connected": true,
+  "status": "ok"
+}
+```
+
+`connected` is `true` when the vendor accepted the credential and the gateway can send requests with it.
+The response also has `status`, the result of the last credential check, and `statusReason`, which says why a check failed.
+
+An account can have one connection per vendor.
+To change the credential, [replace it](#replace-a-credential) instead of connecting again.
+
+To see every built-in provider with the state of your connection, call [`GET /catalog/providers`](/ai-gateway/api-reference/catalog/list-providers).
+Each provider that needs a connection has `connectionRequired: true`, a `connectionStatus` of `connected`, `not_connected`, `failing`, or `unknown`, and the `connectionId` when you have one.
+Its `endpoints` lists the endpoints your account owns under it.
+
+## The connection's provider key
+
+Each connection adds one provider key to [`/provider-keys`](/ai-gateway/api-reference/provider-keys/list).
+That key has `type: integration`, and its `connection` field points at the connection.
+Keys that you create yourself have `type: user`.
+
+```json
+{
+  "id": "aigpk_2abcDEF456",
+  "providerId": "fireworks",
+  "type": "integration",
+  "connection": { "id": "intgr_2xyzABC123", "uri": "/provider-connections/intgr_2xyzABC123" },
+  "name": "fireworks",
+  "keyRedacted": "fw_***1234"
+}
+```
+
+You can't update, rotate, or delete an `integration` key through `/provider-keys`.
+Change its connection instead.
+The dashboard marks this key with "Its provider connection manages this key".
+Reads never return the credential.
+
+## Send requests
+
+A connection is the provider's default key for every access key, so you don't need a routing rule to use it.
+Send the model ID with the vendor's provider prefix:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://gateway.ngrok.ai/v1",
+    api_key="YOUR_ACCESS_KEY",
+)
+
+response = client.chat.completions.create(
+    model="fireworks:llama-v3p1-8b-instruct",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+```
+
+To keep an access key away from a connected provider or some of its models, [restrict it](/ai-gateway/guides/restrict-providers-and-models) with an access key configuration.
+A routing rule can also pick the connection's key, as with any provider key.
+
+ngrok never pays for Fireworks, Modal, or Vast.ai on your behalf.
+Without a connection, a request to their models fails with `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_NOT_CONFIGURED`.
+
+## Endpoints and models
+
+When you connect, ngrok lists the endpoints and models your credential can call, and adds them to the vendor's provider as [endpoints](/ai-gateway/guides/provider-endpoints) with `source: discovered`.
+These models appear in [`/v1/models`](/ai-gateway/api-reference/models/list) with `owned_by: "organization_owned"`.
+You can't change or delete a discovered endpoint: ngrok keeps it in step with the vendor.
+
+ngrok lists a model when the credential can call it, it's running or scales to zero, and it accepts Chat Completions for text.
+Each vendor guide lists what ngrok detects and what it skips.
+For an endpoint ngrok doesn't detect, [add it yourself](/ai-gateway/guides/provider-endpoints#add-an-endpoint-to-a-connected-vendor).
+
+### Refresh
+
+ngrok lists the endpoints again:
+
+- When you connect, and when you [check the connection](#check-a-connection) and the credential still works.
+- About every 5 minutes after that for Modal and Vast.ai, and about once an hour for Fireworks and Morph.
+- After a refresh that failed, about 5 minutes later for Modal and Vast.ai, and about 10 minutes later for Fireworks and Morph.
+- Soon after the vendor answers a request with a 404, at most once a minute per connection.
+
+New endpoints and models appear on their own, and access key restrictions still apply to them.
+
+- If a refresh fails, ngrok keeps the last list.
+- If the vendor refuses the credential during a check, the connection's `status` becomes `error`, with the reason in `statusReason`, and the dashboard shows the connection as **Failing**.
+- If an endpoint or model is gone at the vendor, ngrok marks it `unavailable` and keeps its ID.
+
+### Model IDs
+
+A model's ID uses the vendor's own name for it, so it matches the vendor's console:
+
+| Vendor | Model ID |
+|--------|----------|
+| Fireworks | `fireworks:<model or deployment ID>` |
+| Modal | `modal:<endpoint name>` |
+| Morph | `morph:<model name>` |
+| Vast.ai | `vast:<endpoint name>` |
+
+A model ID is unique within a provider.
+If the name is already taken, such as by a built-in model or another endpoint, the new model gets a `-` and six hex characters from the vendor's resource ID, such as `morph:morph-dsv4flash-3f2a1c`.
+The suffix doesn't change when ngrok refreshes the list.
+
+### Endpoint status
+
+Each endpoint and model shows the state the vendor last reported, such as ready, scaled to zero, starting, stopped, failed, or unavailable.
+The status can be out of date until the next [refresh](#refresh), so it never blocks a request: the gateway still sends requests to an endpoint whatever its status shows, and passes the vendor's answer back to you.
+
+Discovered models that are `unavailable` leave `/v1/models`, but the dashboard still shows them.
+If the vendor returns a 404 for one, the gateway returns `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_UNAVAILABLE`.
+
+## Cold starts and timeouts
+
+Deployments that scale to zero take time to wake up.
+Vendors handle a request to a cold deployment in two ways:
+
+| Vendor | While cold | Wake-up time |
+|--------|------------|--------------|
+| Fireworks (deployment scaled to zero) | Returns a 503 at once, with `Retry-After: 60` | About 2 minutes |
+| Modal Dedicated Endpoint | Returns a 503 at once | About 2 minutes |
+| Vast.ai (stopped worker) | Holds the request and sends no bytes | About 55 seconds, or 15 minutes or more for a new machine |
+
+For vendors that return a 503 at once, add a [fallback model](/ai-gateway/guides/configure-fallback-models) or retry with backoff, or keep one replica running at the vendor.
+The gateway passes the 503 through, and your fallback models apply.
+
+For Vast.ai, set `perRequestTimeout` above 60 seconds in your [account settings](/ai-gateway/guides/account-settings#timeouts), or set **Minimum Workers** to 1 or more at Vast.ai.
+If a cold start runs past the timeout, the gateway moves on to your next fallback model, or returns a 504 when there is none.
+
+## Check a connection
+
+The [refresh endpoint](/ai-gateway/api-reference/provider-connections/refresh) asks the vendor again whether the stored credential works, and lists the endpoints again when it does:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections/intgr_2xyzABC123/refresh \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY"
+```
+
+The response has the new `status`, and a `statusReason` when the check failed.
+
+## Replace a credential
+
+Send the new credential to the [rotate endpoint](/ai-gateway/api-reference/provider-connections/rotate).
+ngrok checks it with the vendor before it replaces the old one, so a bad credential leaves the connection as it was:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-connections/intgr_2xyzABC123/rotate \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "credential": { "token": "'"$NEW_FIREWORKS_API_KEY"'" } }'
+```
+
+## Disconnect a vendor
+
+[Delete the connection](/ai-gateway/api-reference/provider-connections/delete):
+
+```bash
+curl -X DELETE https://api.ngrok.ai/provider-connections/intgr_2xyzABC123 \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY"
+```
+
+ngrok deletes the connection, its provider key, and every endpoint under the provider, including the ones you added.
+After that, requests to the vendor's models fail with `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_NOT_CONFIGURED`.
+Nothing changes at the vendor.
+
+## Errors
+
+| Error | When | Fix |
+|-------|------|-----|
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_VENDOR_UNSUPPORTED` (400) | The vendor can't be connected. | Use a vendor the message lists. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_CREDENTIAL_FIELD_REQUIRED` (400) | A credential field is missing. | Send every field the vendor needs. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_CREDENTIAL_REFUSED` (400) | The vendor refused the credential: it's wrong, expired, or revoked. | Create a new credential and try again. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_CREDENTIAL_DENIED` (400) | The vendor accepted the credential, but it can't list models. | Give the credential the role or permissions the vendor guide lists. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_VENDOR_UNAVAILABLE` (503) | ngrok couldn't reach the vendor to check the credential. | Retry the request. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_ALREADY_EXISTS` (409) | The vendor is already connected. | Replace the credential of the existing connection. |
+| `ERR_NGROK_AI_GATEWAY_CONNECTION_NOT_FOUND` (404) | No connection has that ID. | List your connections to find the ID. |
+
+These errors can come back from a request to the gateway:
+
+| Error | When | Fix |
+|-------|------|-----|
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_NOT_CONFIGURED` (503) | The request named a model of a vendor that needs a connection, and the account has none. | Connect the vendor. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_REJECTED` (400) | The vendor rejected the connection's credential. | [Replace the credential](#replace-a-credential). |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_UNAVAILABLE` (404) | The vendor stopped or removed the endpoint for the model. | Start it again at the vendor, or pick another model. |
+
+Other vendor errors and rate limits reach you as the vendor sent them, and your fallback models apply.
+
+## Next steps
+
+- [Provider endpoints](/ai-gateway/guides/provider-endpoints): Add endpoints the gateway doesn't detect
+- [Restrict providers and models](/ai-gateway/guides/restrict-providers-and-models): Keep access keys away from a connected provider
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models): Cover cold starts
