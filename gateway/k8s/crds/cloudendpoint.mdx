@@ -1,49 +1,62 @@
 ---
-title: CloudEndpoint
-description: Reference documentation for the CloudEndpoint Kubernetes custom resource for creating persistent, always-on Cloud Endpoints.
+title: CloudEndpoint Custom Resource
+sidebarTitle: CloudEndpoint
+description: Look up every field of the CloudEndpoint Kubernetes custom resource, which creates persistent, always-on Cloud Endpoints.
 ---
 
 ## CloudEndpoint custom resource
 
-### **apiVersion:** `ngrok.k8s.ngrok.com/v1alpha1`
+### **apiVersion:** `ngrok.com/v1`
 
 ### **kind:** `CloudEndpoint`
 
-The `CloudEndpoint` custom resource is used to create centrally managed endpoints in the cloud. Cloud Endpoints are persistent, always-on endpoints that live within the ngrok cloud.
-They exist permanently until they are explicitly deleted. Cloud Endpoints do not forward their traffic to an agent by default and instead only use their attached Traffic Policy to handle connections.
-Using the Traffic Policy configuration, you may configure your Cloud Endpoints to route to one or more other internal ngrok endpoints.
+<Warning title="ngrok.k8s.ngrok.com/v1alpha1 CloudEndpoint is deprecated">
+`ngrok.com/v1` `CloudEndpoint` replaces the deprecated `ngrok.k8s.ngrok.com/v1alpha1` `CloudEndpoint`.
+Only `spec.metadata` changed (now a map of strings).
+Keep the same name and namespace when you migrate.
+0.25 removes `spec.trafficPolicyName` and `spec.trafficPolicy.policy` from both versions; use `spec.trafficPolicy.targetRef` or `spec.trafficPolicy.inline`.
+Migrate before 1.0.
+See the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md).
+</Warning>
 
-For more information about Cloud Endpoints in ngrok, refer to the [Cloud Endpoints page](/gateway/endpoints/cloud-endpoints/)
+The `CloudEndpoint` custom resource creates centrally managed endpoints in the cloud.
+Cloud Endpoints are persistent, always-on endpoints that live within the ngrok cloud.
+They exist permanently until you explicitly delete them.
+Cloud Endpoints don't forward their traffic to an agent by default and instead only use their attached Traffic Policy to handle connections.
+Using the Traffic Policy configuration, you can configure your Cloud Endpoints to route to one or more other internal ngrok endpoints.
+
+For more information about Cloud Endpoints in ngrok, refer to the [Cloud Endpoints page](/gateway/endpoints/cloud-endpoints/).
 
 ## CloudEndpoint structure and types
 
-The following outlines the high level structure and typings of a `CloudEndpoint`
+The following outlines the high-level structure and typings of a `CloudEndpoint`.
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: CloudEndpoint
 metadata:
   name: <string>
   namespace: <string>
 spec:
-  url: <string>               # required
-  trafficPolicyName: <string> # optional
-  trafficPolicy:              # optional
-    policy:                   # required
+  url: <string>                 # required
+  trafficPolicy:                # optional
+    targetRef:                  # optional, exactly one of inline or targetRef must be supplied
+      name: <string>            # required
+    inline:                     # optional, exactly one of inline or targetRef must be supplied
       <Traffic Policy config>
-  description: <string>       # optional, default: "Created by the ngrok-operator"
-  metadata: <string>          # optional, default: "{"owned-by":"ngrok-operator"}"
-  bindings: <[]string>        # optional
-  poolingEnabled: <bool>      # optional, default: false
+  description: <string>         # optional, default: "Created by the ngrok-operator"
+  metadata: <map[string]string> # optional, default: {"owned-by": "ngrok-operator"}
+  bindings: <[]string>          # optional
+  poolingEnabled: <bool>        # optional, default: false
 ```
 
 ## CloudEndpoint fields
 
-The following sections outline each field of the `CloudEndpoint` custom resource, whether they are required, what their default values are (if applicable), and a description of their purpose/constraints.
+The following sections outline each field of the `CloudEndpoint` custom resource, whether they're required, what their default values are (if applicable), and a description of their purpose/constraints.
 
 ### `spec`
 
-`spec` defines the desired state of the `CloudEndpoint`
+`spec` defines the desired state of the `CloudEndpoint`.
 
 **Type:** `Object`
 
@@ -55,17 +68,17 @@ The following sections outline each field of the `CloudEndpoint` custom resource
 
 | Field Name                                         | Type              | Required | Default                           | Description                                                                                                                              |
 | -------------------------------------------------- | ----------------- | -------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [`spec.url`](#specurl)                             | `string`          | yes      | none                              | The unique URL for this `CloudEndpoint` that defines how the endpoint is accessed                                                        |
-| [`spec.trafficPolicyName`](#spectrafficpolicyname) | `string`          | no       | none                              | The name of an `NgrokTrafficPolicy` custom resource in the same namespace as the `CloudEndpoint` to use for Traffic Policy configuration |
-| [`spec.trafficPolicy`](#spectrafficpolicy)         | `Object`          | no       | none                              | Allows for a Traffic Policy to be provided to the `CloudEndpoint` using inline configuration                                             |
-| [`spec.description`](#specdescription)             | `string`          | no       | `"Created by the ngrok-operator"` | Human-readable description for this `CloudEndpoint` to help identify/describe it                                                         |
-| [`spec.metadata`](#specmetadata)                   | `string`          | no       | `"{"owned-by":"ngrok-operator"}"` | String of arbitrary data associated with the object in the ngrok API/Dashboard                                                           |
-| [`spec.bindings`](#specbindings)                   | `[]string` (enum) | no       | none                              | List of Binding IDs to associate with the endpoint                                                                                       |
-| [`spec.poolingEnabled`](#specpoolingenabled)       | `bool`            | no       | `false`                           | Whether or not the `CloudEndpoint` should enable pooling with other endpoints sharing the same URL                                       |
+| [`spec.url`](#spec-url)                             | `string`          | yes      | none                              | The unique URL for this `CloudEndpoint` that defines how the endpoint is accessed                                                        |
+| [`spec.trafficPolicy`](#spec-trafficpolicy)         | `Object`          | no       | none                              | Allows a Traffic Policy to be supplied for the endpoint, inline or as a reference                                                       |
+| [`spec.description`](#spec-description)             | `string`          | no       | `"Created by the ngrok-operator"` | Human-readable description for this `CloudEndpoint` to help identify/describe it                                                         |
+| [`spec.metadata`](#spec-metadata)                   | `map[string]string` | no     | `{"owned-by": "ngrok-operator"}`  | Arbitrary key/value data associated with the object in the ngrok API/dashboard                                                           |
+| [`spec.bindings`](#spec-bindings)                   | `[]string` (enum) | no       | none                              | List of Binding IDs to associate with the endpoint                                                                                       |
+| [`spec.poolingEnabled`](#spec-poolingenabled)       | `bool`            | no       | `false`                           | Whether or not the `CloudEndpoint` should enable pooling with other endpoints sharing the same URL                                       |
 
 ### `spec.url`
 
-The unique URL for this Cloud Endpoint. This URL defines how the endpoint is accessed.
+The unique URL for this Cloud Endpoint.
+This URL defines how the endpoint is accessed.
 
 **Type:** `string`
 
@@ -76,46 +89,39 @@ The unique URL for this Cloud Endpoint. This URL defines how the endpoint is acc
 The following formats are accepted:
 
 - **Domain**
-  - When using the domain format you are only defining the domain. The scheme and port will be inferred.
+  - When using the domain format, you're only defining the domain.
+    ngrok infers the scheme and port.
   - example: `example.org`
 - **Origin**
-  - When using the origin format you are defining the protocol, domain, and port. HTTP endpoints accept ports `80` or `443` with respective protocol.
+  - When using the origin format, you're defining the protocol, domain, and port.
+    HTTP endpoints accept ports `80` or `443` with respective protocol.
   - examples:
     - `https://example.ngrok.app`
     - `https://example.ngrok.app:443`
     - `tcp://1.tcp.ngrok.io:12345`
     - `tls://example.ngrok.app`
 - **Scheme (shorthand)**
-  - When using scheme you are defining the protocol and will receive back a randomly assigned ngrok address.
+  - When using scheme, you're defining the protocol and receive back a randomly assigned ngrok address.
   - examples:
     - `https://`
     - `tcp://`
     - `tls://`
     - `http://`
 - **Empty**
-  When empty your endpoint will default to be https and receive back a randomly assigned ngrok address.
+  When empty, your endpoint defaults to HTTPS and receives back a randomly assigned ngrok address.
 - **Internal**
-  - When ending your URL with .internal, an internal endpoint will be created. Internal Endpoints cannot be accessed directly, but rather
-    can only be accessed using the forward-internal Traffic Policy action.
+  - When your URL ends with .internal, ngrok creates an internal endpoint.
+    You can't access internal endpoints directly, only through the forward-internal Traffic Policy action.
   - example: `some.domain.internal`
-
-### `spec.trafficPolicyName`
-
-Reference to an `NgrokTrafficPolicy` custom resource in the same namespace as the `CloudEndpoint` to use for Traffic Policy configuration.
-It is invalid to configure both `spec.trafficPolicyName` and `spec.trafficPolicy` at the same time.
-
-The referenced `NgrokTrafficPolicy` **must** be in the same namespace as the `CloudEndpoint`.
-
-**Type:** `string`
-
-**Required:** no
-
-**Default:** none
 
 ### `spec.trafficPolicy`
 
-Reference to an `NgrokTrafficPolicy` custom resource in the same namespace as the `CloudEndpoint` to use for Traffic Policy configuration.
-It is invalid to configure both `spec.trafficPolicyName` and `spec.trafficPolicy` at the same time.
+`spec.trafficPolicy` allows for an ngrok Traffic Policy to be used for this `CloudEndpoint`.
+You can supply it inline or through a reference to a `TrafficPolicy` custom resource in the same namespace as the `CloudEndpoint`.
+
+- If `spec.trafficPolicy` is configured, then exactly one of `spec.trafficPolicy.inline` or `spec.trafficPolicy.targetRef` must be supplied
+- It's invalid to supply both `spec.trafficPolicy.inline` and `spec.trafficPolicy.targetRef`, or neither
+
 For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/).
 
 **Type:** `Object`
@@ -126,20 +132,39 @@ For more information about writing ngrok Traffic Policies, refer to the [Traffic
 
 **Fields:**
 
-| Field Name                                              | Type              | Required | Default | Description                                                                 |
-| ------------------------------------------------------- | ----------------- | -------- | ------- | --------------------------------------------------------------------------- |
-| [`spec.trafficPolicy.policy`](#spectrafficpolicypolicy) | `json.RawMessage` | yes      | none    | The inline Traffic Policy configuration to be used for this `CloudEndpoint` |
+| Field Name                                                    | Type              | Required | Default | Description                                                                                       |
+| ------------------------------------------------------------- | ----------------- | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| [`spec.trafficPolicy.inline`](#spec-trafficpolicy-inline)       | `json.RawMessage` | no       | none    | Inline Traffic Policy configuration for this `CloudEndpoint`                                      |
+| [`spec.trafficPolicy.targetRef`](#spec-trafficpolicy-targetref) | `Object`          | no       | none    | Reference to a `TrafficPolicy` custom resource in the same namespace as the `CloudEndpoint`       |
 
-### `spec.trafficPolicy.policy`
+### `spec.trafficPolicy.inline`
 
-Allows you to supply a Traffic Policy for this `AgentEndpoint` with inline configuration. An example has been included below.
+Allows you to supply a Traffic Policy for this `CloudEndpoint` with inline configuration.
+You can find an example later on this page.
 For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/).
 
 **Type:** `json.RawMessage`
 
-**Required:** yes
+**Required:** no
 
 **Default:** none
+
+### `spec.trafficPolicy.targetRef`
+
+Allows you to supply a Traffic Policy for this `CloudEndpoint` as a reference to a `TrafficPolicy` custom resource in the same namespace as the `CloudEndpoint`.
+You can find an example later on this page.
+
+**Type:** `Object`
+
+**Required:** no
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                          | Type     | Required | Default | Description                                                                            |
+| ----------------------------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------- |
+| `spec.trafficPolicy.targetRef.name` | `string` | yes      | none    | Name of a `TrafficPolicy` custom resource in the same namespace as the `CloudEndpoint` |
 
 ### `spec.description`
 
@@ -153,19 +178,21 @@ Human-readable description of this Cloud Endpoint that can be used to help ident
 
 ### `spec.metadata`
 
-String of arbitrary data associated with the object in the ngrok API/Dashboard.
+Arbitrary key/value data associated with the object in the ngrok API/dashboard.
+Values must be strings.
 
-**Type:** `string`
+**Type:** `map[string]string`
 
 **Required:** no
 
-**Default:** `"{"owned-by":"ngrok-operator"}"`
+**Default:** `{"owned-by": "ngrok-operator"}`
 
 ### `spec.bindings`
 
-List of Binding IDs to associate with the endpoint
+List of Binding IDs to associate with the endpoint.
+The ngrok API currently supports a single binding per endpoint, so the list can hold at most one item.
 
-**Type:** `string` (enum)
+**Type:** `[]string` (enum)
 
 **Required:** no
 
@@ -173,29 +200,31 @@ List of Binding IDs to associate with the endpoint
 
 **Accepted Values:** `"public"`, `"internal"`, or `"kubernetes"`
 
-- A binding of `"internal"` will create an internal `AgentEndpoint` that is only accessible from other endpoints using the `forward-internal` Traffic Policy action.
-  - Aside from setting `bindings: ["internal"]`, the `spec.url` of the `AgentEndpoint` must end in `.internal`
-  - Setting `bindings: ["public"]` will not work for internal endpoints (endpoints that have a `spec.url` ending in `.internal`)
-- A binding of `"public"` will create a standard `AgentEndpoint` with its `spec.url` accessible to the public internet
-  - Setting `bindings: ["internal"]` will not work for public endpoints
-- A binding of `"kubernetes"` will create a Kubernetes bound endpoint. This causes the endpoint to not be publicly accessible to the public internet
-  and will be projected into one or more of your Kubernetes clusters that are running the ngrok Operator (depending on their endpoint selector configuration) as `Services`.
+- A binding of `"internal"` will create an internal `CloudEndpoint` that is only accessible from other endpoints using the `forward-internal` Traffic Policy action.
+  - Aside from setting `bindings: ["internal"]`, the `spec.url` of the `CloudEndpoint` must end in `.internal`
+  - Setting `bindings: ["public"]` won't work for internal endpoints (endpoints that have a `spec.url` ending in `.internal`)
+- A binding of `"public"` will create a standard `CloudEndpoint` with its `spec.url` accessible to the public internet
+  - Setting `bindings: ["internal"]` won't work for public endpoints
+- A binding of `"kubernetes"` will create a Kubernetes bound endpoint.
+  This causes the endpoint to not be publicly accessible to the public internet and will be projected into one or more of your Kubernetes clusters that are running the ngrok Operator (depending on their endpoint selector configuration) as `Services`.
   - With a `"kubernetes"` binding, the `spec.url` becomes the `name.namespace` of the projected Service.
   - For example, with a `spec.url` of `http://my-service.my-namespace` then a Service with name `my-service` in the `my-namespace` namespace will be created by the ngrok Operator.
-    Other services within the Kubernetes cluster can make requests to this endpoint. This enables many different use-cases such as being able to project a service in one Kubernetes cluster
-    to another Kubernetes cluster so that services running in the other cluster can make requests to it. This has the benefit of not needing to expose the endpoint to the public internet behind a publicly accessible URL.
+    Other services within the Kubernetes cluster can make requests to this endpoint.
+    This enables many different use-cases such as being able to project a service in one Kubernetes cluster to another Kubernetes cluster so that services running in the other cluster can make requests to it.
+    This has the benefit of not needing to expose the endpoint to the public internet behind a publicly accessible URL.
 
 ### `spec.poolingEnabled`
 
 Configures whether [pooling](/gateway/endpoints/endpoint-pooling) is always enabled for this `CloudEndpoint`.
 
 When pooling is enabled, if two different endpoints share the same `spec.url` then requests will be balanced between them.
-This is not limited to endpoints within the same cluster, or endpoints of the same type. For example, a `CloudEndpoint` can be pooled with an Agent Endpoint created using the ngrok CLI if they both enable pooling and share the same URL.
+This isn't limited to endpoints within the same cluster, or endpoints of the same type.
+For example, a `CloudEndpoint` can be pooled with an Agent Endpoint created using the ngrok CLI if they both enable pooling and share the same URL.
 
-It is recommended to include a prefix/suffix in the URL to prevent unintended pooling. For example, if you are running a service `foo` in the namespace `bar` in two different
-Kubernetes clusters, you may want to give each one a slightly different `spec.url` that includes something such as a cluster identifier to prevent requests from being balanced between them.
+It's recommended to include a prefix/suffix in the URL to prevent unintended pooling.
+For example, if you're running a service `foo` in the namespace `bar` in two different Kubernetes clusters, you may want to give each one a slightly different `spec.url` that includes something such as a cluster identifier to prevent requests from being balanced between them.
 
-You will receive an error back from the ngrok server if you attempt to create two different endpoints using the same URL if they do not both enable pooling.
+You'll receive an error back from the ngrok server if you attempt to create two different endpoints using the same URL if they don't both enable pooling.
 In this scenario, the older endpoint wins and the newer one will fail to be created.
 
 **Type:** `bool`
@@ -208,6 +237,13 @@ In this scenario, the older endpoint wins and the newer one will fail to be crea
 
 The `CloudEndpoint` resource includes status information that reflects the current state of the Cloud Endpoint in the ngrok system.
 
+### `status.observedGeneration`
+
+The most recent `metadata.generation` the Operator observed.
+When it matches `metadata.generation`, the status reflects the latest spec.
+
+**Type:** `int64`
+
 ### `status.id`
 
 The ngrok API ID for this Cloud Endpoint.
@@ -216,11 +252,14 @@ The ngrok API ID for this Cloud Endpoint.
 
 **Example:** `ep_34iZT0muBP3kpcAXxGjM4uFlgDK`
 
-### `status.domain`
+### `status.assignedURL`
 
-**(Deprecated)** Domain information for the endpoint. This field is deprecated; use `status.domainRef` instead.
+The actual URL assigned to the endpoint.
+This may differ from `spec.url` when using shorthand formats (like `https://` or empty).
 
-**Type:** `Object`
+**Type:** `string`
+
+**Example:** `https://example-cloud-endpoint.ngrok.app`
 
 ### `status.domainRef`
 
@@ -261,7 +300,7 @@ Indicates whether the Cloud Endpoint is fully operational and ready to use.
 
 **Status Values:**
 - `True` - Cloud endpoint is active and ready
-- `False` - Cloud endpoint is not ready (see reason for details)
+- `False` - Cloud endpoint isn't ready (see reason for details)
 
 **Reasons:**
 
@@ -271,7 +310,7 @@ Indicates whether the Cloud Endpoint is fully operational and ready to use.
 | `CloudEndpointCreationFailed` | `False` | Failed to create the Cloud Endpoint in ngrok |
 | `Pending` | `False` | Cloud endpoint creation is pending (for example, waiting for domain) |
 | `Unknown` | `False` | Cloud endpoint state is unknown |
-| `DomainNotReady` | `False` | Associated domain is not ready |
+| `DomainNotReady` | `False` | Associated domain isn't ready |
 
 Additionally, the `Ready` condition may reflect reasons from the associated Domain resource when domain issues prevent endpoint creation.
 
@@ -326,13 +365,29 @@ conditions:
   observedGeneration: 1
 ```
 
+##### `TrafficPolicyApplied`
+
+Indicates whether the Traffic Policy was successfully applied to the endpoint.
+
+**Status Values:**
+- `True` - Traffic policy is applied
+- `False` - Failed to apply Traffic Policy
+
+**Reasons:**
+
+| Reason | Status | Meaning |
+|--------|--------|---------|
+| `TrafficPolicyApplied` | `True` | Traffic policy successfully applied |
+| `TrafficPolicyError` | `False` | Error applying or validating Traffic Policy |
+
 ##### `DomainReady`
 
-Indicates whether the associated domain is ready for use. This condition propagates the state from the referenced Domain resource.
+Indicates whether the associated domain is ready for use.
+This condition propagates the state from the referenced Domain resource.
 
 **Status Values:**
 - `True` - Domain is ready
-- `False` - Domain is not ready
+- `False` - Domain isn't ready
 
 **Reasons:**
 
@@ -463,13 +518,13 @@ You can check the status of a Cloud Endpoint using kubectl:
 
 ```bash
 # Check if Cloud Endpoint is ready
-kubectl get cloudendpoint example-cloud-endpoint -o jsonpath='{.status.conditions[?(@.type=="Ready")]}'
+kubectl get cloudendpoints.ngrok.com example-cloud-endpoint -o jsonpath='{.status.conditions[?(@.type=="Ready")]}'
 
 # Watch for Cloud Endpoint to become ready
-kubectl wait --for=condition=Ready cloudendpoint/example-cloud-endpoint --timeout=60s
+kubectl wait --for=condition=Ready cloudendpoints.ngrok.com/example-cloud-endpoint --timeout=60s
 
 # Get all Cloud Endpoints with their ready status
-kubectl get cloudendpoints -A -o custom-columns=\
+kubectl get cloudendpoints.ngrok.com -A -o custom-columns=\
 NAME:.metadata.name,\
 NAMESPACE:.metadata.namespace,\
 DOMAIN:.status.domainRef.name,\
@@ -477,7 +532,7 @@ READY:.status.conditions[?(@.type==\'Ready\')].status,\
 REASON:.status.conditions[?(@.type==\'Ready\')].reason
 
 # Check domain readiness for a Cloud Endpoint
-kubectl get cloudendpoint example-cloud-endpoint -o jsonpath='{.status.conditions[?(@.type=="DomainReady")]}'
+kubectl get cloudendpoints.ngrok.com example-cloud-endpoint -o jsonpath='{.status.conditions[?(@.type=="DomainReady")]}'
 ```
 
 ## Example CloudEndpoints
@@ -486,18 +541,18 @@ kubectl get cloudendpoint example-cloud-endpoint -o jsonpath='{.status.condition
 
 The following `CloudEndpoint`:
 
-- Accepts traffic on the URL `https://example-cloud-endpoint.ngrok.io`
+- Accepts traffic on the URL `https://example-cloud-endpoint.ngrok.app`
 - Adds an inline Traffic Policy that sends back a custom response
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: CloudEndpoint
 metadata:
   name: example-cloud-endpoint
 spec:
-  url: https://example-cloud-endpoint.ngrok.io
+  url: https://example-cloud-endpoint.ngrok.app
   trafficPolicy:
-    policy:
+    inline:
       on_http_request:
       - name: example-rule
         actions:
@@ -513,12 +568,12 @@ spec:
 
 The following `CloudEndpoint`:
 
-- Accepts traffic on the URL `https://example-cloud-endpoint.ngrok.io`
+- Accepts traffic on the URL `https://example-cloud-endpoint.ngrok.app`
 - Adds a reference to a Traffic Policy that sends back a custom response
 
 ```yaml
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
-kind: NgrokTrafficPolicy
+apiVersion: ngrok.com/v1
+kind: TrafficPolicy
 metadata:
   name: static-response
   namespace: default
@@ -534,11 +589,13 @@ spec:
             content-type: text/plain
           status_code: 200
 ---
-apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+apiVersion: ngrok.com/v1
 kind: CloudEndpoint
 metadata:
   name: example-cloud-endpoint
 spec:
-  url: https://example-cloud-endpoint.ngrok.io
-  trafficPolicyName: static-response
+  url: https://example-cloud-endpoint.ngrok.app
+  trafficPolicy:
+    targetRef:
+      name: static-response
 ```

@@ -1,55 +1,75 @@
 # [ngrok docs](https://ngrok.com/docs)
 
-Source code for [ngrok docs](https://ngrok.com/docs); feel free to suggest changes and improvements to our documentation!
+Source code for [ngrok docs](https://ngrok.com/docs); feel free to suggest changes and improvements to the documentation.
 
 ## Contributing
 
-See our [Contribution Guidelines](CONTRIBUTING.md) for detailed instructions on how to help improve ngrok documentation.
+See the [Contribution Guidelines](CONTRIBUTING.md) for detailed instructions on how to help improve ngrok documentation.
 
-- Our site is built with [mintlify](https://mintlify.com/docs/).
-- Our docs content is written with [markdown](https://www.markdownguide.org/getting-started/#what-is-markdown) and [MDX](https://mdxjs.com/docs/what-is-mdx/).
+- The site is built with [Mintlify](https://mintlify.com/docs/).
+- The docs content is written with [Markdown](https://www.markdownguide.org/getting-started/#what-is-markdown) and [MDX](https://mdxjs.com/docs/what-is-mdx/).
 
 ## Prerequisites
 
 - [Node 24 or higher](https://nodejs.org/en/download)
 - [pnpm 10](https://pnpm.io/installation#using-npm)
 - [nvm](https://github.com/nvm-sh/nvm?tab=readme-ov-file#installing-and-updating)
-- `corepack` is included with node by default, no need to install
+- `corepack` is included with Node by default, so you don't need to install it
 
 ## Setup
 
-1. Ensure that `node 24` is installed. With `nvm`, run `nvm install`.
+1. Ensure that `node 24` is installed.
+   With `nvm`, run `nvm install`.
 1. Enable `pnpm` with `corepack`: `corepack enable pnpm`
 1. Install `pnpm` with `corepack`: `corepack install`
 1. Install project dependencies with `pnpm`: `pnpm install`
-1. Install vale, our linter: `brew install vale` ([or use their install instructions](https://vale.sh/docs/install))
+1. Install Vale, the linter: `brew install vale` ([or use their install instructions](https://vale.sh/docs/install))
+
+If you use [direnv](https://direnv.net/), run `direnv allow` instead.
+The `.envrc` file loads the Nix devshell in `flake.nix` when Nix is installed, which CI also uses.
+Without Nix, it installs Node with fnm and pnpm with corepack, then runs `pnpm install`.
 
 ## Running the site locally
 
-When using `pnpm run dev`, this site runs locally at `http://localhost:3333/`
+When using `pnpm run dev`, this site runs locally at `http://localhost:3333/`.
 
-- `pnpm run dev`: Runs build scripts and starts the dev server
-- `pnpm run test-links`: Runs mintlify's built-in broken link checker
+- `pnpm run dev`: Starts the Mintlify dev server
+- `pnpm run test-links`: Runs Mintlify's built-in broken link checker
+- `pnpm run check-redirect-conflicts`: Checks `docs.json` for redirects that share a source path
+- `pnpm run check-images`: Fails on images over 500 KB and warns on images over 200 KB
+- `./scripts/test-policies.sh`: Validates Traffic Policy YAML and JSON code blocks in `.mdx` files (requires Python 3 and PyYAML)
+
+To exclude a code block from Traffic Policy validation, add `skip-validation` after the language on its opening fence, as in ` ```yaml skip-validation`.
 
 ### Docs search locally
 
-Search does not work in local builds of the docs site. You'll have to test search in a preview deployment when you create your pull request.
+Search doesn't work in local builds of the docs site.
+Test search in a preview deployment when you create your pull request.
 
 ## Running Vale
 
-This project uses [Vale](https://vale.sh/) for documentation linting and style checking. Vale helps maintain consistent writing style and catches common writing issues.
+This project uses [Vale](https://vale.sh/) for documentation linting and style checking.
+Vale helps maintain consistent writing style and catches common writing issues.
 
-`pnpm run vale` runs Vale linting on all documentation files (excluding snippets and errors directories).
+`pnpm run vale` runs Vale linting on all documentation files (excluding generated files and the errors directory).
 
-Vale checks your docs contributions for style issues (based on the rules the docs team has defined) and provides suggestions for improvements. To ensure your PRs get merged quickly and efficiently, be sure to address any Vale warnings before submitting.
+Vale reads MDX through `scripts/vale/mdx2vast`, which also lints text inside components such as `<Note>` and `<Tabs>`.
+To run `vale` directly, put that directory first on your `PATH`: `PATH="$PWD/scripts/vale:$PATH" vale <file>`.
+
+Vale checks your docs contributions for style issues based on the rules the docs team has defined.
+Every rule is an error, and CI fails any PR in which a changed file has a Vale finding, so fix every finding before you open your PR.
 
 ## Style guide
 
-See our [Style Guide](https://ngrok.com/docs/style-guide) for detailed writing guidelines and best practices for ngrok documentation. The style guide covers language preferences, formatting rules, and Vale-specific style rules to help you write consistent, clear documentation.
+See the [Style Guide](https://ngrok.com/docs/style-guide) for detailed writing guidelines and best practices for ngrok documentation.
+The style guide covers language preferences, formatting rules, and Vale-specific style rules to help you write consistent, clear documentation.
 
 ## Creating content
 
-When creating content, directories must exist at the root level of the project. To create a page that will exist at the URL path `/example/page1/`, you can create your `.mdx` file at either of the following file paths:
+A page's URL comes from its file path relative to the repo root.
+In production, ngrok serves every page under `/docs/`, so `/example/page1/` is live at `https://ngrok.com/docs/example/page1/`.
+Preview deployments don't use the `/docs/` prefix.
+To create a page that exists at the URL path `/example/page1/`, you can create your `.mdx` file at either of the following file paths:
 
 - `/example/page1.mdx`
 - `/example/page1/index.mdx`
@@ -60,14 +80,29 @@ When creating content, directories must exist at the root level of the project. 
 
 ### Adding items to the sidebar
 
-Pages will not be automatically added to the sidebar. You'll need to edit the `"navigation"` object in `docs.json` to add a file to the sidebar.
+Pages aren't added to the sidebar automatically.
+To add a file to the sidebar, edit the `"navigation"` object in `docs.json`.
 
-In general, find the `"pages"` array of the nav section you want to add your page to, and put the path to your page there.
+The navigation is a list of `"tabs"`, such as Gateway and AI Gateway.
+Each tab contains nested `"group"` objects, and each group has a `"pages"` array.
+Find the group you want your page in, and add the page's path to its `"pages"` array, excluding the file extension and leading slash: `"example/page1"`.
 
-To add `/example/page1.mdx` to the Gateway sidebar:
+CI fails a PR that adds or deletes an `.mdx` page without updating the navigation in `docs.json`.
 
-1. Search for `"item": "Gateway"`
-2. Add the path to the `"pages"` array there, excluding the file extension and leading slash: `"example/page1"`.
+### Generated content
+
+Some pages and snippets are generated, so don't edit them by hand.
+CI fails if they don't match their generator's output.
+
+- `errors/` and `snippets/errors/`: generated by `pnpm run generate-error-pages` from `data/generated/errors.json`.
+  Edit the prose for each error in `custom/errors/`.
+- `gateway/agent/cli.mdx` and `gateway/agent/cli-api.mdx`: generated by `pnpm run generate-cli-pages` from `data/generated/cli.json`.
+- `snippets/obs/`: generated by `pnpm run generate-event-pages` from `data/generated/events.json`.
+- Traffic Policy action snippets: generated by `pnpm run traffic-policy-actions` from `gateway/traffic-policy/actions.json`.
+- `glossary.mdx`: generated from `definition-wrapper.js` by a pre-commit hook that `pnpm install` sets up.
+
+The ngrok monorepo updates the files in `data/generated/` and opens the PRs for them automatically.
+See `custom/scripts/README.mdx` for details on each script.
 
 ## Metadata and frontmatter
 
@@ -83,14 +118,19 @@ description: Example description
 
 ## Links
 
-We have a linter that checks for broken links and redirect conflicts. A redirect conflict is when you have two redirects with the same source path.
+A linter checks for broken links and redirect conflicts.
+A redirect conflict is when you have two redirects with the same source path.
 
-You can add a path pattern to `link-exceptions.json` to make the link-checker ignore certain links. If the pattern matches a link, even if the link is broken, it will pass linting.
+You can add a path pattern to `custom/link-exceptions.json` to make the link checker ignore certain links.
+If the pattern matches a link, even if the link is broken, it passes linting.
 
-> This is trailing-slash agnostic. A link to `/example` will be ignored if `"/example/"` is in the exception list. Same the other way around. `/example/` = `"/example"`.
+> This is trailing-slash agnostic.
+> A link to `/example` is ignored if `"/example/"` is in the exception list.
+> The same applies the other way around.
+> `/example/` = `"/example"`.
 
 - You can add a whole path to an exception with `*`, as in `/path*`.
-- You can match any phrase or path segment with `*` on either side. `*/path*`
+- You can match any phrase or path segment with `*` on either side, as in `*/path*`.
 
 > This is useful for things like generated files, which may not be present when the link checker runs, which would cause a false positive.
 
@@ -98,9 +138,12 @@ You can add a path pattern to `link-exceptions.json` to make the link-checker ig
 
 To create redirects, add them to the `"redirects"` array in `docs.json`.
 
-See mintlify docs for the nuances.
+See the [Mintlify docs](https://mintlify.com/docs/) for the nuances.
 
-## Looking for support?
+CI fails a PR that deletes an `.mdx` page without adding a redirect for it.
 
-For bug reports, feature request, questions and community support please open an issue or discussion in our [ngrok Community](https://github.com/ngrok/ngrok).
-To report a problem with our documentation, please open a new [Github issue](https://github.com/ngrok/ngrok-docs-v2/issues).
+## Support
+
+This repository is for the ngrok documentation only.
+To report a problem with the docs, open a [GitHub issue](https://github.com/ngrok/ngrok-docs/issues).
+For help with ngrok itself, visit [ngrok support](https://ngrok.com/support).

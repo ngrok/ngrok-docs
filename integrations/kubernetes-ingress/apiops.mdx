@@ -1,7 +1,7 @@
 ---
-title: Deploy a production API and gateway with APIOps using Argo CD and ngrok
+title: Deploy a Production API and Gateway with APIOps Using Argo CD and ngrok
 sidebarTitle: APIOps with Argo CD
-description: Deploy an API with APIOps and Argo CD using ngrok.
+description: Deploy an API and its gateway policies to Kubernetes from one Git repository, using Argo CD and the ngrok Kubernetes Operator.
 ---
 
 This guide walks you through deploying a demo API to a Kubernetes cluster using an APIOps workflow.
@@ -18,12 +18,12 @@ It covers:
 
 - An [ngrok account](https://ngrok.com/signup).
 - A Kubernetes cluster.
-  For a local cluster, use [minikube](https://minikube.sigs.k8s.io/docs/start/); this guide refers to your cluster as `<YOUR-CLUSTER>`.
+  For a local cluster, use [minikube](https://minikube.sigs.k8s.io/docs/start/); this guide refers to your cluster as `YOUR_CLUSTER`.
 - [Argo CD](https://argo-cd.readthedocs.io/en/stable/getting_started/) installed on your cluster, with the `argocd` CLI installed and logged in on your local workstation.
 - [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl/) and [Helm 3.0.0+](https://helm.sh/docs/intro/install/) installed on your local workstation.
 - The [ngrok Kubernetes Operator](/gateway/k8s/) installed on your cluster.
 - A reserved domain from the ngrok [dashboard](https://dashboard.ngrok.com/domains) or [API](/api-reference/reserveddomains/list).
-  You can use an ngrok subdomain or a custom branded domain like `https://api.example.com`; this guide refers to it as `<NGROK_DOMAIN>`.
+  You can use an ngrok subdomain or a custom branded domain like `https://api.example.com`; this guide refers to it as `YOUR_NGROK_DOMAIN`.
 
 ## Deploy Argo CD
 
@@ -57,19 +57,19 @@ If you have an existing API and GitOps configuration, you can [skip to Deploy yo
 
 Now that your demo API is forked and properly configured on GitHub, you can connect it to Argo CD to sync, reconcile, and deploy.
 
-1. Register the demo app with Argo CD, replacing `<YOUR-GITHUB-USERNAME>` with your fork of the demo API repository.
+1. Register the demo app with Argo CD, replacing `YOUR_GITHUB_USERNAME` with your fork of the demo API repository.
 
    ```bash
    argocd app create apiops-demo \
-     --repo https://github.com/<YOUR-GITHUB-USERNAME>/apiops-demo.git \
+     --repo https://github.com/YOUR_GITHUB_USERNAME/apiops-demo.git \
      --path . \
      --dest-server https://kubernetes.default.svc \
      --dest-namespace apiops-demo
    ```
 
    Refresh the Argo CD UI to see your app.
-   The **Missing** and **OutOfSync** status report are not errors; they reflect that Argo CD doesn't automatically sync and deploy a newly registered app.
-   You can click the app to view additional details about the deployment and the Git repository on which it is based.
+   The **Missing** and **OutOfSync** status report aren't errors; they reflect that Argo CD doesn't automatically sync and deploy a newly registered app.
+   You can click the app to view additional details about the deployment and the Git repository on which it's based.
 
 2. Use the Argo CD CLI to perform a manual first sync of your registered app against your Git repository.
 
@@ -126,18 +126,18 @@ A fundamental component of GitOps, and thus APIOps, is that because your Git rep
 
 ## Configure your API gateway with Traffic Policies
 
-The [Traffic Policy module](/gateway/traffic-policy/) can be used alongside the Kubernetes Gateway API.
-This lets you place all your Traffic Policy actions into a single `NgrokTrafficPolicy` CRD and control your ngrok-powered API gateway with an APIOps workflow using version-controlled, declarative manifests.
+You can use the [Traffic Policy module](/gateway/traffic-policy/) alongside the Kubernetes Gateway API.
+This lets you place all your Traffic Policy actions into a single `TrafficPolicy` resource and control your ngrok-powered API gateway with an APIOps workflow using version-controlled, declarative manifests.
 
 The project includes a basic example in [`traffic-policy.yaml`](https://github.com/ngrok-samples/apiops-demo/blob/main/traffic-policy.yaml).
-The steps below add rate limiting with the [`rate-limit` action](/gateway/traffic-policy/actions/rate-limit), a common first step in protecting an API from abuse.
+The following steps add rate limiting with the [`rate-limit` action](/gateway/traffic-policy/actions/rate-limit), a common first step in protecting an API from abuse.
 
 1. In your fork of the demo API project, create a new file called `rate-limiting.yaml`.
    Open the file and add the following YAML:
 
    ```yaml
-   kind: NgrokTrafficPolicy
-   apiVersion: ngrok.k8s.ngrok.com/v1alpha1
+   kind: TrafficPolicy
+   apiVersion: ngrok.com/v1
    metadata:
      name: traffic-policy-rate-limiting
    spec:
@@ -156,7 +156,7 @@ The steps below add rate limiting with the [`rate-limit` action](/gateway/traffi
 
    This example policy includes a low limit for demonstration purposes, but you can change the `capacity` value to your needs in production.
 
-2. Insert the YAML below into the `HTTPRoute` in your `deployment.yaml`.
+2. Insert the following YAML into the `HTTPRoute` in your `deployment.yaml`.
 
    This defines a filter that runs during the request or response lifecycle, letting you inject policy into all traffic arriving at your API through your ngrok API gateway.
 
@@ -181,8 +181,8 @@ The steps below add rate limiting with the [`rate-limit` action](/gateway/traffi
           filters:
             - type: ExtensionRef
               extensionRef:
-                group: ngrok.k8s.ngrok.com
-                kind: NgrokTrafficPolicy
+                group: ngrok.com
+                kind: TrafficPolicy
                 name: traffic-policy-rate-limiting
           backendRefs:
             - name: apiops-demo-service
@@ -191,7 +191,7 @@ The steps below add rate limiting with the [`rate-limit` action](/gateway/traffi
    ```
 
 3. Add, commit, and push this change to your Git repository.
-   Argo CD will auto sync and reconcile the deployed state with the changes to the `NgrokTrafficPolicy` CRD and `HTTPRoute`.
+   Argo CD will auto sync and reconcile the deployed state with the changes to the `TrafficPolicy` resource and `HTTPRoute`.
    Once the ngrok Kubernetes Operator picks up those changes, it will push them, and you can verify them directly in your [ngrok dashboard](https://dashboard.ngrok.com/endpoints).
 
 4. Optionally, test your new rate limiting policy by `curl`-ing your API in a quick loop.
@@ -211,7 +211,7 @@ The steps below add rate limiting with the [`rate-limit` action](/gateway/traffi
 You've now built a proof of concept for deploying an API to production using ngrok and Argo CD.
 You can use this combination to deploy real-world APIs behind a production-grade gateway without complex configuration or extra external infrastructure.
 
-In a real-world deployment, you would also integrate your Git repository with a proper CI/CD pipeline, which would run tests for security, governance, and code quality.
+In a real-world deployment, you'd also integrate your Git repository with a proper CI/CD pipeline, which would run tests for security, governance, and code quality.
 By only merging changes that pass your CI/CD pipeline, you can better guarantee the production-readiness of your API.
 
 For more Traffic Policy options, see the [Auth0 JWT integration](/integrations/jwt-validation/auth0/) and the [Traffic Policy docs](/gateway/traffic-policy/) for the full list of actions and syntax.

@@ -20,11 +20,6 @@ Did Vale send you here because of a style issue in your docs PR?
 See the [Vale rules](#vale-rules) section for more information about how to resolve it.
 </Info>
 
-## LLM skill files
-
-The [`.skills` directory](https://github.com/ngrok/ngrok-docs/tree/main/.skills) contains skill files for various documentation tasks.
-When writing or editing docs, you can provide these files as context to the LLM of your choice to help standardize the style and ensure your work conforms to the style guide.
-
 ## Voice, tone, and style
 
 ### Basics
@@ -44,14 +39,42 @@ Target 8th-grade-level English.
 *Favor "A does B" instead of "A will do B."*
 </Tip>
 
-As a general rule, always maintain present tense throughout documentation. 
-When you slip into future tense in procedural guides, or when describing the order in which events take place with the software, you risk the reader losing track of what's supposed to happen and when.
+Use present tense in procedural guides and when describing the order in which events take place with the software.
+Future tense there makes the timing muddy, and the reader can lose track of what's supposed to happen and when.
 
 - ✅ Navigate to **Endpoints** and click **Add New**. 
 On the screen that follows, choose your binding and protocol then click **Confirm**.
 - ❌ Navigate to **Endpoints** and click **Add New**. 
 Then there will be another screen where you'll be able to choose your binding and protocol.
-    - *[When? Immediately, or at some later time?]*
+    - *[When?
+      Immediately, or at some later time?]*
+
+This rule targets one problem: "will" making the order of steps or events unclear.
+It isn't a ban on "will," "you'll," or "should."
+Leave the following cases alone, because rewriting them into present tense makes them read stiffer and sometimes changes what they mean:
+
+- **Expected results:** "You should see" and "you'll see" after a command or action tell the reader what to check.
+"Should" isn't future tense, and dropping it turns a check into a flat claim that reads as wrong when the reader's output differs.
+- **Conditionals:** An "if" or "when" clause already makes the timing clear, so "will" can describe the result.
+- **Requirements:** "You'll need to" or "you need to" both work, so don't change one to the other or to a bare command.
+- **Real future events:** A scheduled deprecation, an expiring certificate, or something the reader learns later in the guide.
+
+For example:
+
+- ✅ Run the command.
+You should see the new URL in the output.
+- ❌ Run the command.
+You see the new URL in the output.
+    - *[Reads like a statement of fact instead of a check.
+      "Should" is doing real work here.]*
+- ✅ If you're logged into the 1Password app, you'll see a permission request.
+Otherwise, you'll need to authenticate first.
+- ❌ If you're logged into the 1Password app, the app shows you a permission request.
+Otherwise, authenticate first, then you see the request.
+    - *[The conditional already says when.
+      Forcing present tense makes it clunky.]*
+
+When in doubt, keep the original wording.
 
 ### Write to "you" the reader
 
@@ -64,7 +87,7 @@ Always frame documentation in terms of "you" the reader and what actions "you" n
 Avoid mentions of "we" or "us" as in the company / docs writers. 
 The reader doesn't care about us—they have problems and they want to know how our product solves them. 
 
-Similarly, avoid "let's" as in "let's start by installing the Agent CLI"—"we" the writers are not involved in the process that the reader is going through.
+Similarly, avoid "let's" as in "let's start by installing the CLI"—"we" the writers are not involved in the process that the reader is going through.
 
 - ✅ This guide shows you how to configure ngrok to run with X and Y third-party platforms.
 - ❌ In this guide we'll look at how to configure ngrok…
@@ -96,10 +119,11 @@ The imperative mood describes commands and actions.
 Much of our documentation is procedural, meaning it consists of a series of actions the user must take to accomplish their goal. 
 Writing in the imperative mood is the simplest and most straightforward way to describe procedural steps.
 
-- ✅ Go to **Settings > Advanced** and click **Configure**.
-- ❌ You should go to **Settings > Advanced** and there will be an option there called **Configure.** 
+- ✅ Go to **Settings** → **Advanced** and click **Configure**.
+- ❌ You should go to **Settings** → **Advanced** and there will be an option there called **Configure.** 
 
-    *[I "should" or I "must"? Are you actually instructing me to click on Configure or not?]*
+    *[I "should" or I "must"?
+    Are you actually instructing me to click on Configure or not?]*
 
 ## Best practices
 
@@ -115,72 +139,175 @@ This makes it much easier to do line-by-line reviews on GitHub.
 It also prevents contributors from adding arbitrary line-wrapping breaks in the middle of sentences, which (along with complicating the review process) can lead to a poor experience for others who may be using different window sizes or screen resolutions. 
 (If you're inclined to add line-wrapping breaks to your Markdown, please configure your IDE to automatically wrap text for you instead.)
 
-Consider reviewing a paragraph like this on GH:
+Consider reviewing a paragraph like this on GitHub:
 
-> `1` A Domain's primary responsibility is to enable you to create [public endpoints](https://ngrok.com/docs/endpoints/public-endpoints/) with a hostname matching the domain. These are called "matching endpoints". For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
+> `1` A Domain's primary responsibility is to enable you to create [public endpoints](/gateway/endpoints/public-endpoints) with a hostname matching the domain.
+> These are called "matching endpoints".
+> For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
 > 
 
 - ❌ This can be annoying to add suggestions to—I really want to put that period inside of the quotes in that second sentence, but because it's all on one line, I have to leave a suggestion for the entire paragraph just to propose this tiny fix. 
-And if I need to make multiple suggestions elsewhere in the paragraph, it becomes difficult to track what's changed in the GH UI.
+And if I need to make multiple suggestions elsewhere in the paragraph, it becomes difficult to track what's changed in the GitHub UI.
 
 Compare with this style:
 
-> `1` A Domain's primary responsibility is to enable you to create [public endpoints](https://ngrok.com/docs/endpoints/public-endpoints/) with a hostname matching the domain. 
+> `1` A Domain's primary responsibility is to enable you to create [public endpoints](/gateway/endpoints/public-endpoints) with a hostname matching the domain. 
 `2` These are called "matching endpoints". 
 `3` For example, after you create the Domain app.example.com, you can create the Endpoint https://app.example.com.
 > 
 
 - ✅ Now I can suggest changing sentence 2 to `These are called "matching endpoints."` without having to touch the rest of the sentences in the paragraph.
 
-### Don't create nested numbered lists
+### Don't put numbered lists inside steps
 
-If your doc is a procedural guide with a set of steps outlined in the headers, avoid creating additional numbered lists within the steps—it becomes increasingly difficult for the reader to keep track of where they are as you subdivide the steps this way. 
-If you find yourself doing this, consider:
+In a `<Steps>` component, the steps are the only numbered list.
+Never put a numbered list inside a `<Step>`: the reader loses track of which number belongs to which level.
 
-- are you being too granular with your steps (unnecessarily holding the user's hand through every single interaction)?
-- are these sub-steps actually "primary" steps that need to be separated out?
-- should these sub-steps instead have sub-headers (h3 and beyond) to delineate them?
-- do they all really need to be ordered lists, or would an unordered list work just as well for some?
+- If the sub-steps happen in order, write each one as its own short paragraph.
+- If the order doesn't matter, such as the values to collect or what a policy does, use a bulleted list.
+- If a sub-step needs its own heading, make it its own `<Step>`.
 
-- ❌ 2. Installation and setup
-    1. Open a new terminal window
-    2. Run `this command` 
-    3. Enter the following config details:
-          1. project name: whatever you prefer
-          2. domain: your reserved domain
-          3. endpoint type: agent or cloud
-    4. Press Enter to continue.
+- ❌ Numbered sub-steps inside a step:
 
-- ✅ 2. Installation and setup
-    In a new terminal window, run `this command` and enter the following config details:
-    
-        - project name: whatever you prefer
-        - domain: your reserved domain
-        - endpoint type: agent or cloud
-    Then press Enter to continue.
+  ```mdx
+  <Step title="Create the prompt">
+    1. Open **Prompts** and click **Create prompt**.
+    2. Enter a **Name**.
+    3. Click **Create prompt**.
+  </Step>
+  ```
+
+- ✅ One paragraph per sub-step:
+
+  ```mdx
+  <Step title="Create the prompt">
+    Open **Prompts** and click **Create prompt**.
+
+    Enter a **Name**.
+
+    Click **Create prompt**.
+  </Step>
+  ```
+
+### Callouts
+
+Pick the callout type by what happens if the reader skips it:
+
+- `<Danger>`: something is destroyed or can't be undone, such as a permanent deletion.
+- `<Warning>`: something breaks, leaks, misbehaves silently, or is deprecated.
+- `<Info>`: plan requirements, early access, and what a product does or doesn't support.
+- `<Tip>`: optional advice, shortcuts, and alternatives.
+- `<Note>`: neutral facts and prerequisites that don't fit the types above.
+
+Don't write a bold **Note:** or **Warning:** prefix in prose.
+Use the component instead.
+
+Don't open a callout with bold intro text, such as **Troubleshooting:** or **Prerequisite**.
+Most callouts don't need a heading, so start with the sentence itself.
+If one does, use the `title` attribute, such as `<Tip title="Custom domains within ngrok">`.
+
+Don't indent the text inside a callout.
+Put it at the same indentation as the opening and closing tags.
+Don't add blank lines right after the opening tag or right before the closing tag.
+
+- ❌ Indented text:
+
+```mdx
+<Note>
+  Custom domains are only available on the Pay-as-you-go plan.
+</Note>
+```
+
+- ✅ Text aligned with the tags:
+
+```mdx
+<Info>
+Custom domains are only available on the Pay-as-you-go plan.
+</Info>
+```
+
+### Placeholders
+
+<Tip>
+*Favor `YOUR_API_KEY` instead of `<API_KEY>`, `$API_KEY`, `{API_KEY}`, or `your-api-key`.*
+</Tip>
+
+When a code sample or command needs a value from the reader, write the placeholder in uppercase snake case with nothing around it.
+Add the `YOUR_` prefix only when the value belongs to the reader, such as their API key, domain, or port.
+Leave it off for values that belong to someone or something else, such as `CLIENT_IP`, `FRIEND_IP`, or `NGROK_PRINCIPAL_ARN`.
+In prose, put the placeholder in inline code and tell the reader where the value comes from.
+
+- ✅ `ngrok config add-authtoken YOUR_AUTHTOKEN`
+- ❌ `ngrok config add-authtoken <AUTHTOKEN>`
+    - *[In a shell, `<` and `>` are redirects, so pasting this as-is fails with a confusing error.]*
+- ❌ `curl https://$NGROK_DOMAIN/api`
+    - *[If the reader never set `NGROK_DOMAIN`, the shell silently expands it to nothing.]*
+- ❌ `"client_secret": "your_client_secret_here"`
+    - *[Lowercase placeholders look like real values and are easy to miss.]*
+
+Use the same name for the same value everywhere on a page, including the prose that tells the reader to replace it.
+
+A few cases aren't placeholders, so leave them alone:
+
+- **Credentials in environment variables:** If the page tells the reader to run `export NGROK_API_KEY=YOUR_API_KEY`, later commands can use `$NGROK_API_KEY`, which keeps the secret out of shell history.
+Don't do this for anything else.
+Put an ordinary value like a region, domain, or ID straight into the command as a placeholder, not into a shell variable the reader has to set first.
+- **Format notation:** Angle brackets are fine when prose describes the shape of a value rather than giving a command to paste, such as `localhost:<port>` or `<scheme>://<service>.<namespace>`.
+- **Traffic Policy interpolation:** `${...}` in Traffic Policy is CEL syntax, not a placeholder.
+- **Sample output and runtime text:** Don't change values in an API response, CLI output, or error message, because readers compare them with what they see.
 
 ## Grammar and mechanics
 
 ### Abbreviations and acronyms
 
-If there's a chance your reader won't recognize an abbreviation or acronym, spell if out the first time you mention it on the page. 
+If there's a chance your reader won't recognize an abbreviation or acronym, spell it out the first time you mention it on the page. 
 Then use the short version for all other references. 
 If the acronym is well known (like API or HTML), don't spell it out.
 
 ### Contractions
 
-They're great! 
+Use them.
 Don't be afraid to use them—they make your text more friendly and informal (in a good way). 
 
 - ✅ "If you're interested in using feature x…"
 - ❌ "If you are interested in using feature x…"
 
+### Bold list labels
+
+When a list item starts with a bold label, end the label with a colon inside the bold.
+Don't separate the label from its text with a hyphen or dash.
+
+- ✅ `- **Protocols:** Agent Endpoints support all endpoint protocols.`
+- ❌ `- **Protocols** - Agent Endpoints support all endpoint protocols.`
+- ❌ `- **Protocols**—Agent Endpoints support all endpoint protocols.`
+
 ### Listing steps
 
-Sometimes you need to add steps to a doc to guide a user through a process. 
-We don't currently have a Steps component, so for now just add the number of the step to the heading.
+Sometimes you need to add steps to a doc to guide a user through a process.
+Use the `<Steps>` and `<Step>` components for tutorials and other procedures where each step needs its own titled heading.
+Set `titleSize` to the heading level the steps sit at, so step titles appear in the table of contents and get anchor links.
+For a short procedure whose steps don't need headings, such as a few clicks in the dashboard, use a numbered Markdown list.
+Convert numbered headings to `<Steps>`, but leave numbered lists as lists.
+Don't nest a numbered list inside a `<Step>`; see [Don't put numbered lists inside steps](#don’t-put-numbered-lists-inside-steps).
 
-- ✅ `## 1. Do the first thing`
+````mdx
+<Steps titleSize="h2">
+  <Step title="Do the first thing">
+    Run this command:
+
+    ```bash
+    ngrok http 8080
+    ```
+  </Step>
+
+  <Step title="Do the second thing">
+    Open the URL in your browser.
+  </Step>
+</Steps>
+````
+
+- ✅ `<Step title="Do the first thing">`
+- ❌ `## 1. Do the first thing`
 - ❌ `## **Step 1** - Do the first thing`
 
 ### Titles and headings
@@ -190,33 +317,41 @@ Use title case for titles (the `h1` on the page):
 - ✅ `title: Getting Started with Cloud Endpoints`
 - ❌ `title: Getting started with cloud endpoints`
 
-<Error>
-‼️ Do not use an `h1` / `#` tag to add a title to the page—use the `title` meta prop:
+Keep articles, conjunctions, short prepositions, "is", and "such as" lowercase unless they start the title, such as "a", "and", "for", "is", "of", "the", and "with".
 
-```yaml
----
-✅ title: Title Example
----
-```
+- ✅ `title: What is ngrok?`
+- ❌ `title: What Is ngrok?`
 
-❌ `# Title Example`
+Use title case for `sidebarTitle` too.
+Only set `sidebarTitle` when it differs from `title`, such as a shorter label.
 
-Use sentence case for all other headers on the page (`h2`-`h6`):
+- ✅ `sidebarTitle: Pay with Credits`
+- ❌ `sidebarTitle: Pay with credits`
 
-- ✅ `## Installation and setup`
-- ❌ `## Installation And Setup`
-</Error>
+Make every `title` make sense on its own, because search results and AI answers show it without the sidebar around it.
+Name the product and the task, and put a short name in `sidebarTitle` if the sidebar needs one:
+
+- ✅ `title: Use Cursor with the AI Gateway` and `sidebarTitle: Cursor`
+- ❌ `title: Cursor`
+
+Don't use an `h1` (`#`) heading to add a title to the page.
+Use the `title` frontmatter field instead:
+
+- ✅ `title: Title Example`
+- ❌ `# Title Example`
+
+Use sentence case for all other headings on the page (`h2`-`h6`), as described in [Heading capitalization](#heading-capitalization).
 
 ### Screenshots
 
 ✋ **Avoid screenshots.** 
-When screenshots go out of the date, they create a frustrating user experience. 
+When screenshots go out of date, they create a frustrating user experience. 
 Though they can be necessary, as much as possible we should avoid them in the following cases:
 
-- 💻 **Screenshots of UI for companies/services outside of ngrok**
+- **Screenshots of UI for companies/services outside of ngrok**
     - Example: Don't rely heavily on screenshots of the AWS dashboard. 
     If their UI changes, they will not update us, and our screenshots will be wrong.
-- :ngrok: **Screenshots of our Dashboard UI**
+- **Screenshots of our dashboard UI**
     - As a startup, we change our UI quickly and frequently. 
     The dashboard team can't be expected to let docs know every time they make a change, so the odds of screenshots going out of date are high.
 
@@ -254,31 +389,23 @@ To refer to a button, use the button's label.
 - ✅ Click **Yes.**
 - ❌ Click the "Yes" button.
 
-Don't use directional language (*above, to the left,* etc.) to orient the reader. 
+Don't use directional language, such as *above* or *to the left*, to orient the reader. 
 These words won't generally make sense when a screen reader is being used. 
-If a UI element is hard to find, provide a screenshot.
+If a UI element is hard to find, name the page or menu it's on instead.
 
 - ✅ Click **Menu.**
 - ❌ In the top right corner, click the icon with the horizontal lines to open the menu.
 
 ## Vale rules
 
-<Tip>
-You can provide the [Vale Style Rules skill file](https://github.com/ngrok/ngrok-docs/tree/main/.skills/vale-style-rules.md) as context to an LLM to help you resolve Vale warnings and errors more efficiently.
-</Tip>
-
 The following sections document all Vale rules used in the ngrok documentation. 
 Vale is a prose linter that helps maintain consistency and quality across documentation.
 
-You can run vale locally with `pnpm run vale` to check your changes for style issues.
-Vale also runs automatically as part of our CI pipeline when you submit a pull request, and it will leave comments on your PR with any style issues it finds.
+You can run Vale locally with `pnpm run vale` to check your changes for style issues.
+Vale also runs on every pull request and annotates the changed files with any issues it finds.
 
-<Tip>
-Warnings versus errors:
-
-- ❌ Errors flag critical style issues that must be addressed before merging. There should be no exceptions or false positives.
-- ⚠️ Warnings flag style issues that are not critical but should be addressed for consistency. There may occasionally be exceptions or false positives.
-</Tip>
+Every rule is an error.
+CI fails a PR if any file it changes has a Vale finding, so fix every finding before you merge.
 
 ### Time format (AM/PM)
 
@@ -322,13 +449,30 @@ Do not use numeric formats or day-first formats.
 ### Description field required
 
 Every document must include a `description` field in the frontmatter. 
-The description should be approximately 150 characters long and end with a period.
+The description should be 150 characters or fewer, ideally between 120 and 150, and end with a period.
+Search engines show it in results, and shorter descriptions get flagged as too short.
+The page doesn't display it, so the first sentence of the body can cover the same ground.
 
-- 
+Write the description so it works with the rest of the page:
+
+- **Write a complete, plain sentence.**
+  Start with a verb, like "Learn how to…" or "Call…", or with "These examples show…".
+  Don't write a noun phrase like "Example requests and configuration that…".
+- **Keep lists short.**
+  Name two or three things at most, and don't nest one list inside another.
+- **Say what the reader gets from the page.**
+  Mention only what the page actually covers, in words a reader new to the product would understand.
+
 ```yaml
 ---
 title: Getting Started
 ✅ description: Learn how to get started with ngrok and create your first tunnel.
+---
+
+---
+title: SDK Integration
+✅ description: Learn about the official and third-party SDKs supported by ngrok.ai and how to connect each one to the AI Gateway.
+❌ description: See which official and third-party SDKs work with the ngrok AI Gateway, what each supports, and how to call models from different providers.
 ---
 
 ---
@@ -374,6 +518,15 @@ Speak directly to the reader using "you" instead.
 - ❌ Let's configure the settings.
 - ❌ Our application will receive the request.
 
+First person is fine where it mirrors what readers type into a search engine:
+
+- **Headings:** FAQ-style questions can use the reader's own words, such as `### Can I use ngrok on Starlink?` or `### Do I need a static IP address?`.
+Vale doesn't check headings for first-person pronouns.
+- **Quoted search queries:** You can quote a query in body text, such as `a "what is my IP" website`.
+Vale ignores first-person pronouns inside double quotes.
+
+Outside of headings and quotes, keep speaking to "you."
+
 ### Gender-neutral pronouns
 
 Don't use gender-specific pronouns like "he/she" or "s/he". 
@@ -394,6 +547,15 @@ Capitalize the first word and proper nouns (such as ngrok-specific terms) only.
 - ❌ Getting Started With Ngrok
 - ❌ Configure Your API Key
 - ❌ Using traffic policies
+
+### Page title capitalization
+
+The frontmatter `title` uses title case.
+Vale flags any lowercase word in the title other than short articles, conjunctions, and prepositions, and lowercase names like ngrok.
+See [Titles and headings](#titles-and-headings) for the full rule.
+
+- ✅ `title: Getting Started with Cloud Endpoints`
+- ❌ `title: Getting started with Cloud Endpoints`
 
 ### Heading punctuation
 
@@ -473,6 +635,24 @@ Use exactly one space after sentence-ending punctuation (period, question mark, 
 - ✅ This is a sentence. This is another sentence.
 - ❌ This is a sentence.  This is another sentence. (two spaces)
 - ❌ This is a sentence.This is another sentence. (no space)
+
+### UI text in bold
+
+Put the names of buttons, links, tabs, menus, and other UI elements in bold, not in quotes.
+See [Formatting names of elements](#formatting-names-of-elements).
+
+- ✅ Click **Save**.
+- ❌ Click "Save".
+- ❌ Select the "Advanced" tab.
+
+### Word list
+
+Vale replaces common nonstandard terms with the ones in the [Google developer documentation word list](https://developers.google.com/style/word-list).
+
+- ✅ email, filename, checkbox, Wi-Fi
+- ❌ e-mail, file name, check box, WiFi
+- ✅ To install the CLI, run this command.
+- ❌ In order to install the CLI, run this command.
 
 ### American spelling
 

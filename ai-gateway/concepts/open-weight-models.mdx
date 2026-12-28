@@ -1,0 +1,115 @@
+---
+title: Open-Weight Models
+description: Learn what open-weight means, how open-weight models behave in the ngrok AI Gateway, and which models in the catalog are open-weight.
+---
+
+An open-weight model is one whose author publishes the trained weights for anyone to download.
+You can call it through a hosted provider, like any other model, or run the same weights on your own hardware.
+
+## What open-weight means
+
+The weights are the parameters a model learns during training.
+With a closed model, such as GPT-5.5 or Claude, only the author and its partners can run the weights, so you can only reach the model through their APIs.
+With an open-weight model, the author releases the weights under a license, and any provider or person can serve them.
+
+Open-weight isn't the same as open source.
+Authors often publish the weights without the training data or training code.
+Licenses also differ: some, like Apache 2.0 and MIT, allow almost any use, while others, like the Llama Community License, add conditions.
+Check the license on the author's model card before you use a model commercially or fine-tune it.
+
+## What it means in the AI Gateway
+
+You send requests to open-weight models the same way you send them to closed models.
+Being open-weight changes where the model can run:
+
+- **More than one provider can serve it.**
+  When several providers in the [model catalog](/ai-gateway/reference/model-catalog) serve the same model, the gateway can [fail over](/ai-gateway/guides/configure-fallback-models) between them.
+  Use a `provider:model` prefix to keep requests on one provider.
+- **You can run it yourself.**
+  Serve the weights with a tool like Ollama or vLLM, then [add it as a custom provider](/ai-gateway/guides/use-a-model-you-run-yourself).
+  Your apps call it through the same gateway endpoint and access keys as your hosted models.
+- **You can mix self-hosted and hosted copies.**
+  List your own server first and a hosted provider as a fallback, so requests keep working when your server is down.
+
+For example, this request tries GPT-OSS 20B on your own Ollama server first, then on Groq:
+
+```json
+{
+  "model": "ollama:gpt-oss:20b",
+  "models": ["groq:openai/gpt-oss-20b"],
+  "messages": [{"role": "user", "content": "Hello"}]
+}
+```
+
+## Open-weight models in the catalog
+
+These models in the [model catalog](/ai-gateway/reference/model-catalog) are open-weight.
+Faster variants, such as `-highspeed` and `-fast` models, serve the published weights of their base model, so they're listed too.
+Provider-only models, such as GLM-5.3-FlashX, GLM-5-Turbo, and the Qwen Flash, Plus, and Max tiers, don't have published weights.
+
+| Author | Model IDs | Providers |
+|--------|-----------|-----------|
+| OpenAI | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` | Groq, Amazon Bedrock, LLM API |
+| OpenAI | `openai/gpt-oss-safeguard-20b` | Groq |
+| Meta | `meta-llama/llama-prompt-guard-2-86m`, `meta-llama/llama-prompt-guard-2-22m` | Groq |
+| Meta | `meta-llama/llama-4-maverick-17b-instruct`, `meta-llama/llama-4-scout-17b-instruct`, `meta-llama/llama-3.3-70b-instruct`, `meta-llama/llama-3.1-70b-instruct`, `meta-llama/llama-3.1-8b-instruct` | LLM API |
+| Meta | `meta-llama/llama-4-maverick-17b-128e-instruct-fp8`, `meta-llama/llama-4-scout-17b-16e-instruct` | Novita AI |
+| Google | `google/gemma-4-31b-it`, `google/gemma-4-26b-a4b-it` | Google, Amazon Bedrock, LLM API |
+| Google | `google/gemma-3-12b-it` | Novita AI |
+| DeepSeek | `deepseek/deepseek-v4-pro` | DeepSeek, QwenCloud, Tencent TokenHub, LLM API, Novita AI |
+| DeepSeek | `deepseek/deepseek-v4-flash` | DeepSeek, Tencent TokenHub, LLM API |
+| DeepSeek | `deepseek/deepseek-v4-flash-0731` | LLM API, Novita AI |
+| DeepSeek | `deepseek/deepseek-v4.1-flash` | QwenCloud, Morph, Novita AI |
+| DeepSeek | `deepseek/deepseek-r1-0528`, `deepseek/deepseek-v3`, `deepseek/deepseek-r1-turbo`, `deepseek/deepseek-v4-pro-0813` | Novita AI |
+| DeepSeek | `deepseek/deepseek-v4.1-flash-1017` | LLM API, Morph, Novita AI |
+| DeepSeek | `deepseek/deepseek-v4.1-flash-1017-fast` | LLM API |
+| DeepSeek | `deepseek/deepseek-flash` | DeepSeek, QwenCloud, Tencent TokenHub, LLM API |
+| Alibaba Qwen | `qwen/qwen3.8-2.4t-a95b` | QwenCloud, Novita AI |
+| Alibaba Qwen | `qwen/qwen3.8-27b`, `qwen/qwen3-vl-30b-a3b-instruct` | LLM API, Novita AI |
+| Alibaba Qwen | `qwen/qwen3.6-35b-a3b`, `qwen/qwen3.6-27b`, `qwen/qwen3.5-397b-a17b`, `qwen/qwen3.5-122b-a10b`, `qwen/qwen3.5-35b-a3b`, `qwen/qwen3.5-27b` | Novita AI |
+| Alibaba Qwen | `qwen/qwen3-coder-30b-a3b-instruct` | Amazon Bedrock, LLM API |
+| Alibaba Qwen | `qwen/qwen3-235b-a22b-instruct-2507`, `qwen/qwen3-235b-a22b-fp8`, `qwen/qwen3-30b-a3b-instruct-2507`, `qwen/qwen3.8-flash-next`, `qwen/qwen3.5-9b`, `qwen/qwen3-coder-next` | LLM API |
+| Alibaba Qwen | `qwen/qwen3-32b` | Amazon Bedrock |
+| Moonshot AI | `moonshotai/kimi-k3`, `moonshotai/kimi-k3.1-pro` | Moonshot AI, QwenCloud, Tencent TokenHub, LLM API, Morph, Novita AI |
+| Moonshot AI | `moonshotai/kimi-k2.7-code`, `moonshotai/kimi-k2.6`, `moonshotai/kimi-k3.1-pro-highspeed` | Moonshot AI, Tencent TokenHub, LLM API, Novita AI |
+| Moonshot AI | `moonshotai/kimi-k2.5` | Amazon Bedrock, LLM API, Novita AI |
+| Moonshot AI | `moonshotai/kimi-k2-0905`, `moonshotai/kimi-k2-instruct` | Novita AI |
+| Moonshot AI | `moonshotai/kimi-k3-fast` | Morph |
+| Moonshot AI | `moonshotai/kimi-k2.7-code-highspeed` | Moonshot AI, Tencent TokenHub, LLM API |
+| Z.ai | `z-ai/glm-5.3` | Z.ai, Mistral AI, QwenCloud, Tencent TokenHub, LLM API, Morph, Novita AI |
+| Z.ai | `z-ai/glm-5.2` | Z.ai, QwenCloud, Tencent TokenHub, LLM API, Morph, Novita AI |
+| Z.ai | `z-ai/glm-5.3-flash` | Z.ai, Tencent TokenHub, LLM API, Morph, Novita AI |
+| Z.ai | `z-ai/glm-5`, `z-ai/glm-4.7` | Z.ai, Amazon Bedrock, LLM API, Novita AI |
+| Z.ai | `z-ai/glm-5.1`, `z-ai/glm-4.6`, `z-ai/glm-4.5-air` | Z.ai, LLM API, Novita AI |
+| Z.ai | `z-ai/glm-4.5`, `z-ai/glm-image`, `z-ai/glm-4.5-airx`, `z-ai/glm-4.5-x`, `z-ai/glm-4-32b-0414-128k` | Z.ai, LLM API |
+| Z.ai | `z-ai/glm-4.7-flash` | Z.ai, Amazon Bedrock, Novita AI |
+| Z.ai | `z-ai/glm-4.6v`, `z-ai/glm-4.5v` | LLM API, Novita AI |
+| Z.ai | `z-ai/cogview-4` | LLM API |
+| MiniMax | `minimax/minimax-m3` | MiniMax, Tencent TokenHub, LLM API, Novita AI |
+| MiniMax | `minimax/minimax-m3.1-flash` | MiniMax, LLM API, Novita AI |
+| MiniMax | `minimax/minimax-m2.7` | LLM API, Novita AI |
+| MiniMax | `minimax/minimax-m2.5` | Amazon Bedrock, LLM API, Novita AI |
+| MiniMax | `minimax/minimax-m2.1`, `minimax/minimax-m2` | Amazon Bedrock, LLM API |
+| MiniMax | `minimax/minimax-m2.7-highspeed` | Novita AI |
+| MiniMax | `minimax/minimax-m2.5-highspeed`, `minimax/minimax-text-01` | LLM API |
+| Xiaomi | `xiaomi/mimo-v2.6-pro`, `xiaomi/mimo-v2.6-flash` | Tencent TokenHub, LLM API, Novita AI |
+| Tencent | `tencent/hy4`, `tencent/hy3` | Tencent TokenHub, Novita AI |
+| Tencent | `tencent/hy4-preview`, `tencent/hy-mt2-pro`, `tencent/hy-mt2-plus`, `tencent/hy-mt2-lite` | Tencent TokenHub |
+| Tencent | `tencent/hy4-flash` | Tencent TokenHub, LLM API, Novita AI |
+| StepFun | `stepfun/step-5-preview` | Tencent TokenHub, Novita AI |
+| StepFun | `stepfun/step-3.7-flash` | Novita AI |
+| Baichuan | `baichuan/baichuan-m2-32b` | Novita AI |
+| inclusionAI | `inclusionai/ling-3.0-flash`, `inclusionai/ling-3.0-flash-fin`, `inclusionai/ling-3.0-flash-sante`, `inclusionai/ling-3.0-flash-vl`, `inclusionai/ling-3.1-flash` | Novita AI |
+| Liquid AI | `liquid/lfm2.5-24b-a2b`, `liquid/lfm3-1.7b`, `liquid/lfm3-audio-2b`, `liquid/lfm3-omni-2b`, `liquid/lfm3-vl-2b` | Liquid AI |
+| Mistral AI | `mistral/mistral-small-2603`, `mistral/ministral-14b-2512`, `mistral/ministral-8b-2512` | LLM API |
+| Mistral AI | `mistral/ministral-3b-2512` | Amazon Bedrock, LLM API |
+| PaddlePaddle | `paddlepaddle/paddleocr-vl` | Novita AI |
+| Thinking Machines Lab | `thinkingmachines/inkling-2-small` | LLM API |
+| Zyphra | `zyphra/zaya1-8b` | LLM API |
+
+## Next steps
+
+- [Models](/ai-gateway/concepts/models): How the gateway names and resolves models
+- [Use a model you run yourself](/ai-gateway/guides/use-a-model-you-run-yourself): Connect Ollama, vLLM, or LM Studio
+- [Serving models at scale with vLLM](https://ngrok.com/blog/vllm): How vLLM keeps GPUs busy when it serves open-weight models
+- [Configure fallback models](/ai-gateway/guides/configure-fallback-models): Try another model when the first one fails
