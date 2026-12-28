@@ -4,25 +4,27 @@ sidebarTitle: Pooling
 description: Turn on endpoint pooling for each kind of ngrok Kubernetes Operator resource without accidentally pooling with endpoints you started elsewhere.
 ---
 
-Endpoint pooling is the concept of creating two or more endpoints that share the same URL and have pooling enabled (if you don't enable pooling for an endpoint it cannot have the same URL as another endpoint).
+Endpoint pooling is the concept of creating two or more endpoints that share the same URL and have pooling enabled (if you don't enable pooling for an endpoint it can't have the same URL as another endpoint).
 The [endpoint pooling page](/gateway/endpoints/endpoint-pooling/) goes over concepts and details of pooling in more depth.
 This guide focuses on how to use and configure endpoint pooling while using the ngrok Kubernetes Operator.
 
-Note that while endpoint pooling is supported by the ngrok Kubernetes Operator, endpoint pools are not specific to the environment in which they were created.
-This means that you can pool endpoints created with the Kubernetes Operator with endpoints started using the CLI or any other agent. This is a powerful and important concept to keep in mind to avoid unwanted pooling.
+Note that while the ngrok Kubernetes Operator supports endpoint pooling, endpoint pools aren't specific to the environment in which they were created.
+This means that you can pool endpoints created with the Kubernetes Operator with endpoints started using the CLI or any other ngrok agent.
+This is a powerful and important concept to keep in mind to avoid unwanted pooling.
 
 <Note>
-Pooling must be enabled by all endpoints that share the same URL. Any attempt to create a pooled endpoint for a URL already in-use by a non-pooled endpoint will fail.
-Similarly, any endpoint attempting to create an endpoint that does not enable pooling and uses a URL that is already in-use by one or more endpoints with pooling enabled will fail.
+All endpoints that share the same URL must enable pooling.
+Any attempt to create a pooled endpoint for a URL already in use by a non-pooled endpoint will fail.
+Similarly, any endpoint attempting to create an endpoint that doesn't enable pooling and uses a URL that is already in use by one or more endpoints with pooling enabled will fail.
 </Note>
 
-## Endpoint Pooling with `AgentEndpoints`
+## Endpoint pooling with `AgentEndpoints`
 
 Within the Kubernetes Operator, `AgentEndpoint` resources are currently **Always Pooled**.
 This means that if you create the same `AgentEndpoint` in two different Kubernetes clusters, or with a URL shared by any other type of endpoint that has pooling enabled, then they will all be part of the same pool.
 When the Kubernetes Operator creates `AgentEndpoint` resources for you by translating `Ingress` and Gateway API resources, it will prefix the generated internal `AgentEndpoint` URL with a special hash to avoid unintended pooling.
 
-## Endpoint Pooling with `CloudEndpoints`
+## Endpoint pooling with `CloudEndpoints`
 
 `CloudEndpoint` resources default to having pooling disabled, but you can enable it with the `spec.poolingEnabled: true` field such as with the following example.
 
@@ -56,10 +58,11 @@ spec:
       name: static-response
 ```
 
-## Endpoint Pooling with `Ingresses`
+## Endpoint pooling with `Ingresses`
 
-If you are using `Ingress` resources with the Operator, you can enable endpoint pooling for an `Ingress` using the `ngrok.com/pooling-enabled: "true"` annotation.
-The endpoint this creates for the hostname is pooled: a `CloudEndpoint` with pooling enabled or, with the default `endpoints` mapping strategy, usually a public `AgentEndpoint`, which is always pooled. Other endpoints with the same URL and pooling enabled join the pool.
+If you're using `Ingress` resources with the Operator, you can enable endpoint pooling for an `Ingress` using the `ngrok.com/pooling-enabled: "true"` annotation.
+The endpoint this creates for the hostname is pooled: a `CloudEndpoint` with pooling enabled or, with the default `endpoints` mapping strategy, usually a public `AgentEndpoint`, which is always pooled.
+Other endpoints with the same URL and pooling enabled join the pool.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -87,10 +90,11 @@ spec:
 Since the Operator collapses `Ingress` resources that share the same hostname, you must make sure that all `Ingress` resources that use a given hostname use the same pooling enabled or disabled configuration.
 See the [using Ingresses guide](/gateway/k8s/guides/using-ingresses) for more information.
 
-## Endpoint Pooling with Gateway API
+## Endpoint pooling with Gateway API
 
-If you are using Gateway API for configuration, you can enable pooling using the `ngrok.com/pooling-enabled: "true"` annotation on `Gateway` resources.
-The endpoint the following `Gateway` creates for each hostname is pooled: a `CloudEndpoint` with pooling enabled or, with the default `endpoints` mapping strategy, usually a public `AgentEndpoint`, which is always pooled. Other endpoints with the same URL and pooling enabled join the pool.
+If you're using Gateway API for configuration, you can enable pooling using the `ngrok.com/pooling-enabled: "true"` annotation on `Gateway` resources.
+The endpoint the following `Gateway` creates for each hostname is pooled: a `CloudEndpoint` with pooling enabled or, with the default `endpoints` mapping strategy, usually a public `AgentEndpoint`, which is always pooled.
+Other endpoints with the same URL and pooling enabled join the pool.
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1

@@ -1,14 +1,16 @@
 ---
 title: Uninstalling the ngrok Kubernetes Operator
 sidebarTitle: Uninstall
-description: How to uninstall the ngrok Kubernetes Operator, clean up resources, and understand what happens during the process.
+description: Learn how to uninstall the ngrok Kubernetes Operator, clean up resources, and understand what happens during the process.
 ---
 
-The `ngrok-operator` Helm chart uses [finalizers](/gateway/k8s/guides/finalizers) on its custom resources to ensure proper cleanup of ngrok API resources before deletion. The chart includes a `pre-delete` helm hook that automates removing these finalizers and optionally deleting resources during uninstall.
+The `ngrok-operator` Helm chart uses [finalizers](/gateway/k8s/guides/finalizers) on its custom resources to ensure proper cleanup of ngrok API resources before deletion.
+The chart includes a `pre-delete` helm hook that automates removing these finalizers and optionally deleting resources during uninstall.
 
 ## Quick uninstall (preserves ngrok account resources)
 
-By default, uninstalling the operator **preserves** resources in your ngrok account such as Cloud Endpoints and domains. This prevents an uninstall from taking down cloud infrastructure that may be supporting a production site.
+By default, uninstalling the operator **preserves** resources in your ngrok account such as Cloud Endpoints and domains.
+This prevents an uninstall from taking down cloud infrastructure that may be supporting a production site.
 
 ```bash
 helm uninstall ngrok-operator -n ngrok-operator
@@ -20,7 +22,7 @@ When you run this command, a `pre-delete` helm hook job automatically:
 2. Waits while the operator removes the finalizer from every resource it manages
 3. Allows the helm uninstall to proceed, tearing down the operator deployment and, if bundled, the CRDs (except the [six kept `ngrok.com` CRDs](#crds-left-behind-after-uninstall))
 
-Your ngrok API resources remain in your account and can be managed through the [ngrok dashboard](https://dashboard.ngrok.com) or API.
+Your ngrok API resources remain in your account, and you can manage them through the [ngrok dashboard](https://dashboard.ngrok.com) or API.
 
 ## Cleaning up ngrok account resources
 
@@ -40,25 +42,32 @@ Now when you run `helm uninstall ngrok-operator -n ngrok-operator`, the `pre-del
 3. Allow the helm uninstall to proceed
 
 <Note title="Ingress objects are not deleted">
-The cleanup job removes finalizers from user-created `Ingress` objects but does not delete them.
-You can delete them manually afterwards if desired.
+The cleanup job removes finalizers from user-created `Ingress` objects but doesn't delete them.
+You can delete them manually afterward if desired.
 </Note>
 
 ## Recommended setup
 
 The following recommendations make uninstalling simpler and help avoid stuck resources:
 
-- **Install the operator in its own namespace** (for example, `ngrok-operator`). Keep it separate from the namespace where you create `Ingress` objects or custom resources. This way, if you delete a namespace full of resources, the operator stays running and can process the deletions.
+- **Install the operator in its own namespace** (for example, `ngrok-operator`).
+  Keep it separate from the namespace where you create `Ingress` objects or custom resources.
+  This way, if you delete a namespace full of resources, the operator stays running and can process the deletions.
 
-- **Install CRDs separately** using the `ngrok-crds` chart. This decouples CRD lifecycle from the operator. See [Separate CRD installation](#separate-crd-installation) below.
+- **Install CRDs separately** using the `ngrok-crds` chart.
+  This decouples CRD lifecycle from the operator.
+  See [Separate CRD installation](#separate-crd-installation).
 
-- **Delete resources before uninstalling** if you want to clean up your ngrok account. Deleting `Ingress` objects and custom resources like `CloudEndpoint` while the operator is still running gives it time to properly clean up the corresponding ngrok API resources.
+- **Delete resources before uninstalling** if you want to clean up your ngrok account.
+  Deleting `Ingress` objects and custom resources like `CloudEndpoint` while the operator is still running gives it time to properly clean up the corresponding ngrok API resources.
 
 ## How the uninstall process works
 
-The ngrok-operator uses [finalizers](/gateway/k8s/guides/finalizers) on its custom resources. These prevent Kubernetes from removing objects until the operator has performed cleanup tasks, such as deleting the corresponding resource from the ngrok API.
+The ngrok-operator uses [finalizers](/gateway/k8s/guides/finalizers) on its custom resources.
+These prevent Kubernetes from removing objects until the operator has performed cleanup tasks, such as deleting the corresponding resource from the ngrok API.
 
-When you `helm uninstall`, the chart's `pre-delete` hook job handles these finalizers so you don't have to. What happens depends on two factors:
+When you `helm uninstall`, the chart's `pre-delete` hook job handles these finalizers so you don't have to.
+What happens depends on two factors:
 
 1. **How CRDs were installed:** bundled with the operator chart (default) or separately via the `ngrok-crds` chart
 2. **The `ngrok.features.cleanup.drainPolicy` value:** `Retain` (default) or `Delete`
@@ -89,7 +98,8 @@ With separate CRDs and `drainPolicy=Retain`, the remaining CRs are left without 
 
 ### CRDs left behind after uninstall
 
-These six `ngrok.com` CRDs carry `helm.sh/resource-policy: keep` so a `helm rollback` can't delete their objects. As a result, `helm uninstall` leaves them, and their objects, in place, whether the Operator chart or `ngrok-crds` installed them:
+These six `ngrok.com` CRDs carry `helm.sh/resource-policy: keep` so a `helm rollback` can't delete their objects.
+As a result, `helm uninstall` leaves them, and their objects, in place, whether the Operator chart or `ngrok-crds` installed them:
 
 - `agentendpoints.ngrok.com`
 - `cloudendpoints.ngrok.com`
@@ -100,7 +110,8 @@ These six `ngrok.com` CRDs carry `helm.sh/resource-policy: keep` so a `helm roll
 
 Reinstalling the release that installed them, under the same release name and namespace, adopts them.
 If you don't plan to reinstall, delete them yourself once the uninstall has drained.
-Deleting a CRD deletes every object in it, including your own `TrafficPolicy` resources and any other release's objects. Back up first.
+Deleting a CRD deletes every object in it, including your own `TrafficPolicy` resources and any other release's objects.
+Back up first.
 
 ```bash
 kubectl get agentendpoints.ngrok.com,cloudendpoints.ngrok.com,domains.ngrok.com,ippolicies.ngrok.com,kubernetesoperators.ngrok.com,trafficpolicies.ngrok.com -A
@@ -111,7 +122,8 @@ kubectl delete crd agentendpoints.ngrok.com cloudendpoints.ngrok.com domains.ngr
 
 ## Separate CRD installation
 
-Instead of bundling CRDs with the operator, you can install them separately. This is **strongly recommended** for production and **required** for [multiple installations](/gateway/k8s/guides/multiple-installs).
+Instead of bundling CRDs with the operator, you can install them separately.
+This is **strongly recommended** for production and **required** for [multiple installations](/gateway/k8s/guides/multiple-installs).
 The commands expect your access token in `NGROK_ACCESS_TOKEN` (see [Install the Operator](/getting-started/kubernetes/ingress)).
 
 ```bash
@@ -133,11 +145,12 @@ When you're ready to remove the CRDs (after uninstalling all operators that depe
 helm uninstall ngrok-crds
 ```
 
-This leaves the six kept `ngrok.com` CRDs in place. See [CRDs left behind](#crds-left-behind-after-uninstall) to remove them.
+This leaves the six kept `ngrok.com` CRDs in place.
+See [CRDs left behind](#crds-left-behind-after-uninstall) to remove them.
 
 ## Multiple installations
 
-If you have multiple operators installed (see [Multiple Installations](/gateway/k8s/guides/multiple-installs)), the uninstall behavior depends on how they were installed and which one you are uninstalling.
+If you have multiple operators installed (see [Multiple Installations](/gateway/k8s/guides/multiple-installs)), the uninstall behavior depends on how they were installed and which one you're uninstalling.
 
 <Warning title="Install CRDs separately with multiple operators">
 If one operator release includes the CRDs, all running operators rely on them.
@@ -151,7 +164,8 @@ When uninstalling one of multiple operators:
 
 ### Cleaning up account resources with multiple operators
 
-You can `helm upgrade` a specific operator to set `ngrok.features.cleanup.drainPolicy=Delete` before uninstalling it. The cleanup job uses the same `ngrok.features.ingress.watchNamespace` filter that the operator uses, so it only deletes resources within that operator's scope.
+You can `helm upgrade` a specific operator to set `ngrok.features.cleanup.drainPolicy=Delete` before uninstalling it.
+The cleanup job uses the same `ngrok.features.ingress.watchNamespace` filter that the operator uses, so it only deletes resources within that operator's scope.
 
 <Danger title="Overlapping watch scopes are dangerous">
 If you have multiple operators watching the same resources (for example, one scoped to a namespace and another without a namespace filter), uninstalling the unscoped operator with `drainPolicy=Delete` will delete **all** resources it can see across all namespaces.
@@ -170,11 +184,12 @@ ngrok:
       enabled: false
 ```
 
-With the cleanup job disabled, you are responsible for removing finalizers and cleaning up resources before uninstalling. See [Manually removing finalizers](/gateway/k8s/guides/finalizers#manually-removing-finalizers) for instructions.
+With the cleanup job disabled, you're responsible for removing finalizers and cleaning up resources before uninstalling.
+See [Manually removing finalizers](/gateway/k8s/guides/finalizers#manually-removing-finalizers) for instructions.
 
 ## Triggering cleanup without Helm
 
-If you are not using a system that supports helm hooks (for example, some GitOps tools), you can trigger the cleanup process manually by deleting the `KubernetesOperator` resource.
+If you're not using a system that supports helm hooks (for example, some GitOps tools), you can trigger the cleanup process manually by deleting the `KubernetesOperator` resource.
 
 Both `KubernetesOperator` kinds use the plural `kubernetesoperators`, so name the group in every `kubectl` command.
 Delete the legacy `ngrok.k8s.ngrok.com` one first, if it exists: while it exists, deleting the `ngrok.com` one is treated as a rollback and skips the drain.
@@ -189,28 +204,32 @@ kubectl delete kubernetesoperators.ngrok.k8s.ngrok.com YOUR_RELEASE_NAME -n YOUR
 kubectl delete kubernetesoperators.ngrok.com YOUR_RELEASE_NAME -n YOUR_NAMESPACE --wait=true
 ```
 
-This causes the operator to stop reconciling objects and begin draining custom resources, respecting the `ngrok.features.cleanup.drainPolicy` set during installation. Once the `KubernetesOperator` resource is deleted, you can proceed to uninstall the operator and CRDs however you see fit.
+This causes the operator to stop reconciling objects and begin draining custom resources, respecting the `ngrok.features.cleanup.drainPolicy` set during installation.
+Once the `KubernetesOperator` resource is deleted, you can proceed to uninstall the operator and CRDs however you see fit.
 
 ## Reinstalling after uninstall
 
 After uninstalling, your cluster may be in different states depending on how the install and uninstall were done:
 
-- **Ingress objects**: Still exist but without finalizers and aren't being reconciled
-- **Custom resources**: May be fully deleted, or may still exist without finalizers but with their Status information intact.
-- **ngrok API resources**: May still exist in your account or may have been deleted (depending on `drainPolicy`)
+- **Ingress objects:** Still exist but without finalizers and aren't being reconciled
+- **Custom resources:** May be fully deleted, or may still exist without finalizers but with their Status information intact.
+- **ngrok API resources:** May still exist in your account or may have been deleted (depending on `drainPolicy`)
 
 **If ngrok API resources were cleaned up** (`drainPolicy=Delete`): Reinstalling the operator will recreate them from your existing Kubernetes resources.
 
 **If ngrok API resources were preserved** (`drainPolicy=Retain`):
 - If CRDs were installed separately and CRs still exist in the cluster, reinstalling the operator will re-add finalizers and resume managing them with no duplication.
-- If CRDs were bundled and were deleted (forcing CR deletion), you'll need to reapply the manifests of the deleted resources. This may create duplicate resources (for example, a second CloudEndpoint in a pool) if the originals still exist in your ngrok account. Check the [ngrok dashboard](https://dashboard.ngrok.com) and clean up any duplicates.
+- If CRDs were bundled and were deleted (forcing CR deletion), you'll need to reapply the manifests of the deleted resources.
+  This may create duplicate resources (for example, a second CloudEndpoint in a pool) if the originals still exist in your ngrok account.
+  Check the [ngrok dashboard](https://dashboard.ngrok.com) and clean up any duplicates.
 - For `Ingress` objects, the new operator will see them and automatically create the corresponding resources.
 
 ## Troubleshooting
 
 ### Viewing cleanup job logs
 
-The `pre-delete` helm hook runs as a Kubernetes Job. To view its logs:
+The `pre-delete` helm hook runs as a Kubernetes Job.
+To view its logs:
 
 ```bash
 # List jobs in the operator namespace (the cleanup job will have a name like YOUR_RELEASE_NAME-cleanup)
@@ -242,7 +261,7 @@ The drain-related status fields are:
 |---|---|
 | `Draining` condition | `True` while the drain is running or retrying (reason `DrainInProgress` or `DrainFailed`), `False` with reason `DrainCompleted` when finished |
 | `drain.drainedResources` | Number of resources drained in the latest attempt |
-| `drain.failedResources` | Number of resources that could not be drained in the latest attempt |
+| `drain.failedResources` | Number of resources that couldn't be drained in the latest attempt |
 | `drain.totalResources` | Total number of resources the drain processes |
 | `drain.errors` | List of the most recent errors encountered during drain |
 
@@ -252,11 +271,13 @@ If resources are stuck with unresolved finalizers (for example, because the oper
 
 ### Namespace stuck in Terminating state
 
-A namespace will not delete if it contains resources with unresolved finalizers. Resolve the stuck resources first using the methods above, then the namespace deletion will complete.
+A namespace won't delete if it contains resources with unresolved finalizers.
+Resolve the stuck resources first using the methods in [Resources stuck in Terminating state](#resources-stuck-in-terminating-state), then the namespace deletion will complete.
 
 ### Cleanup job timeout
 
-If the cleanup job is taking too long (for example, waiting for many resources to be deleted from the ngrok API), you can configure the job's timeout, in seconds, with the `ngrok.features.cleanup.timeout` helm value (default `300`). If the job times out, you may need to [manually remove finalizers](/gateway/k8s/guides/finalizers#manually-removing-finalizers) from any remaining resources.
+If the cleanup job is taking too long (for example, waiting for many resources to be deleted from the ngrok API), you can configure the job's timeout, in seconds, with the `ngrok.features.cleanup.timeout` helm value (default `300`).
+If the job times out, you may need to [manually remove finalizers](/gateway/k8s/guides/finalizers#manually-removing-finalizers) from any remaining resources.
 
 ## Decision flowchart
 
@@ -321,4 +342,5 @@ flowchart TD
   S6B --> FS6["Final state:<br/>CRDs: Deleted*<br/>CRs: Deleted*<br/>ngrok API resources: Deleted"]
 ```
 
-\* Except the six kept `ngrok.com` CRDs and their objects. See [CRDs left behind](#crds-left-behind-after-uninstall).
+\* Except the six kept `ngrok.com` CRDs and their objects.
+See [CRDs left behind](#crds-left-behind-after-uninstall).

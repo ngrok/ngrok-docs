@@ -187,7 +187,7 @@ The gateway translates these hosted tools:
 
 | Tool | Chat Completions | Responses | Messages | generateContent | Converse |
 |------|------------------|-----------|----------|-----------------|----------|
-| Web search | Some providers, as the rules below describe | `web_search`, `web_search_preview` | `web_search_20250305` and later versions | `google_search` | None |
+| Web search | Some providers, as the following rules describe | `web_search`, `web_search_preview` | `web_search_20250305` and later versions | `google_search` | None |
 | Code execution | None | `code_interpreter` | `code_execution_20250522`, from Messages only | `code_execution` | None |
 | Remote MCP servers | None | `mcp` | `mcp_servers` with the `mcp_toolset` tool | None | None |
 
@@ -195,25 +195,25 @@ A cell that says None means the format has no such tool, so the gateway skips a 
 
 These rules apply to translated hosted tools:
 
-- **Web search on Chat Completions models**: Chat Completions has no standard search tool, so only some providers can search.
+- **Web search on Chat Completions models:** Chat Completions has no standard search tool, so only some providers can search.
   The gateway sends the search as `web_search_options` to OpenAI search models, as `browser_search` to Groq, and as a `web_search` tool to Z.ai.
   For Moonshot, the gateway runs Moonshot's search call for the model and bills both calls as one request.
   The gateway skips Chat Completions models from other providers.
-- **Search options**: `user_location` and `search_context_size` reach OpenAI models.
+- **Search options:** `user_location` and `search_context_size` reach OpenAI models.
   For other targets, the gateway removes them.
   Allowed and blocked domain lists don't translate to Chat Completions or Gemini models, so the gateway skips those models.
-- **Search results**: A Messages client gets the sources of a search from another format as a list at the end of the text, not as citation blocks.
+- **Search results:** A Messages client gets the sources of a search from another format as a list at the end of the text, not as citation blocks.
   Other clients get citations in their own format, in buffered and streamed responses.
-- **Code execution**: Code tools translate only between formats whose tool runs Python.
+- **Code execution:** Code tools translate only between formats whose tool runs Python.
   Responses and Gemini models reach each other, and a Messages request with `code_execution_20250522` reaches either.
   Claude models run code through Bash, so a translated request with a code tool never reaches a Claude model.
   Your SDK gets the code the model ran and its result as typed items, not as text.
   Files a code run makes, such as charts, don't come back when your format has no place for them.
-- **Remote MCP servers**: MCP translates between Responses and Messages, for Claude models that Anthropic serves directly.
+- **Remote MCP servers:** MCP translates between Responses and Messages, for Claude models that Anthropic serves directly.
   Set `require_approval` to `never`, because the Messages API has no approval step.
   The gateway skips a Messages model when an MCP tool needs your approval.
-- **Conversation history**: When you send earlier search results and citations back on the next turn, a model from another provider gets them as plain text.
-- **Billing**: Hosted tools bill at the rate of the tool the provider ran, not the tool your SDK named.
+- **Conversation history:** When you send earlier search results and citations back on the next turn, a model from another provider gets them as plain text.
+- **Billing:** Hosted tools bill at the rate of the tool the provider ran, not the tool your SDK named.
 
 Other hosted tools, such as file search, image generation, URL context, Bash, the text editor, and web fetch, don't translate.
 
@@ -229,22 +229,22 @@ For other models, the gateway removes them.
 
 These rules add or change a value:
 
-- **Max tokens on Messages models**: The Messages API requires `max_tokens`.
+- **Max tokens on Messages models:** The Messages API requires `max_tokens`.
   If your request doesn't set a limit, the gateway sends the model's maximum output tokens.
   Your account's [max output tokens](/ai-gateway/guides/account-settings) setting still applies.
   Set your own limit if you need responses to stop at the same length on every model.
-- **Sampling settings on Messages models**: The gateway lowers a temperature above 1 to 1.
+- **Sampling settings on Messages models:** The gateway lowers a temperature above 1 to 1.
   If you send both `temperature` and `top_p`, the gateway removes `top_p`.
   Claude models refuse `temperature` and `top_k` while thinking is on, and need a `top_p` of 0.95 or more.
   So when a thinking budget or a reasoning effort turns on thinking, the gateway removes `temperature` and `top_k`, and raises a `top_p` below 0.95 to 0.95.
-- **Thinking budget on Messages models**: Messages counts thinking inside `max_tokens`.
+- **Thinking budget on Messages models:** Messages counts thinking inside `max_tokens`.
   When your budget is larger than the output limit, the gateway lowers the budget so the model still has room to answer.
-- **Reasoning effort**: The gateway lowers an effort level the target doesn't have, such as `max`, to `high`.
-- **Responses models**: The gateway raises a `max_output_tokens` below 16 to 16.
+- **Reasoning effort:** The gateway lowers an effort level the target doesn't have, such as `max`, to `high`.
+- **Responses models:** The gateway raises a `max_output_tokens` below 16 to 16.
   It also sends `store: false`, because your SDK can't read a stored response back.
-- **Tool schemas**: The gateway removes `strict` for formats that have no strict mode, so the model can return arguments that don't match your schema exactly.
+- **Tool schemas:** The gateway removes `strict` for formats that have no strict mode, so the model can return arguments that don't match your schema exactly.
   It removes Gemini's `propertyOrdering` for other formats.
-- **Image detail**: Only Chat Completions and Responses take an image `detail` setting.
+- **Image detail:** Only Chat Completions and Responses take an image `detail` setting.
   Other models get the image at their default detail.
 
 Reasoning settings translate in these ways:
