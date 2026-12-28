@@ -6,17 +6,19 @@ description: Learn how to troubleshoot common issues with the ngrok Kubernetes O
 
 ## Check resource status
 
-ngrok custom resources include status conditions that report their current state. Use `kubectl describe` to check conditions and events on a resource:
+ngrok custom resources include status conditions that report their current state.
+Use `kubectl describe` to check conditions and events on a resource:
 
 ```bash
 kubectl describe cloudendpoints.ngrok.com YOUR_CLOUD_ENDPOINT_NAME -n YOUR_NAMESPACE
 ```
 
-The `Conditions` section in the output shows whether the resource is `Ready` and any errors encountered. For more details on the conditions available for each resource type, see the [CRD reference](/gateway/k8s/crds).
+The `Conditions` section in the output shows whether the resource is `Ready` and any errors encountered.
+For more details on the conditions available for each resource type, see the [CRD reference](/gateway/k8s/crds).
 
 ## Check Kubernetes events
 
-If something is not right with the Operator you can check the events for the Operator namespace.
+If something isn't right with the Operator, you can check the events for the Operator namespace.
 
 ```bash
 kubectl get events -n ngrok-operator --sort-by='.lastTimestamp'
@@ -57,7 +59,8 @@ Kubernetes events usually expire after an hour, so you might want to restart the
 
 ## Check Operator logs
 
-The operator runs two main deployments: `ngrok-operator-manager` (handles `CloudEndpoint`, `Domain`, `Ingress`, Gateway API, and other cluster-level resources) and `ngrok-operator-agent` (handles `AgentEndpoint` resources). To check for errors in either:
+The operator runs two main deployments: `ngrok-operator-manager` (handles `CloudEndpoint`, `Domain`, `Ingress`, Gateway API, and other cluster-level resources) and `ngrok-operator-agent` (handles `AgentEndpoint` resources).
+To check for errors in either:
 
 ```bash
 kubectl logs -n ngrok-operator deploy/ngrok-operator-manager | grep -i error
@@ -68,18 +71,19 @@ Replace the namespace if you installed the Operator somewhere other than the def
 
 ## Resources not getting deleted
 
-If you marked an ngrok custom resource for deletion but it is not getting deleted, there may be unresolved finalizers on it.
+If you marked an ngrok custom resource for deletion but it's not getting deleted, there may be unresolved finalizers on it.
 You can refer to the [finalizers page](/gateway/k8s/guides/finalizers) for more information about how the Operator uses finalizers and how to clean up resources with dangling finalizers.
 
 If this is happening during or after an uninstall, see the [uninstall troubleshooting guide](/gateway/k8s/installation/uninstall#troubleshooting) for specific steps to resolve stuck resources and namespaces.
 
 ## Cloud Endpoints not getting created from Ingress or Gateway API
 
-If you're applying `Ingress` and/or Gateway API resources and do not see any `CloudEndpoint` or `AgentEndpoint` custom resources created by the Operator, here are a few steps to identify the reason.
+If you're applying `Ingress` and/or Gateway API resources and don't see any `CloudEndpoint` or `AgentEndpoint` custom resources created by the Operator, here are a few steps to identify the reason.
 
 ### Ingress uses ngrok IngressClass?
 
-The ngrok `IngressClass` is required to use `Ingress` resources. Check that your `Ingress` uses the ngrok `IngressClass` like the following example.
+The ngrok `IngressClass` is required to use `Ingress` resources.
+Check that your `Ingress` uses the ngrok `IngressClass` like the following example.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -104,7 +108,8 @@ spec:
 
 ### Gateway API uses the ngrok GatewayClass?
 
-The ngrok `GatewayClass` is required to use Gateway API resources. If you do not already have it installed, you can create it with:
+The ngrok `GatewayClass` is required to use Gateway API resources.
+If you don't already have it installed, you can create it with:
 
 ```bash
 kubectl apply -f -<<EOF
@@ -140,21 +145,24 @@ spec:
 ### Check Operator logs
 
 The manager pods handle the translation from `Ingress` and Gateway API into native ngrok resources.
-Check the [Operator logs](#check-operator-logs) for any errors to see if there is a problem with your configuration.
+Check the [Operator logs](#check-operator-logs) for any errors to see if there's a problem with your configuration.
 
 ## Endpoints not showing up on the dashboard
 
-If `CloudEndpoint` or `AgentEndpoint` resources are not working, first [check the resource status](#check-resource-status) for error conditions, then [check the Operator logs](#check-operator-logs) for errors processing them. Common errors include an invalid Traffic Policy configuration that may prevent your endpoint from being created.
+If `CloudEndpoint` or `AgentEndpoint` resources aren't working, first [check the resource status](#check-resource-status) for error conditions, then [check the Operator logs](#check-operator-logs) for errors processing them.
+Common errors include an invalid Traffic Policy configuration that may prevent your endpoint from being created.
 
 ## Resource limits
 
-If you've added several resources such as domains and endpoints, you may encounter a limit for the resource you are trying to create depending on your payment plan.
-If you are on the pay-as-you-go plan, then you will not encounter this issue and you will be able to create resources freely and only be billed for the resources you create.
+If you've added several resources such as domains and endpoints, you may encounter a limit for the resource you're trying to create depending on your payment plan.
+If you're on the pay-as-you-go plan, then you won't encounter this issue and you'll be able to create resources freely and only be billed for the resources you create.
 Check with the [pricing and limits page](/pricing-limits/) for information about each plan and any limits associated with it.
 
 ## Operator can't reach ngrok
 
-If the Operator logs show connection or session errors, its outbound traffic may be blocked. Clusters with a default-deny egress policy need the ngrok hostnames allowlisted. See [network egress requirements](/gateway/k8s/installation/network-egress) for the hosts and ports to allow, and for a `Job` you can run to test connectivity from inside the cluster.
+If the Operator logs show connection or session errors, its outbound traffic may be blocked.
+Clusters with a default-deny egress policy need the ngrok hostnames allowlisted.
+See [network egress requirements](/gateway/k8s/installation/network-egress) for the hosts and ports to allow, and for a `Job` you can run to test connectivity from inside the cluster.
 
 ## Still need help?
 
