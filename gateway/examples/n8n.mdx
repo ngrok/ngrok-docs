@@ -1,118 +1,138 @@
 ---
-title: Securely Put Your Self-Hosted n8n Workflows Online
-sidebarTitle: Grant Access to Your n8n Workflows
-description: Get your n8n instance online to share with colleagues or receive webhook data with security measures designed for production usage.
+title: Give Self-Hosted n8n a Public URL for Webhooks
+sidebarTitle: Put n8n Online
+description: Learn how to give self-hosted n8n a permanent public URL for webhooks in one command, and keep its editor private with Traffic Policy.
 ---
-
-import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
-import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
-import TryOut from "/snippets/gateway/_try-out.mdx";
-
 
 n8n allows you to self-host, which is great when you're testing workflows, but when you're ready to turn your instance into a production-ready automation solution and don't want to buy a domain or pay for hosting, you might feel lost.
 
 ngrok works with the [self-hosted and enterprise editions](https://docs.n8n.io/hosting/) of n8n, including Docker, Docker Compose, and npm-based installs, to make them securely available on the public internet.
 That way, you can share n8n with colleagues or accept webhooks to fire off workflows.
 
+The [`@ngrok/n8n`](https://www.npmjs.com/package/@ngrok/n8n) launcher does it in one command: it starts n8n with your ngrok URL as its webhook URL and opens the tunnel.
+The URL uses your free dev domain or a custom domain you choose, so it survives restarts and your registered webhooks keep working.
+
+You need:
+
+- Node.js 20 or newer.
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+- Docker, unless you installed n8n with npm or already run n8n yourself.
+
 <Steps titleSize="h2">
-  <Step title="Reserve a domain">
-
-    <ReserveDomain domain="https://your-n8n-instance.ngrok.app" />
-  </Step>
-
-  <Step title="Run n8n + ngrok">
-
-    To run n8n and ngrok in Docker, you can either use Docker Compose to run both services together or run them as separate containers.
-    In both cases, you can use a `.env` file to store configuration values.
-
-    Replace `NGROK_DOMAIN` and `NGROK_AUTHTOKEN` with your values, as well as `N8N_HOST` and `WEBHOOK_URL` with your reserved domain.
-    If you don't already have an authtoken, you can find it in your dashboard [here](https://dashboard.ngrok.com/get-started/your-authtoken).
-
-    ```js .env highlight={1,2,5,6}
-    NGROK_DOMAIN=your-n8n-instance.ngrok.app
-    NGROK_AUTHTOKEN=your-ngrok-authtoken
-    N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
-    N8N_RUNNERS_ENABLED=true
-    N8N_HOST=your-n8n-instance.ngrok.app
-    WEBHOOK_URL="https://your-n8n-instance.ngrok.app/"
-    TZ="Europe/London"
-    GENERIC_TIMEZONE="Europe/London"
-    ```
-
-    Once that file is saved, you can either create a `docker-compose.yaml` file to run both services together or run them as separate containers with `docker run`.
-
-    <CodeGroup>
-
-    ```yaml docker-compose.yaml
-    services:
-      n8n:
-        image: docker.n8n.io/n8nio/n8n
-        restart: always
-        ports:
-          - "127.0.0.1:5678:5678"
-        env_file: .env
-        volumes:
-          - n8n_data:/home/node/.n8n
-
-      ngrok:
-        image: ngrok/ngrok:latest
-        restart: always
-        depends_on:
-          - n8n
-        env_file: .env
-        command: http --url=${NGROK_DOMAIN} n8n:5678
-        ports:
-          - "4040:4040" # ngrok web UI
-
-    volumes:
-      n8n_data:
-    ```
-
-    ```bash docker
-    docker network create n8n
-
-    docker run -d --name n8n \
-      --network n8n \
-      -p 5678:5678 \
-      -v n8n_data:/home/node/.n8n \
-      --env-file .env \
-      docker.n8n.io/n8nio/n8n
-
-    docker run -d \
-      --name ngrok \
-      --network n8n \
-      -p 4040:4040 \
-      --env-file .env \
-      ngrok/ngrok:latest http --url=your-n8n-instance.ngrok.app n8n:5678
-    ```
-
-    </CodeGroup>
-
-    If you're using Docker Compose, you need to run the following command from the same directory where your `docker-compose.yaml` file is located.
+  <Step title="Start n8n with a public URL">
 
     ```bash
-    docker compose up
+    npx @ngrok/n8n
     ```
+
+    On the first run, the launcher asks for your [authtoken](https://dashboard.ngrok.com/get-started/your-authtoken), or uses the one the ngrok agent already has.
+    It starts n8n in Docker on `localhost:5678` and prints your public URL.
+    Webhooks only arrive while it runs, so to stay online, see [Run n8n always-on](#run-n8n-always-on).
   </Step>
 
-  <Step title="Try out your n8n endpoint">
+  <Step title="Create your owner account">
 
-    You can now access your n8n instance at the domain you reserved in step 1.
-    Visit it in your browser to go through the first time n8n admin account setup.
+    Open `http://localhost:5678` and create n8n's owner account.
+    The public URL stays closed until you do.
+  </Step>
+
+  <Step title="Receive a webhook">
+
+    Add a **Webhook** trigger to a workflow, click **Listen for test event**, and send it a request.
+    Replace `YOUR_NGROK_DOMAIN` with the domain the launcher printed and `YOUR_WEBHOOK_PATH` with the node's **Path** field:
+
+    ```bash
+    curl -X POST https://YOUR_NGROK_DOMAIN/webhook-test/YOUR_WEBHOOK_PATH
+    ```
+
+    Once you activate the workflow, its production URL is `https://YOUR_NGROK_DOMAIN/webhook/YOUR_WEBHOOK_PATH`.
+    All your workflows share this one URL.
   </Step>
 </Steps>
 
-## Optional: Secure your n8n dashboard with Traffic Policy
+## Put an n8n you already run online
 
-Even though n8n comes with built-in user administration, you can protect the sign-in page from automated attacks by restricting access to only trusted IPs.
+If n8n already runs in Docker, Kubernetes, or on another machine, open a tunnel to it without changing it:
 
-Go to the [IP address helper tool](https://ipv4.ngrok.com/) to get your public IP address.
+```bash
+npx @ngrok/n8n --tunnel-only
+```
 
-Next, create a file named `n8n.yaml` on the same system where n8n runs and paste in the following policy, replacing `YOUR_IP`.
+Add `--host` and `--port` if n8n isn't on `localhost:5678`.
+The launcher prints three settings to add to n8n's environment, then you restart n8n once.
 
-```yaml n8n.yaml
+### Add the tunnel to your Compose file
+
+If you run n8n with Docker Compose, add the tunnel as a service instead:
+
+```yaml docker-compose.yml
+services:
+  n8n:
+    # ...your existing service, plus:
+    environment:
+      N8N_WEBHOOK_URL: https://${NGROK_DOMAIN}/
+      N8N_PROXY_HOPS: "1"
+
+  ngrok:
+    image: ghcr.io/ngrok-samples/n8n-ngrok:0.1
+    restart: unless-stopped
+    depends_on: [n8n]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+      NGROK_DOMAIN: ${NGROK_DOMAIN}
+```
+
+Put `NGROK_AUTHTOKEN` and `NGROK_DOMAIN` (your dev domain from the [**Domains**](https://dashboard.ngrok.com/domains) page) in `.env`, then run `docker compose up -d`.
+If your n8n is older than 2.30, set `WEBHOOK_URL` instead of `N8N_WEBHOOK_URL`.
+If your n8n service isn't named `n8n`, add `command: ["--host", "YOUR_SERVICE_NAME"]` to the `ngrok` service.
+
+## Connect accounts with OAuth
+
+Sign-in buttons for Google, Slack, Microsoft, and other accounts send your browser back to n8n's public URL.
+When you connect an account:
+
+- Open the n8n editor at your public URL, not at `localhost`.
+- In the provider's developer console, use the **OAuth Redirect URL** that n8n shows.
+
+After that, n8n refreshes the account's tokens itself.
+
+## Secure your n8n instance
+
+Your whole instance is public, including the editor's sign-in page.
+Traffic Policy blocks what n8n doesn't need at ngrok's network, before it reaches your machine.
+
+### Keep the editor off the internet
+
+The built-in `webhooks-only` policy blocks the editor and API, and keeps webhooks, forms, MCP, and chat public.
+
+<Warning>
+[Connect your accounts](#connect-accounts-with-oauth) first, since signing in needs the editor.
+</Warning>
+
+```bash
+npx @ngrok/n8n --traffic-policy webhooks-only
+```
+
+In Docker Compose, add `command: ["--traffic-policy", "webhooks-only"]` to the `ngrok` service.
+
+### Restrict the editor to your IP and allow verified webhooks
+
+This policy verifies GitHub webhooks and allows the editor only from your IP address, which you can find with the [IP address helper tool](https://ipv4.ngrok.com/).
+Save it as `policy.yml`, replacing `YOUR_WEBHOOK_PATH` with the Webhook node's **Path**, `YOUR_WEBHOOK_SECRET` with the secret you set in GitHub, and `YOUR_IP` with your IP address:
+
+```yaml policy.yml
 on_http_request:
-  - actions:
+  - expressions:
+      - "req.url.path.startsWith('/webhook/YOUR_WEBHOOK_PATH')"
+    actions:
+      - type: verify-webhook
+        config:
+          provider: github
+          secret: YOUR_WEBHOOK_SECRET
+
+  - expressions:
+      - "!req.url.path.startsWith('/webhook/')"
+    actions:
       - type: restrict-ips
         config:
           enforce: true
@@ -121,121 +141,114 @@ on_http_request:
 ```
 
 <Info title="What's happening here?">
-This policy applies the [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips) Traffic Policy action and allows only devices with a matching IP address to access your n8n instance.
-All other requests are denied at ngrok's network without reaching your service.
+The first rule uses [`verify-webhook`](/gateway/traffic-policy/actions/verify-webhook) to reject requests to your webhook unless GitHub signed them with your secret (see [other providers](/gateway/traffic-policy/actions/verify-webhook/#supported-providers)).
+The second uses [`restrict-ips`](/gateway/traffic-policy/actions/restrict-ips) on everything outside `/webhook/`, so providers can still reach your webhooks.
+That includes `/webhook-test/`, `/form/`, and `/mcp/`, so add them to the second expression if outside services need them.
 </Info>
 
-Then make the following modifications to your `docker-compose.yaml` file to mount the policy file into the ngrok container and tell ngrok to use it.
+Run the launcher with `--traffic-policy policy.yml`.
+In Docker Compose, mount the file in the `ngrok` service (`./policy.yml:/policy.yml:ro`) and set `command: ["--traffic-policy", "/policy.yml"]`.
 
-<CodeGroup>
+## Run n8n installed with npm
 
-```yaml docker-compose.yaml highlight={17-19}
+If you installed n8n 2.x with npm, run it without Docker, using your usual `~/.n8n` data:
+
+```bash
+npx @ngrok/n8n --runtime native
+```
+
+## Run n8n always-on
+
+To keep receiving webhooks after you close the terminal, generate a Docker Compose setup:
+
+```bash
+npx @ngrok/n8n compose --dir ~/n8n
+cd ~/n8n
+docker compose up -d
+```
+
+It writes a `docker-compose.yml` and a private `.env`, and both containers restart after crashes and reboots.
+On the first run, create your owner account at `http://localhost:5678`, then find your public URL with `docker compose logs ngrok`.
+
+## CLI reference
+
+```bash
+npx @ngrok/n8n [options]
+npx @ngrok/n8n compose [--dir FOLDER]
+```
+
+| Flag | Description | Default |
+|---|---|---|
+| `--runtime native` | Run the n8n on your `PATH` instead of in Docker. | |
+| `--tunnel-only` | Open a tunnel to an n8n that's already running. | |
+| `--authtoken TOKEN` | Your ngrok authtoken. | `NGROK_AUTHTOKEN`, then the ngrok agent's config |
+| `--domain DOMAIN` | The domain to use. Remembered for later runs. | `NGROK_DOMAIN`, then your last `--domain`, then your dev domain |
+| `--traffic-policy POLICY` | A Traffic Policy file (YAML or JSON), or `webhooks-only`. | |
+| `--port PORT` | n8n's local port. | `5678` |
+| `--n8n-version TAG` | Docker: the n8n image tag. | `latest` |
+| `--volume NAME` | Docker: the volume for n8n's data. | `n8n-ngrok-data` |
+| `--env-file FILE` | Docker and native: extra n8n settings, such as timezone or database. | |
+| `--keep-awake` | macOS: keep the Mac from idle-sleeping. | off |
+| `--verbose` | Docker and native: show n8n's own logs, which are otherwise only shown if n8n fails. | off |
+| `--host HOST` | Tunnel-only: where n8n runs. | `localhost` |
+| `--wait SECONDS` | Tunnel-only: how long to wait for n8n to start. | `10` |
+| `--n8n-configured` | Tunnel-only: don't print n8n's URL settings. | off |
+| `--local-url URL` | Tunnel-only: the editor address to print, if your browser uses a different one. | `http://HOST:PORT` |
+| `--dir FOLDER` | Compose: where to write the files. | current folder |
+| `-h`, `--help` | Show help. | |
+| `-v`, `--version` | Show the version. | |
+
+The `ghcr.io/ngrok-samples/n8n-ngrok` image defaults to `--tunnel-only --host n8n --wait 600 --n8n-configured`.
+
+## Use the ngrok agent without the launcher
+
+To run the [ngrok agent](/gateway/agent/) next to n8n instead, create a `.env` file with your [authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) and your dev domain from the [**Domains**](https://dashboard.ngrok.com/domains) page:
+
+```bash .env
+NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
+NGROK_DOMAIN=YOUR_NGROK_DOMAIN
+```
+
+Then create a `docker-compose.yml` file next to it:
+
+```yaml docker-compose.yml
 services:
   n8n:
     image: docker.n8n.io/n8nio/n8n
-    restart: always
+    restart: unless-stopped
     ports:
       - "127.0.0.1:5678:5678"
-    env_file: .env
+    environment:
+      N8N_WEBHOOK_URL: https://${NGROK_DOMAIN}/
+      N8N_PROXY_HOPS: "1"
     volumes:
       - n8n_data:/home/node/.n8n
 
   ngrok:
     image: ngrok/ngrok:latest
-    restart: always
-    depends_on:
-      - n8n
-    env_file: .env
-    command: http --url=${NGROK_DOMAIN} --traffic-policy-file /etc/n8n.yaml n8n:5678
-    volumes:
-      - ./n8n.yaml:/etc/n8n.yaml
-    ports:
-      - "4040:4040" # ngrok web UI
+    restart: unless-stopped
+    depends_on: [n8n]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
+    command: http --url=${NGROK_DOMAIN} n8n:5678
 
 volumes:
   n8n_data:
 ```
 
-```bash docker highlight={7-8}
-docker kill ngrok
-docker run -d \
-  --name ngrok \
-  --network n8n \
-  -p 4040:4040 \
-  --env-file .env \
-  -v $(pwd)/n8n.yaml:/etc/n8n.yaml \
-  ngrok/ngrok:latest http --url=your-n8n-instance.ngrok.app --traffic-policy-file /etc/n8n.yaml n8n:5678
-```
-
-</CodeGroup>
-
-If you're using Docker Compose, restart your setup to apply the new policy.
+Create your owner account before n8n goes online:
 
 ```bash
-docker compose down
-docker compose up
+docker compose up -d n8n
+# Create your owner account at http://localhost:5678, then:
+docker compose up -d ngrok
 ```
 
-## Optional: Enforce verification on incoming webhooks
-
-If you want to receive webhooks from external services, but also want to control precisely which services can send these requests and during what conditions, you can use the [`verify-webhooks` action](/gateway/traffic-policy/actions/verify-webhook).
-
-For example, if you want to verify a webhook from GitHub, you can edit your `n8n.yaml` file and paste in the policy below.
-Replace `$WORKFLOW_UUID` with your workflow's path and `$SECRET` with the secret you configured when you created your webhook.
-
-```yaml n8n.yaml
-on_http_request:
-  - expressions:
-      - "req.url.path.contains('/webhook/$WORKFLOW_UUID')"
-    actions:
-      - type: verify-webhook
-        config:
-          provider: github
-          secret: $SECRET
-```
-
-<Info title="What's happening here?">
-This policy filters for _only_ traffic that contains the specific `/webhook/$WORKFLOW_UUID` path.
-It then verifies that the traffic both originates from GitHub (or another [supported provider](/gateway/traffic-policy/actions/verify-webhook/#supported-providers)) and contains the appropriate secret.
-</Info>
-
-You need to restart your ngrok container to apply the new policy.
-
-### Configure both IP restrictions and webhook verification
-
-If you configured IP restrictions earlier, and _then_ set up webhook verification, you'll find that your webhooks won't work because you haven't added the provider's IP to your `restrict-ips` action to allow them.
-Because it's next to impossible to identify all the IPs where a provider's webhooks might come from, it's easier to disable IP restrictions on the `/webhooks/` path.
-
-Edit your `n8n.yaml` file with the policy below.
-
-```yaml n8n.yaml
-on_http_request:
-  - expressions:
-      - "req.url.path.contains('/webhook/$WORKFLOW_UUID')"
-    actions:
-      - type: verify-webhook
-        config:
-          provider: github
-          secret: $SECRET
-
-  - expressions:
-      - "!req.url.path.contains('/webhook/')"
-    actions:
-      - type: restrict-ips
-        config:
-          enforce: true
-          allow:
-            - "YOUR_IP/32"
-```
-
-<Info title="What's happening here?">
-This policy first verifies any incoming webhooks as before.
-Then, the policy applies IP restrictions to only traffic _not_ to the `/webhook/` path, which allows your webhooks provider's request to reach n8n successfully.
-</Info>
+To attach a policy, mount it in the `ngrok` service (`./policy.yml:/etc/ngrok/policy.yml:ro`) and add `--traffic-policy-file /etc/ngrok/policy.yml` to its `command`.
 
 ## What's next?
 
-- Watch the livestreamed [n8n workshop](https://www.youtube.com/watch?v=Og1S25RvIi8) to see this example deployed live.
-- Read more about [Traffic Policy](/traffic-policy), [core concepts](/gateway/traffic-policy/how-it-works), and [actions](/gateway/traffic-policy/actions) you might want to implement next.
-- View your Ollama traffic in [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector).
-
+- Watch the livestreamed [n8n workshop](https://www.youtube.com/watch?v=Og1S25RvIi8) to see n8n and ngrok set up live.
+- Read more about [Traffic Policy](/gateway/traffic-policy), its [core concepts](/gateway/traffic-policy/how-it-works), and its [actions](/gateway/traffic-policy/actions).
+- View your n8n traffic in [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector).
+- Report problems or request features on [GitHub](https://github.com/ngrok-samples/n8n-ngrok/issues).

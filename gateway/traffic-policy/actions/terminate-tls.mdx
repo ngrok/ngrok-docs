@@ -41,6 +41,11 @@ This is the [Traffic Policy](/gateway/traffic-policy/) configuration reference f
   Must be one of `1.2` or `1.3`.
 </ConfigField>
 
+<ConfigField title="handshake_timeout" type="duration" required={false} defaultValue="1s">
+  The longest time a client may take to complete the TLS handshake, as a duration string.
+  Must be from `1s` to `10s`.
+</ConfigField>
+
 <ConfigField title="server_private_key" type="string" required={false} cel={true}>
   The PEM-encoded private key for the server if using a custom certificate (must be specified with `server_certificate`).
 </ConfigField>
@@ -77,6 +82,17 @@ By default, your endpoint supports TLS versions 1.2 and 1.3.
 To support different versions of TLS, use the `min_version` and `max_version` fields in the configuration.
 Clients using an unsupported version of TLS receive a handshake error.
 Setting `max_version` below `1.3` turns off [post-quantum key exchange](/post-quantum-cryptography) for the endpoint.
+
+### Changing the handshake timeout
+
+ngrok closes the connection if a client doesn't complete the TLS handshake within 1 second.
+Some clients, such as microcontrollers, need more time.
+Use the `handshake_timeout` field to set a value from `1s` to `10s`.
+
+When a handshake times out, ngrok closes the connection without sending a TLS alert, so the client reports an unexpected EOF.
+For example, mbedTLS reports `SSL - The connection indicated an EOF`.
+
+If you can't use this action, [contact support](https://ngrok.com/support) to ask for a longer timeout, up to 10 seconds.
 
 ### Non-terminating action
 
@@ -140,6 +156,39 @@ curl https://terminate-tls-example.ngrok.app --tlsv1.2 --tls-max 1.2
 ```
 
 You receive an "alert protocol version" error indicating that the endpoint only supports TLS 1.3.
+
+### Longer handshake timeout
+
+This example gives clients up to 5 seconds to complete the TLS handshake.
+
+#### Example Traffic Policy document
+
+<CodeGroup>
+```yaml policy.yml
+on_tcp_connect:
+  - actions:
+      - type: terminate-tls
+        config:
+          handshake_timeout: 5s
+```
+
+```json policy.json
+{
+  "on_tcp_connect": [
+    {
+      "actions": [
+        {
+          "type": "terminate-tls",
+          "config": {
+            "handshake_timeout": "5s"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+</CodeGroup>
 
 ### Using a custom certificate
 

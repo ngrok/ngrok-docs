@@ -4,14 +4,14 @@ sidebarTitle: Using Gateway API
 description: Learn how to use Gateway API resources with the ngrok Kubernetes Operator to configure ingress and routing for your services.
 ---
 
-The following guide will help give an overview of using Gateway API resources to configure the ngrok Kubernetes Operator.
-This guide aims to offer a few high-level examples and explanations about how the Operator uses Gateway API resources, but more specific examples of using the Gateway API resources can be found in the various other guides for the specific actions you are looking to perform.
+The following guide gives an overview of using Gateway API resources to configure the ngrok Kubernetes Operator.
+This guide aims to offer a few high-level examples and explanations about how the Operator uses Gateway API resources, but you can find more specific examples of using the Gateway API resources in the various other guides for the specific actions you're looking to perform.
 
-This guide assumes that you have already installed the Operator and the Gateway API CRDs following the [installation guide](/gateway/k8s/installation/helm).
+This guide assumes that you've already installed the Operator and the Gateway API CRDs following the [installation guide](/gateway/k8s/installation/helm).
 If you've already installed the Operator without Gateway API support and would like to enable it, simply install the Gateway API CRDs and ngrok `GatewayClass` following the installation guide and restart the ngrok Kubernetes Operator so that it can detect the newly installed Gateway API CRDs.
 
 <Note>
-Request mirror filters are not yet supported with the ngrok Kubernetes Operator.
+Request mirror filters aren't yet supported with the ngrok Kubernetes Operator.
 </Note>
 
 ## How does the ngrok Operator use Gateway API?
@@ -19,7 +19,8 @@ Request mirror filters are not yet supported with the ngrok Kubernetes Operator.
 The ngrok Kubernetes Operator consumes Gateway API resources and translates them into the native ngrok `AgentEndpoint` and `CloudEndpoint` custom resources.
 The [`ngrok.com/mapping-strategy` annotation](/gateway/k8s/guides/annotations) on the `Gateway` controls which ones it creates:
 
-- `endpoints` (default): each hostname is served by a public `AgentEndpoint` for one upstream `Service` that no other hostname uses; other upstreams get internal `AgentEndpoints`. If no upstream is unique to the hostname, it falls back to `endpoints-verbose`.
+- `endpoints` (default): each hostname is served by a public `AgentEndpoint` for one upstream `Service` that no other hostname uses; other upstreams get internal `AgentEndpoints`.
+  If no upstream is unique to the hostname, it falls back to `endpoints-verbose`.
 - `endpoints-verbose`: each hostname gets a `CloudEndpoint`, and each unique upstream `Service` port gets an internal `AgentEndpoint`.
 
 The Operator puts the routing in [Traffic Policy](/gateway/traffic-policy/) on the public endpoint.
@@ -27,19 +28,19 @@ When you create/update/delete Gateway API resources, the Operator will automatic
 
 ## Using `TrafficPolicy` with Gateway API resources
 
-The Operator will consume `Gateway` and `HTTPRoute` resources as necessary and build endpoints to provide the desired routing behavior.
-The Gateway API filters on the `HTTPRoute` resources can be used to configure commonly used features such as redirecting requests and manipulating headers, but there may still be other use-cases and features
-that are not natively supported by the Gateway API that you would like to use. This is where you can take advantage of ngrok's Traffic Policy system to extend the functionality of your Gateway API resources.
+The Operator consumes `Gateway` and `HTTPRoute` resources as necessary and builds endpoints to provide the desired routing behavior.
+You can use the Gateway API filters on the `HTTPRoute` resources to configure commonly used features such as redirecting requests and manipulating headers, but there may still be other use cases and features that the Gateway API doesn't natively support that you'd like to use.
+This is where you can take advantage of ngrok's Traffic Policy system to extend the functionality of your Gateway API resources.
 
 ### Using `TrafficPolicy` on `Gateways`
 
 You can supply a `TrafficPolicy` custom resource on your `Gateway` resources using an annotation.
 When configured this way, the rules from your Traffic Policy will run for all requests matching any of the hostnames from the listeners on your `Gateway`.
-The Traffic Policy may "terminate" the request by sending back a response or forwarding the request to another endpoint using the `forward-internal` action, but if this happens then the request will not be processed further and will not be routed using any configuration from any matching `HTTPRoutes`.
-This is most commonly done to enforce policy across an entire `Gateway` such as enforcing authentication or manipulating headers where you do not care which `HTTPRoute` the request matches.
+The Traffic Policy may "terminate" the request by sending back a response or forwarding the request to another endpoint using the `forward-internal` action, but if this happens then the request won't be processed further and won't be routed using any configuration from any matching `HTTPRoutes`.
+This is most commonly done to enforce policy across an entire `Gateway` such as enforcing authentication or manipulating headers where you don't care which `HTTPRoute` the request matches.
 
 The following example showcases using a `Gateway` with a `TrafficPolicy` supplied via annotation.
-The `TrafficPolicy` must be in the same namespace as the `Gateway`
+The `TrafficPolicy` must be in the same namespace as the `Gateway`.
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -78,7 +79,7 @@ spec:
 You can also use `TrafficPolicy` on `HTTPRoute` resources as an `ExtensionRef` filter if you have Traffic Policies that should only be run for certain routes.
 
 The following example showcases using an `HTTPRoute` with a `TrafficPolicy` filter.
-They can also be used at the backend filter level which is useful if you have more than one upstream service in a group and you would like to run different Traffic Policy configurations depending on which backend was selected.
+You can also use them at the backend filter level which is useful if you have more than one upstream service in a group and you'd like to run different Traffic Policy configurations depending on which backend was selected.
 The `TrafficPolicy` must be in the same namespace as the `HTTPRoute`.
 While redundant, this example showcases both methods.
 
@@ -147,7 +148,7 @@ spec:
 ## Gateway API HTTPS upstreams
 
 If you have an `HTTPRoute` that routes to a Service that expects HTTPS instead of HTTP, you can specify this using the `ngrok.com/app-protocols` annotation on your `Service`.
-For example, the following `Service` uses the annotation to let the Operator know which ports use HTTPS
+For example, the following `Service` uses the annotation to let the Operator know which ports use HTTPS.
 
 ```yaml
 apiVersion: v1
@@ -174,9 +175,8 @@ spec:
 
 ## Gateway API status conditions
 
-The Gateway API has guidance on status and condition handling in [GEP-1364](https://gateway-api.sigs.k8s.io/geps/gep-1364/) and the
-Gateway API [Implementer's guide](https://gateway-api.sigs.k8s.io/guides/implementers/#standard-status-fields-and-conditions). The
-ngrok-operator sets status and conditions on Gateway API resources.
+The Gateway API has guidance on status and condition handling in [GEP-1364](https://gateway-api.sigs.k8s.io/geps/gep-1364/) and the Gateway API [Implementer's guide](https://gateway-api.sigs.k8s.io/guides/implementers/#standard-status-fields-and-conditions).
+The ngrok-operator sets status and conditions on Gateway API resources.
 
 ### Viewing gateway statuses
 
@@ -192,12 +192,12 @@ infra       invalid-no-hostname-https-gw   ngrok                                
 infra       shared-gateway                 ngrok   gateway.my-sub-domain.ngrok.app                      True         140d
 ```
 
-In this example, you can see that 2 gateways have been successfully programmed in ngrok. The first one, `custom-gateway`, is using
-a [Custom Domain](./custom-domain) and shows the ngrok CNAME assigned to it. The last one, `shared-gateway`, is using an ngrok
-managed domain and has also been programmed. The other Gateways you see here are invalid and not able to be programmed.
+In this example, you can see that 2 gateways have been successfully programmed in ngrok.
+The first one, `custom-gateway`, is using a [Custom Domain](./custom-domain) and shows the ngrok CNAME assigned to it.
+The last one, `shared-gateway`, is using an ngrok managed domain and has also been programmed.
+The other Gateways you see here are invalid and not able to be programmed.
 
-Check the reason why a gateway is invalid by checking the status condition on the gateway and the listener status conditions
-with `kubectl -n infra get gateway -o yaml invalid-http-port-gw`:
+Check the reason why a gateway is invalid by checking the status condition on the gateway and the listener status conditions with `kubectl -n infra get gateway -o yaml invalid-http-port-gw`:
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -253,5 +253,4 @@ status:
     supportedKinds: []
 ```
 
-The listener for this Gateway is invalid because the listener specified listening for HTTP on port 443 and
-ngrok only supports HTTPS listeners on port 443.
+The listener for this Gateway is invalid because the listener specified listening for HTTP on port 443 and ngrok only supports HTTPS listeners on port 443.
