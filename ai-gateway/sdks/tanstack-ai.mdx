@@ -15,7 +15,7 @@ It works with the ngrok AI Gateway through its OpenAI adapter.
 ## Installation
 
 ```bash
-npm install @tanstack/ai @tanstack/ai-openai
+npm install @tanstack/ai @tanstack/ai-openai @tanstack/ai-react zod
 ```
 
 ## Basic usage
@@ -24,17 +24,17 @@ Configure the OpenAI adapter to use your AI Gateway endpoint:
 
 ```typescript highlight={5}
 import { chat } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const adapter = openai({
+const adapter = openaiCompatibleText("gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
   apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
 
 const stream = chat({
   adapter,
+  threadId: "thread-1",
   messages: [{ role: "user", content: "Hello!" }],
-  model: "gpt-4o",
 });
 ```
 
@@ -43,24 +43,26 @@ const stream = chat({
 TanStack AI is built for streaming.
 Process chunks as they arrive:
 
-```typescript highlight={10-12}
+```typescript highlight={15-20}
 import { chat } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const adapter = openai({
+const adapter = openaiCompatibleText("gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
   apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
 
 const stream = chat({
   adapter,
+  threadId: "thread-1",
   messages: [{ role: "user", content: "Write a poem about AI gateways." }],
-  model: "gpt-4o",
 });
 
 for await (const chunk of stream) {
-  // Process each chunk as it arrives
-  console.log(chunk);
+  // Text arrives in TEXT_MESSAGE_CONTENT chunks
+  if (chunk.type === "TEXT_MESSAGE_CONTENT") {
+    process.stdout.write(chunk.delta);
+  }
 }
 ```
 
@@ -69,24 +71,24 @@ for await (const chunk of stream) {
 Build API endpoints that stream responses:
 
 ```typescript title="app/api/chat/route.ts" highlight={5}
-import { chat, toStreamResponse } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { chat, toServerSentEventsResponse } from "@tanstack/ai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const adapter = openai({
+const adapter = openaiCompatibleText("gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
   apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
 
 export async function POST(request: Request) {
-  const { messages } = await request.json();
+  const { messages, threadId } = await request.json();
 
   const stream = chat({
     adapter,
     messages,
-    model: "gpt-4o",
+    threadId,
   });
 
-  return toStreamResponse(stream);
+  return toServerSentEventsResponse(stream);
 }
 ```
 
@@ -95,18 +97,25 @@ export async function POST(request: Request) {
 The AI Gateway routes based on the model name.
 Use provider prefixes to target specific providers:
 
-```typescript highlight={10-11}
+```typescript highlight={4,9}
 import { chat } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const gateway = openai({
+const openaiAdapter = openaiCompatibleText("openai:gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
-  apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key // Gateway handles auth
+  apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
 
+const anthropicAdapter = openaiCompatibleText("anthropic:claude-sonnet-4-6", {
+  baseURL: "https://gateway.ngrok.ai/v1",
+  apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
+});
+
+const messages = [{ role: "user" as const, content: "Hello!" }];
+
 // Use different providers through the same gateway
-const openaiStream = chat({ adapter: gateway, model: "openai:gpt-4o", messages });
-const anthropicStream = chat({ adapter: gateway, model: "anthropic:claude-sonnet-4-6", messages });
+const openaiStream = chat({ adapter: openaiAdapter, messages, threadId: "thread-1" });
+const anthropicStream = chat({ adapter: anthropicAdapter, messages, threadId: "thread-2" });
 ```
 
 ## Model failover
@@ -119,10 +128,10 @@ The AI Gateway supports function/tool calling:
 
 ```typescript highlight={10-20}
 import { chat, toolDefinition } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { z } from "zod";
 
-const adapter = openai({
+const adapter = openaiCompatibleText("gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
   apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
@@ -141,8 +150,8 @@ const getWeather = getWeatherDef.server(async ({ location }) => {
 
 const stream = chat({
   adapter,
+  threadId: "thread-1",
   messages: [{ role: "user", content: "What's the weather in San Francisco?" }],
-  model: "gpt-4o",
   tools: [getWeather],
 });
 ```
@@ -153,23 +162,23 @@ Pass provider-specific options for fine-grained control:
 
 ```typescript highlight={13-19}
 import { chat } from "@tanstack/ai";
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const adapter = openai({
+const adapter = openaiCompatibleText("gpt-4o", {
   baseURL: "https://gateway.ngrok.ai/v1",
   apiKey: "ng-xxxxx-g1-xxxxx",  // Your access key
 });
 
 const stream = chat({
   adapter,
-  messages,
-  model: "gpt-4o",
-  providerOptions: {
+  threadId: "thread-1",
+  messages: [{ role: "user", content: "Hello!" }],
+  modelOptions: {
     temperature: 0.7,
-    maxTokens: 1000,
-    topP: 0.9,
-    frequencyPenalty: 0.5,
-    presencePenalty: 0.5,
+    max_tokens: 1000,
+    top_p: 0.9,
+    frequency_penalty: 0.5,
+    presence_penalty: 0.5,
   },
 });
 ```
@@ -181,22 +190,34 @@ Use TanStack AI with React for building chat interfaces:
 ```tsx title="app/page.tsx"
 "use client";
 
-import { useChat } from "@tanstack/ai-react";
+import { useState } from "react";
+import { useChat, fetchServerSentEvents } from "@tanstack/ai-react";
 
 export default function Chat() {
-  const { messages, input, handleInputChange, handleSubmit } = useChat({
-    api: "/api/chat",
+  const [input, setInput] = useState("");
+  const { messages, sendMessage } = useChat({
+    threadId: "thread-1",
+    connection: fetchServerSentEvents("/api/chat"),
   });
 
   return (
     <div>
       {messages.map((m) => (
         <div key={m.id}>
-          {m.role}: {m.content}
+          {m.role}:{" "}
+          {m.parts.map((part, i) =>
+            part.type === "text" ? <span key={i}>{part.content}</span> : null,
+          )}
         </div>
       ))}
-      <form onSubmit={handleSubmit}>
-        <input value={input} onChange={handleInputChange} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendMessage(input);
+          setInput("");
+        }}
+      >
+        <input value={input} onChange={(e) => setInput(e.target.value)} />
         <button type="submit">Send</button>
       </form>
     </div>
@@ -214,10 +235,10 @@ AI_GATEWAY_ACCESS_KEY=ng-xxxxx-g1-xxxxx
 ```
 
 ```typescript
-import { openai } from "@tanstack/ai-openai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 
-const adapter = openai({
-  baseURL: process.env.AI_GATEWAY_URL,
+const adapter = openaiCompatibleText("gpt-4o", {
+  baseURL: process.env.AI_GATEWAY_URL!,
   apiKey: process.env.AI_GATEWAY_ACCESS_KEY!,
 });
 ```
