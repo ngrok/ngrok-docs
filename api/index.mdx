@@ -30,19 +30,21 @@ Other ways to interact with the API include native API client libraries, a nativ
 
 ## Quickstart 
 
-Start by [generating a new API key](https://dashboard.ngrok.com/api-keys) in the ngrok dashboard.
+Create an [access token](/iam/access-tokens#create-an-access-token) with the `endpoints:read` scope.
+Store the token in the `NGROK_ACCESS_TOKEN` environment variable.
 
 ### Access the API with curl
 
 ```
-curl https://api.ngrok.com -H "authorization: Bearer {API Key}" -H "ngrok-version: 2"
+curl https://api.ngrok.com/endpoints \
+  -H "Authorization: Bearer $NGROK_ACCESS_TOKEN" \
+  -H "Ngrok-Version: 2"
 ```
 
 ### Access the API with the CLI
 
 ```
-ngrok config add-api-key "{API Key}"
-ngrok api endpoints list
+ngrok api endpoints list --api-key "$NGROK_ACCESS_TOKEN"
 ```
 
 ## Client libraries 
@@ -50,9 +52,13 @@ ngrok api endpoints list
 ngrok publishes open-source client libraries so you can call the ngrok API with code that feels natural in your language.
 You can find them all in the [ngrok GitHub organization](https://github.com/ngrok).
 
+Pass your [access token](/iam/access-tokens#create-an-access-token) through the library's existing API key input.
+Use `endpoints:read` to list endpoints.
+For Ruby 0.28.0, use `client.endpoints.get(id: endpoint_id)` to read an endpoint by ID.
+
 | Language         | Installation                              | Documentation                                                        | Repository                                          |
 | ---------------- | ----------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
-| Go               | `go get github.com/ngrok/ngrok-api-go/v4` | [Documentation](https://pkg.go.dev/github.com/ngrok/ngrok-api-go/v4) | [GitHub](https://github.com/ngrok/ngrok-api-go)     |
+| Go               | `go get github.com/ngrok/ngrok-api-go/v9` | [Documentation](https://pkg.go.dev/github.com/ngrok/ngrok-api-go/v9) | [GitHub](https://github.com/ngrok/ngrok-api-go)     |
 | .NET             | `dotnet add package NgrokApi`             | [Documentation](https://github.com/ngrok/ngrok-api-dotnet)           | [GitHub](https://github.com/ngrok/ngrok-api-dotnet) |
 | Ruby             | `gem install ngrok-api`                   | [Documentation](https://ruby-api.docs.ngrok.com)                     | [GitHub](https://github.com/ngrok/ngrok-api-ruby)   |
 | Python           | `pip install ngrok-api`                   | [Documentation](https://python-api.docs.ngrok.com)                   | [GitHub](https://github.com/ngrok/ngrok-api-python) |
@@ -87,13 +93,14 @@ resource "ngrok_reserved_domain" "my_domain" {
 |                       |                                       |
 | --------------------- | ------------------------------------- |
 | Base URL              | `https://api.ngrok.com`               |
-| Authentication header | **`authorization: Bearer {API Key or Access Token}`** |
+| Authentication header | **`authorization: Bearer {Access Token or API Key}`** |
 
-Requests to the API must include an API key or an [access token](/iam/access-tokens/) as a bearer token in the `Authorization` header.
+Send your [access token](/iam/access-tokens/) as a bearer token in the `Authorization` header.
+Existing API keys also work in this header.
 An access token can call only the operations its scopes allow.
 
-- **[API Keys on the ngrok dashboard](https://dashboard.ngrok.com/api-keys):** Provision your first API key from your ngrok dashboard.
-- **[API keys API Resource](/api-reference/apikeys/list):** Once you have an API key, you may provision additional API keys programmatically.
+- **[API Keys on the ngrok dashboard](https://dashboard.ngrok.com/api-keys):** Manage legacy API keys in your dashboard.
+- **[API keys API Resource](/api-reference/apikeys/list):** Manage legacy API keys through the API.
 
 ## Content types 
 
@@ -137,7 +144,7 @@ If you exceed the rate limit, ngrok returns [ERR_NGROK_226](/errors/err_ngrok_22
 
 ## IP restrictions 
 
-All API access requires an API key, but you may also further restrict which IPs are permitted to make requests to the API.
+To limit which IP addresses can make authenticated API requests, configure IP restrictions.
 You may define one or more IP Policies to configure which CIDR blocks may manipulate the API for your account.
 
 If you use SCIM with an identity provider (IdP), you may need to add the IPs of your IdP as well because SCIM requests to the ngrok API are subject to these IP restrictions.
