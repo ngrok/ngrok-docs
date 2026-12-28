@@ -3,11 +3,12 @@ title: API Filtering
 description: Pass CEL expressions in the filter parameter to narrow ngrok API list results, and check which fields you can filter on for each resource.
 ---
 
-When using ngrok's API, you can add the `filter` query parameter to `GET` requests to return only those results which match a provided criteria. This makes automated management of resources easier while eliminating the need to download large collections and filter client-side.
+When using ngrok's API, you can add the `filter` query parameter to `GET` requests to return only those results which match a provided criteria.
+This makes automated management of resources easier while eliminating the need to download large collections and filter client-side.
 
-To use API Filtering, you pass a subset of CEL expressions to the `filter` query parameter, as demonstrated in the following example.
+To use API Filtering, you pass a subset of Common Expression Language (CEL) expressions to the `filter` query parameter, as demonstrated in the following example.
 
-This example request fetches a list of all your Cloud and Agent endpoints.
+This example request fetches a list of all your Cloud and Agent Endpoints.
 
 ```http
 GET /endpoints?filter=obj.type == "cloud" || obj.type == "agent"
@@ -43,7 +44,8 @@ These core operators and helpers are supported:
 
 ### Instance inspection (versus list comprehension)
 
-Expressions are evaluated against a single **resource instance** exposed as `obj`. Compare fields **on the instance** rather than attempting list-wise checks on fields.
+Expressions are evaluated against a single **resource instance** exposed as `obj`.
+Compare fields **on the instance** rather than attempting list-wise checks on fields.
 
 ✅ Valid
 
@@ -66,7 +68,8 @@ GET /endpoints?filter=obj.bindings in ["public", "internal"]
   ```http
   GET /vaults?filter=obj.created_at < timestamp("2025-10-31T09:23:45-07:00")
   ```
-- **Relative helpers based on the current time:** Use `timestamp(time.now)` for the current time, then chain `.subtract(<duration>)` or `.add(<duration>)` with a duration string such as `"7d"`, `"24h"`, or `"15m"`. For example:
+- **Relative helpers based on the current time:** Use `timestamp(time.now)` for the current time, then chain `.subtract(<duration>)` or `.add(<duration>)` with a duration string such as `"7d"`, `"24h"`, or `"15m"`.
+  For example:
   ```http
   # resources created in the last 7 days
   GET /endpoints?filter=obj.created_at >= timestamp(time.now).subtract("7d")
@@ -79,7 +82,7 @@ GET /endpoints?filter=obj.bindings in ["public", "internal"]
 
 ### Unsupported CEL features
 
-To keep filter evaluation small and predictable, the following CEL features are not supported.
+To keep filter evaluation small and predictable, the following CEL features aren't supported.
 
 - **No index access** (for example, `a[0]`)
 - **No arithmetic** (for example, `a + b`)
@@ -92,9 +95,12 @@ These exclusions intentionally keep evaluation small and predictable.
 
 ### High-entropy fields and substring checks
 
-**High entropy** fields are fields with values that are effectively random, usually because they're generated. The `id` field on a response object, such as `obj.id`, is a common example.
+**High entropy** fields are fields with values that are effectively random, usually because they're generated.
+The `id` field on a response object, such as `obj.id`, is a common example.
 
-[Substring functions](https://github.com/google/cel-spec/blob/master/doc/langdef.md#string-functions), such as `startsWith()`, `contains()`, and `endsWith()`, are **disallowed** on high entropy fields. Check for equality on these fields instead. For example:
+[Substring functions](https://github.com/google/cel-spec/blob/master/doc/langdef.md#string-functions), such as `startsWith()`, `contains()`, and `endsWith()`, are **disallowed** on high entropy fields.
+Check for equality on these fields instead.
+For example:
 
 ```
 obj.id == "ep_123"
@@ -102,11 +108,14 @@ obj.id == "ep_123"
 
 ### Query complexity (budgeting/limits)
 
-Very large expressions can stress the query engine. The service may enforce **limits on the number of conditions per query** or similar throttles in the future.
+Very large expressions can stress the query engine.
+The service may enforce **limits on the number of conditions per query** or similar throttles in the future.
 
 ## Filterable resources and fields
 
-The initial release prioritizes the resource types and fields below. CEL filtering is not supported on deprecated endpoints. Field coverage is evolving and may change before GA.
+The initial release prioritizes the following resource types and fields.
+CEL filtering isn't supported on deprecated endpoints.
+Field coverage is evolving and may change before general availability (GA).
 
 | Resource Type                   | Filterable Fields                                                                                                                                                                                          |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -186,7 +195,8 @@ Reference:
 
 ## Error handling
 
-Invalid filters return **HTTP 400** with a structured error body (`category`, `status_code`, `message`, `details`). Example:
+Invalid filters return **HTTP 400** with a structured error body (`category`, `status_code`, `message`, `details`).
+Example:
 
 ```http
 HTTP/1.1 400 Bad Request

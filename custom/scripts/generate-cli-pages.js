@@ -67,6 +67,9 @@ const proseKey = (cmd) => cmd.full_name.replaceAll(" ", "-");
 // A field the CLI omits is absent or null. An empty string still counts as set.
 const has = (value) => value !== undefined && value !== null;
 
+// `ngrok api` commands live on their own page, so links to them from cli.mdx need the path.
+const isApi = (cmd) => cmd.full_name.startsWith("ngrok api");
+
 function commandSection(cmd) {
   let out = `## ${cmd.full_name}\n`;
   if (has(cmd.deprecated)) out += `\n**This command is deprecated**  \n${cmd.deprecated}\n`;
@@ -86,7 +89,8 @@ function commandSection(cmd) {
     for (const sub of cmd.sub_commands) {
       const label = sub.short_name + (has(sub.deprecated) ? " (deprecated)" : "");
       const desc = has(sub.deprecated) ? sub.deprecated : sub.short_description;
-      out += `\n| [${label}](${sub.docs_link})    | ${desc}                                          |`;
+      const link = isApi(sub) && !isApi(cmd) ? `/gateway/agent/cli-api${sub.docs_link}` : sub.docs_link;
+      out += `\n| [${label}](${link})    | ${desc}                                          |`;
     }
   }
 
@@ -123,7 +127,6 @@ function main() {
 
   const orphans = orphanedProse(proseDir, "", new Set(commands.map(proseKey)));
 
-  const isApi = (cmd) => cmd.full_name.startsWith("ngrok api");
   const want = new Map([
     [path.join(root, "gateway/agent/cli.mdx"), CLI_PAGE_HEAD + pageBody(commands.filter((c) => !isApi(c))) + "\n"],
     [path.join(root, "gateway/agent/cli-api.mdx"), API_PAGE_HEAD + pageBody(commands.filter(isApi)) + "\n"],
