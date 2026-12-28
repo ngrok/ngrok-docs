@@ -14,7 +14,7 @@ It works with the ngrok AI Gateway, adding provider failover, key rotation, and 
 ## Installation
 
 ```bash
-npm install ai @ai-sdk/openai
+npm install ai @ai-sdk/openai @ai-sdk/react
 ```
 
 ## Basic usage
@@ -89,25 +89,34 @@ for await (const textPart of result.textStream) {
 
 Build chat applications with the `useChat` hook:
 
-```tsx title="app/page.tsx" highlight={7}
+```tsx title="app/page.tsx" highlight={8}
 "use client";
 
-import { useChat } from "ai/react";
+import { useChat } from "@ai-sdk/react";
+import { useState } from "react";
 
 export default function Chat() {
-  const { messages, input, handleInputChange, handleSubmit } = useChat({
-    api: "/api/chat",
-  });
+  const [input, setInput] = useState("");
+  const { messages, sendMessage } = useChat(); // posts to /api/chat
 
   return (
     <div>
       {messages.map((m) => (
         <div key={m.id}>
-          {m.role}: {m.content}
+          {m.role}:{" "}
+          {m.parts.map((part, i) =>
+            part.type === "text" ? <span key={i}>{part.text}</span> : null,
+          )}
         </div>
       ))}
-      <form onSubmit={handleSubmit}>
-        <input value={input} onChange={handleInputChange} />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendMessage({ text: input });
+          setInput("");
+        }}
+      >
+        <input value={input} onChange={(e) => setInput(e.target.value)} />
         <button type="submit">Send</button>
       </form>
     </div>
@@ -115,8 +124,13 @@ export default function Chat() {
 }
 ```
 
-```typescript title="app/api/chat/route.ts" highlight={5}
-import { streamText } from "ai";
+```typescript title="app/api/chat/route.ts" highlight={10}
+import {
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  streamText,
+  toUIMessageStream,
+} from "ai";
 import { createOpenAI } from "@ai-sdk/openai";
 
 const openai = createOpenAI({
@@ -129,10 +143,12 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: openai("gpt-4o"),
-    messages,
+    messages: await convertToModelMessages(messages),
   });
 
-  return result.toDataStreamResponse();
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
 }
 ```
 
@@ -195,7 +211,7 @@ const { text, toolCalls } = await generateText({
   tools: {
     weather: tool({
       description: "Get the weather in a location",
-      parameters: z.object({
+      inputSchema: z.object({
         location: z.string().describe("The location to get weather for"),
       }),
       execute: async ({ location }) => {
