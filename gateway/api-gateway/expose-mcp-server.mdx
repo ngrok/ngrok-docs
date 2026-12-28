@@ -292,7 +292,7 @@ Before you connect an MCP server to an AI app, check that you:
 - Keep secrets like API keys in your server's environment, never in tool responses.
 - Stop the `ngrok` process when you're done testing.
   The URL goes offline with it.
-- Move to an [internal endpoint behind a Cloud Endpoint](#keep-the-server-private) before other people rely on it.
+- Move to a [private endpoint behind a Cloud Endpoint](#keep-the-server-private) before other people rely on it.
 
 ## Why not a Cloudflare quick tunnel?
 
@@ -306,15 +306,15 @@ For a broader comparison, see [ngrok vs. Cloudflare Tunnel](https://ngrok.com/co
 ## Keep the server private
 
 If other people or production systems will rely on the server, don't leave it on a public Agent Endpoint.
-Run it behind an [internal endpoint](/gateway/endpoints/internal-endpoints) and put an always-on [Cloud Endpoint](/gateway/endpoints/cloud-endpoints) in front of it.
-The Cloud Endpoint holds your Traffic Policy and forwards to the internal endpoint.
+Run it behind a [private endpoint](/gateway/endpoints/private-endpoints) and put an always-on [Cloud Endpoint](/gateway/endpoints/cloud-endpoints) in front of it.
+The Cloud Endpoint holds your Traffic Policy and forwards to the private endpoint.
 The same pattern reaches an MCP server in a VPC, a homelab, or a customer's network.
 
 <img src="./img/mcp-server-ngrok-architecture.png" alt="Architecture diagram showing an MCP Host AI app routing through a ngrok Public Cloud Endpoint with Traffic Policy to an Internal Agent Endpoint and ngrok Agent serving an MCP Server Process" width="4200" height="1163" />
 
-### Declare an internal endpoint
+### Declare a private endpoint
 
-Internal endpoints only receive traffic forwarded by the [forward-internal](/gateway/traffic-policy/actions/forward-internal) action.
+Private endpoints only receive traffic forwarded by the [forward-internal](/gateway/traffic-policy/actions/forward-internal) action.
 Their hostnames must end with `.internal`.
 Define one in the agent configuration file on the machine that runs your MCP server:
 
@@ -340,7 +340,7 @@ Give it a public URL such as `https://mcp.example.com`.
 ### Attach Traffic Policy
 
 Replace the Cloud Endpoint's default Traffic Policy.
-This example admits only Anthropic's API servers, requires an `Authorization` header, rate limits per token, and forwards to the internal endpoint:
+This example admits only Anthropic's API servers, requires an `Authorization` header, rate limits per token, and forwards to the private endpoint:
 
 ```yaml
 on_http_request:
@@ -430,7 +430,7 @@ On the free plan, remove it and keep the `forward-internal` action.
   </Accordion>
   <Accordion title="Can I reach an MCP server in a VPC or a customer's network?">
     Yes.
-    Run the ngrok agent next to the server with an internal endpoint, and put a Cloud Endpoint with your Traffic Policy in front of it.
+    Run the ngrok agent next to the server with a private endpoint, and put a Cloud Endpoint with your Traffic Policy in front of it.
     See [Keep the server private](#keep-the-server-private).
   </Accordion>
 </AccordionGroup>

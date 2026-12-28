@@ -78,7 +78,7 @@ export const actions = [
   {
     "type": "forward-internal",
     "name": "Forward Internal",
-    "description": "Forward traffic to an internal endpoint within the same ngrok account.",
+    "description": "Forward traffic to a private endpoint within the same ngrok account.",
     "phases": [
       "on_tcp_connect",
       "on_http_request"

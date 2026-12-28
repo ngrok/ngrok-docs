@@ -1,6 +1,6 @@
 ---
 title: The Front Door Pattern
-description: Put a public Cloud Endpoint in front of private internal Agent Endpoints to separate your gateway from your services, then set it up step by step.
+description: Put a public Cloud Endpoint in front of private Agent Endpoints to separate your gateway from your services, then set it up step by step.
 ---
 
 import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
@@ -9,7 +9,7 @@ import TryOut from "/snippets/gateway/_try-out.mdx";
 import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
 
 The front door pattern is the way most ngrok gateways are built.
-One public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) receives all traffic for a hostname, and its Traffic Policy decides which private [internal Agent Endpoint](/gateway/endpoints/internal-endpoints/) gets each request.
+One public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) receives all traffic for a hostname, and its Traffic Policy decides which [private Agent Endpoint](/gateway/endpoints/private-endpoints/) gets each request.
 Your services never get a public URL of their own.
 
 <YouTubeEmbed videoId="SNIM9usC_Wo" title="How ngrok's front door pattern protects developer localhost tunnels." />
@@ -20,12 +20,12 @@ The pattern has three parts:
 
 - **The front door:** a Cloud Endpoint on a public URL, such as `https://api.example.com`.
   It exists independently of any agent, so it stays online while services restart, move, or scale.
-- **The services:** each service runs an ngrok agent, SDK, or the Kubernetes Operator with an internal endpoint, such as `https://orders.internal`.
-  Internal endpoints have no public address and only receive traffic that another endpoint in your account forwards to them.
+- **The services:** each service runs an ngrok agent, SDK, or the Kubernetes Operator with a private endpoint, such as `https://orders.internal`.
+  Private endpoints have no public address and only receive traffic that another endpoint in your account forwards to them.
 - **The routing:** the Cloud Endpoint's Traffic Policy matches each request on its path, subdomain, header, or any other [Traffic Policy variable](/gateway/traffic-policy/variables), then sends it on with the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) action.
 
 Policies like authentication, rate limiting, and IP restrictions go on the Cloud Endpoint, so they apply to every service behind it.
-Individual services can still add their own policies on their internal endpoints.
+Individual services can still add their own policies on their private endpoints.
 
 ## Why use it
 
@@ -45,7 +45,7 @@ Move to the front door pattern when you need a stable URL that outlives the agen
 <Steps titleSize="h3">
   <Step title="Create an endpoint for your service">
 
-    Start an internal [Agent Endpoint](/gateway/endpoints/agent-endpoints/), replacing `YOUR_PORT` based on where your service listens.
+    Start a private [Agent Endpoint](/gateway/endpoints/agent-endpoints/), replacing `YOUR_PORT` based on where your service listens.
     You can also use one of the [SDKs](/agent-sdks) or the [Kubernetes Operator](/k8s).
 
     ```bash
@@ -76,7 +76,7 @@ Move to the front door pattern when you need a stable URL that outlives the agen
     ```
 
     <Info title="What's happening here?">
-    The Traffic Policy engine forwards all HTTP requests to the internal Agent Endpoint you created at `https://service.internal`.
+    The Traffic Policy engine forwards all HTTP requests to the private Agent Endpoint you created at `https://service.internal`.
     </Info>
   </Step>
 
@@ -114,7 +114,7 @@ on_http_request:
 ```
 
 <Info title="What's happening here?">
-The Traffic Policy engine forwards all HTTP requests to the `/one` path to the internal Agent Endpoint at `https://service.internal` and requests to the `/two` path to `https://service-two.internal`.
+The Traffic Policy engine forwards all HTTP requests to the `/one` path to the private Agent Endpoint at `https://service.internal` and requests to the `/two` path to `https://service-two.internal`.
 </Info>
 
 ## What's next?

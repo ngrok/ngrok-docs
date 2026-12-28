@@ -82,7 +82,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
               body: "No upstream available."
     ```
 
-    This policy randomly picks one of three [internal endpoints](/gateway/endpoints/internal-endpoints/) on each request, distributing load equally across your VMs.
+    This policy randomly picks one of three [private endpoints](/gateway/endpoints/private-endpoints/) on each request, distributing load equally across your VMs.
     When a VM's agent is offline, `on_error: continue` falls through to the next action rather than returning an error to the client.
 
     <Tip>
@@ -122,7 +122,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
     - A straightforward Go-based API with a single endpoint at `/api`, which returns a randomly generated UUID and the machine's `hostname`, which should reflect the regions of your VMs.
     - A `Dockerfile` for containerizing said Go-based API.
     - A `docker-compose.yml` file for starting the API container and a containerized edition of the ngrok agent on the same network.
-    - A `ngrok.yml` [agent configuration file](/gateway/agent/config/v3/) to connect the agent to your ngrok account and the internal endpoint for that VM.
+    - A `ngrok.yml` [agent configuration file](/gateway/agent/config/v3/) to connect the agent to your ngrok account and the private endpoint for that VM.
 
     Repeat the following steps on **each** VM:
 
@@ -135,7 +135,7 @@ ngrok's GSLB even works on top of Linode's internal load balancing mechanism, No
 
     Edit the `ngrok.yml` [ngrok agent configuration file](/gateway/agent/config/), replacing `YOUR_NGROK_AUTHTOKEN` with your authtoken from the [ngrok dashboard](https://dashboard.ngrok.com/get-started/your-authtoken).
     Note that it's different from the API key you created in the first step.
-    Set the `url` to the internal endpoint for that VM, matching the location names you used in the Traffic Policy in [step 2](#create-a-cloud-endpoint) (for example, `dc-atlanta`, `dc-osaka`, and `dc-frankfurt`):
+    Set the `url` to the private endpoint for that VM, matching the location names you used in the Traffic Policy in [step 2](#create-a-cloud-endpoint) (for example, `dc-atlanta`, `dc-osaka`, and `dc-frankfurt`):
 
     ```yaml
     version: 3
@@ -273,8 +273,8 @@ You now have a globally load-balanced API deployment using three Linode VMs, thr
 
 From here, you have many options for extending your use of ngrok's GSLB:
 
-- Spread the load from user requests further by creating additional deployments in more regions, adding their internal endpoint URLs to the `set-vars` list in your Traffic Policy, and patching your Cloud Endpoint with the updated configuration.
-- Add more VMs to a region with existing deployments by starting additional agents pointing to the same internal endpoint URL.
+- Spread the load from user requests further by creating additional deployments in more regions, adding their private endpoint URLs to the `set-vars` list in your Traffic Policy, and patching your Cloud Endpoint with the updated configuration.
+- Add more VMs to a region with existing deployments by starting additional agents pointing to the same private endpoint URL.
   ngrok [pools](/gateway/endpoints/endpoint-pooling/) those connections and load-balances between them automatically.
   Alternatively, use [NodeBalancers](https://www.linode.com/docs/products/networking/nodebalancers/) for additional load balancing within a region.
 - Provision a Kubernetes cluster with the same workload and the ngrok [Kubernetes Operator](/gateway/k8s/) to load-balance between VM- and Kubernetes-based deployments of the same API or application.

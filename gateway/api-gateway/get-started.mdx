@@ -1,7 +1,7 @@
 ---
 title: Get Started with ngrok's API Gateway
 sidebarTitle: Quickstart
-description: Learn how to set up ngrok as an API gateway using a Cloud Endpoint that forwards traffic to internal Agent Endpoints with Traffic Policy.
+description: Learn how to set up ngrok as an API gateway using a Cloud Endpoint that forwards traffic to private Agent Endpoints with Traffic Policy.
 ---
 
 import AiAgentNextStep from "/snippets/shared/ai-agent-next-step.mdx";
@@ -19,8 +19,8 @@ Aside from the challenges involved in any API gateway deployment, you're looking
 In this tutorial, you'll learn how to implement ngrok as an API gateway with these broad steps:
 
 1. Set up the common pattern for ngrok's API gateway.
-2. Create one or more internal Agent Endpoints for your upstream API services.
-3. Create a Cloud Endpoint to centralize your traffic management policies, including how to forward traffic to your internal Agent Endpoint.
+2. Create one or more private Agent Endpoints for your upstream API services.
+3. Create a Cloud Endpoint to centralize your traffic management policies, including how to forward traffic to your private Agent Endpoint.
 
 ## What you'll need
 
@@ -46,7 +46,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 ```
 
 <Steps titleSize="h2">
-  <Step title="Create an internal Agent Endpoint">
+  <Step title="Create a private Agent Endpoint">
 
     Your upstream API service needs a way of receiving traffic from the ngrok network, which you can establish with an Agent Endpoint on an internal URL like `https://abc.internal`.
     Replace `4000` if you've brought your own API service.
@@ -152,7 +152,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     Your API gateway is ready, but chances are you need to handle ingress into more than one API service.
 
     <Tip>
-    If you're using the demo API service, fire up another internal Agent Endpoint to route traffic to the second container on port `5000`.
+    If you're using the demo API service, fire up another private Agent Endpoint to route traffic to the second container on port `5000`.
 
     ```bash
     ngrok http 5000 --url https://xyz.internal
@@ -169,8 +169,8 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 
     The following rules:
 
-    - Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/abc` and forward them to your internal Agent Endpoint at `https://abc.internal`.
-    - Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/xyz` and forward them to your internal Agent Endpoint at `https://xyz.internal`.
+    - Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/abc` and forward them to your private Agent Endpoint at `https://abc.internal`.
+    - Filter for requests arriving on _only_ `https://$YOUR_DOMAIN/xyz` and forward them to your private Agent Endpoint at `https://xyz.internal`.
 
     You can also [route by other properties](/gateway/examples/route-requests), like subdomains and headers.
 
@@ -178,7 +178,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
     	<Tab>
 
         	Copy and paste the following rules into your Cloud Endpoint's Traffic Policy editor in the dashboard.
-        	If you're bringing your own API services instead of using the demo API, you'll need to change `/abc` and `/xyz` to match your services' paths and the `url` for your internal Agent Endpoints.
+        	If you're bringing your own API services instead of using the demo API, you'll need to change `/abc` and `/xyz` to match your services' paths and the `url` for your private Agent Endpoints.
 
         	```yaml mode=traffic-policy title="policy.yaml"
           on_http_request:
@@ -202,7 +202,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
         <Tab>
 
         	Update your existing `policy.yaml` file with the following YAML.
-        	If you're bringing your own API services instead of using the demo API, you'll need to change `/abc` and `/xyz` to match your services' paths and the `url` for your internal Agent Endpoints.
+        	If you're bringing your own API services instead of using the demo API, you'll need to change `/abc` and `/xyz` to match your services' paths and the `url` for your private Agent Endpoints.
 
         	```yaml mode=traffic-policy title="policy.yaml"
           on_http_request:
@@ -286,7 +286,7 @@ docker run -p 5000:4000 -e MESSAGE='Hello from service xyz!' -d joelatngrok/api-
 
     - Reject requests missing a token with a `401 Unauthorized` error.
     - Reject requests with an invalid token with a `403 Forbidden` error.
-    - Forward requests with a valid token to one of your internal Agent Endpoints based on the pathname.
+    - Forward requests with a valid token to one of your private Agent Endpoints based on the pathname.
 
     You'll need to change the variables accordingly—if you're not sure where to find this information, see the full [integration guide](/integrations/jwt-validation/auth0) with more details.
 

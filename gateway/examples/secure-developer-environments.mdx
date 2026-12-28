@@ -7,17 +7,17 @@ description: Give each developer a public URL through one wildcard Cloud Endpoin
 import TryOut from "/snippets/gateway/_try-out.mdx";
 
 Developers often need to expose local services—whether for testing webhooks, integrating with a SaaS, or demoing in-progress features—but you don't want them poking holes in your firewall or deploying shadow IT to get the job done.
-With ngrok, your security or DevOps team controls one public Cloud Endpoint, and each developer's local environment stays behind it on a private internal endpoint.
+With ngrok, your security or DevOps team controls one public Cloud Endpoint, and each developer's local environment stays behind it on a private endpoint.
 
 With this setup, you can:
 
 - Give each developer their own public URL like `bob.devtest.example.com` to route public traffic or webhooks into their local development environment.
-- Limit each developer's authtoken so it can only create their own internal endpoint.
+- Limit each developer's authtoken so it can only create their own private endpoint.
 - Apply consistent policies like IP restrictions, JWT validation, or mTLS to every developer endpoint from a single gateway.
 
 This setup follows the [front door pattern](/gateway/examples/front-door-pattern/).
 
-<img src="./img/secure-dev-productivity-architecture.png" alt="Architecture diagram showing a centralized Cloud Endpoint with Traffic Policy routing traffic via wildcard domains to developer internal endpoints on individual machines" width="5775" height="1763" />
+<img src="./img/secure-dev-productivity-architecture.png" alt="Architecture diagram showing a centralized Cloud Endpoint with Traffic Policy routing traffic via wildcard domains to developer private endpoints on individual machines" width="5775" height="1763" />
 
 ## What you'll need
 
@@ -37,10 +37,10 @@ This setup follows the [front door pattern](/gateway/examples/front-door-pattern
 
     Navigate to the [**Authtokens**](https://dashboard.ngrok.com/authtokens) section of the dashboard and click **Add Authtoken**.
     Set the owner to the developer's email, then add an [ACL rule](/gateway/agent/authtokens) that binds the authtoken to that developer's internal URL, such as `bind:bob.internal`.
-    With this rule, the authtoken can only create that one internal endpoint.
+    With this rule, the authtoken can only create that one private endpoint.
   </Step>
 
-  <Step title="Have developers start internal endpoints">
+  <Step title="Have developers start private endpoints">
 
     Each developer [installs the ngrok agent](/gateway/agent/install) and adds the authtoken you created for them:
 
@@ -48,13 +48,13 @@ This setup follows the [front door pattern](/gateway/examples/front-door-pattern
     ngrok config add-authtoken YOUR_AUTHTOKEN
     ```
 
-    Then they start an [internal Agent Endpoint](/gateway/endpoints/internal-endpoints/) on their own URL, replacing `YOUR_PORT` based on where their service listens:
+    Then they start a [private Agent Endpoint](/gateway/endpoints/private-endpoints/) on their own URL, replacing `YOUR_PORT` based on where their service listens:
 
     ```bash
     ngrok http YOUR_PORT --url https://bob.internal
     ```
 
-    Internal endpoints only receive traffic that a Cloud Endpoint forwards to them, so developers never handle public endpoints.
+    Private endpoints only receive traffic that a Cloud Endpoint forwards to them, so developers never handle public endpoints.
     They can also define the endpoint in their [agent configuration file](/gateway/agent/config/v3) or use one of the [SDKs](/agent-sdks).
   </Step>
 
@@ -83,9 +83,9 @@ This setup follows the [front door pattern](/gateway/examples/front-door-pattern
               url: https://${req.host.split(".devtest.example.com")[0]}.internal
     ```
 
-    This policy forwards each request to the internal endpoint named after the request's subdomain.
+    This policy forwards each request to the private endpoint named after the request's subdomain.
     For example, a request to `bob.devtest.example.com` goes to `https://bob.internal`, which connects to Bob's local environment.
-    New developers get a URL as soon as they start an internal endpoint, without any change to this policy.
+    New developers get a URL as soon as they start a private endpoint, without any change to this policy.
   </Step>
 
   <Step title="Secure your Cloud Endpoint">

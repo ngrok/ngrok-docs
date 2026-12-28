@@ -76,23 +76,23 @@ The agent acts as a central gateway that can reach any service on the local netw
     </Tabs>
 
     <Tip>
-    To keep one network's authtoken from creating endpoints for another, name each network's internal endpoints with a shared suffix, such as `device1.site1.internal`.
+    To keep one network's authtoken from creating endpoints for another, name each network's private endpoints with a shared suffix, such as `device1.site1.internal`.
     Then add an [ACL rule](/gateway/agent/authtokens) like `bind:*.site1.internal` to that network's authtoken.
     With the API, pass the rule in the `acl` field, such as `"acl":["bind:*.site1.internal"]`.
     </Tip>
   </Step>
 
-  <Step title="Install the ngrok agent within your remote network and configure internal Agent Endpoints in ngrok.yml">
+  <Step title="Install the ngrok agent within your remote network and configure private Agent Endpoints in ngrok.yml">
 
-    Configure the agent to create internal Agent Endpoints that point to the devices you want to remotely access.
+    Configure the agent to create private Agent Endpoints that point to the devices you want to remotely access.
     This connects the devices to your ngrok account, but nothing can connect to them until you complete the subsequent steps.
     The configuration to achieve this is shown in the following example agent configuration file.
 
-    Internal Agent Endpoints are private endpoints that only receive traffic when forwarded through the [forward-internal Traffic Policy action](https://ngrok.com/docs/traffic-policy/actions/forward-internal).
+    Private Agent Endpoints only receive traffic when forwarded through the [forward-internal Traffic Policy action](https://ngrok.com/docs/traffic-policy/actions/forward-internal).
     This allows you to route traffic to an application through ngrok without making it publicly addressable.
-    Internal Agent Endpoint URL hostnames must end with `.internal`.
+    Private Agent Endpoint URL hostnames must end with `.internal`.
 
-    After installing the ngrok agent, define internal Agent Endpoints for each service you want to remotely access inside the ngrok configuration file.
+    After installing the ngrok agent, define private Agent Endpoints for each service you want to remotely access inside the ngrok configuration file.
     You can install ngrok and its configuration file at `/path/to/ngrok/ngrok.yml` and the executable at `/path/to/ngrok/ngrok`.
 
     The upstream URL is the address of the device on your network.
@@ -105,21 +105,21 @@ The agent acts as a central gateway that can reach any service on the local netw
       authtoken: AUTHTOKEN_CREATED_IN_STEP_1
 
     endpoints:
-      - name: Internal Endpoint for Device 1
+      - name: Private Endpoint for Device 1
         url: tcp://device1.internal:22
         upstream:
           url: tcp://192.168.1.11:22
-      - name: Internal Endpoint for Device 2
+      - name: Private Endpoint for Device 2
         url: tcp://device2.internal:22
         upstream:
           url: tcp://192.168.1.12:22
-      - name: Internal Endpoint for RDP Server
+      - name: Private Endpoint for RDP Server
         url: tcp://rdp-server.internal:3389
         upstream:
           url: tcp://192.168.1.20:3389
     ```
 
-    If the remote network has no server that can reach every device, install an agent on each device and define an internal endpoint for that device only.
+    If the remote network has no server that can reach every device, install an agent on each device and define a private endpoint for that device only.
   </Step>
 
   <Step title="Reserve a TCP address for each device and server">
@@ -155,7 +155,7 @@ The agent acts as a central gateway that can reach any service on the local netw
     They exist permanently until explicitly deleted.
     Cloud Endpoints don't forward their traffic to an agent by default—they only use their attached Traffic Policy to handle connections.
 
-    Each Cloud Endpoint uses this Traffic Policy, with the internal endpoint URL changed to match its device:
+    Each Cloud Endpoint uses this Traffic Policy, with the private endpoint URL changed to match its device:
 
     ```yaml policy.yaml
     on_tcp_connect:
@@ -259,6 +259,6 @@ The agent acts as a central gateway that can reach any service on the local netw
 
 - [Install ngrok as a background service](/gateway/site-to-site-connectivity/background-service) to ensure the agent starts on boot and recovers from failures.
 - [Eliminate single points of failure with redundant agents](/gateway/site-to-site-connectivity/redundant-agents) to achieve high availability.
-- [Pool internal endpoints](/gateway/endpoints/endpoint-pooling) across two agents in the same network for failover.
+- [Pool private endpoints](/gateway/endpoints/endpoint-pooling) across two agents in the same network for failover.
 - [Set up a custom connect URL](/gateway/site-to-site-connectivity/custom-connect-url) so agents connect to a hostname you own instead of the ngrok default.
 - See the [ngrok API reference](/api/) for every field these requests accept.
