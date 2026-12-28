@@ -1,0 +1,125 @@
+---
+title: Use Workload Identity Federation with Custom Providers
+sidebarTitle: Custom Providers
+description: Verify the JWT that ngrok signs for your account in your own API, then add a custom provider key to ngrok.ai with no API key.
+---
+
+Set up your API to trust tokens that ngrok signs for your account, then add a workload identity key in ngrok.
+For how it works and what ngrok checks, see [Workload Identity Federation](/ai-gateway/guides/workload-identity-federation).
+
+## Before you begin
+
+Get your issuer and subject from the [Add workload identity key](https://app.ngrok.ai/providers) dialog, or see [Before you begin](/ai-gateway/guides/workload-identity-federation#before-you-begin).
+
+<Warning>
+Trust only your exact subject.
+Every ngrok account's subject starts with `ngrok:ai-gateway:account:`, so a wildcard or a prefix match also trusts other ngrok accounts, and ngrok refuses to save the key.
+</Warning>
+
+For a custom provider, ngrok sends its JWT to your API as `Authorization: Bearer`, in place of an API key.
+No token exchange runs.
+ngrok signs a new token for each request and removes `x-api-key` and `x-goog-api-key`.
+
+Every ngrok account can point a custom provider at any URL.
+So your API can get tokens from other accounts.
+Only the subject tells them apart.
+
+Setting up your API takes two steps:
+
+1. [Configure your API](#configure-your-api): verify the token on each request.
+1. [Configure ngrok](#configure-ngrok): add a provider key with a check URL.
+
+## Configure your API
+
+Accept a request only when its token passes all of these checks:
+
+1. The signature verifies with RS256 against the keys at `https://wif.ngrok.ai/.well-known/jwks.json`.
+   Pick the key by the `kid` in the header, and fetch the keys again when an unknown `kid` arrives.
+1. `iss` is `https://wif.ngrok.ai`.
+1. `aud` contains your API's origin, for example `https://api.example.com`.
+   This stops a token sent to another API from working at yours.
+1. `sub` equals your subject exactly.
+   A prefix match isn't sufficient.
+1. `exp` and `nbf` hold, with a small allowance for clock skew.
+
+Don't use the [caller claims](/ai-gateway/guides/workload-identity-federation/token-reference#caller-claims) for authorization.
+This example uses [PyJWT](https://pyjwt.readthedocs.io/):
+
+```python verify.py
+import jwt  # PyJWT
+
+ISSUER = "https://wif.ngrok.ai"
+SUBJECT = "ngrok:ai-gateway:account:YOUR_ACCOUNT_ID"
+AUDIENCE = "https://api.example.com"  # your API's origin
+
+jwks = jwt.PyJWKClient(ISSUER + "/.well-known/jwks.json")
+
+def verify(token: str) -> dict:
+    key = jwks.get_signing_key_from_jwt(token)  # picks the key by kid
+    claims = jwt.decode(
+        token,
+        key.key,
+        algorithms=["RS256"],
+        issuer=ISSUER,
+        audience=AUDIENCE,
+        leeway=60,
+        options={"require": ["iss", "sub", "aud", "exp", "nbf"]},
+    )
+    if claims["sub"] != SUBJECT:  # exact match, never a prefix
+        raise PermissionError("unexpected subject")
+    return claims
+```
+
+## Configure ngrok
+
+<Steps>
+  <Step title="Add the key">
+    Open [Providers](https://app.ngrok.ai/providers) and choose your provider on the **Custom** tab.
+    Click **Add key**, then choose **Workload identity federation**.
+    The **Add workload identity key** dialog opens.
+  </Step>
+  <Step title="Enter the check URL">
+    Enter a **Check URL**.
+  </Step>
+  <Step title="Check and add">
+    Click **Check and add**.
+    ngrok [checks the setup](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key) before it saves the key.
+    When the check fails, the dialog shows the provider's reason.
+    See [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting).
+
+    The check leaves a few refused attempts in your API's logs.
+    They're expected.
+    See [What ngrok checks when you save a key](/ai-gateway/guides/workload-identity-federation#what-ngrok-checks-when-you-save-a-key).
+  </Step>
+</Steps>
+
+The check URL (`checkUrl`) is an https URL on an endpoint of the provider.
+It must answer a GET with a `2xx` status only for a token your API accepts, such as a model list.
+The URL can't contain a username, a password, or a fragment.
+Its maximum length is 2048 characters.
+
+With the API:
+
+```bash
+curl -X POST https://api.ngrok.ai/provider-keys \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "providerId": "my-api",
+    "credentialType": "workload_identity",
+    "name": "My API WIF",
+    "workloadIdentity": { "checkUrl": "https://api.example.com/v1/models" }
+  }'
+```
+
+A key reaches only its check URL's origin, and that origin is the token's `aud`.
+If you change the provider's URL, [save the key's settings](/ai-gateway/guides/workload-identity-federation#change-key-settings) again.
+Use a check URL on the new origin.
+
+ngrok doesn't follow redirects from the check URL.
+It calls only public IP addresses over https, so workload identity doesn't reach `.internal` endpoints.
+
+## Next steps
+
+- [Troubleshooting](/ai-gateway/guides/workload-identity-federation#troubleshooting)
+- [Workload identity token reference](/ai-gateway/guides/workload-identity-federation/token-reference)
