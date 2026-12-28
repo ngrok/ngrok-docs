@@ -1,0 +1,769 @@
+---
+title: AgentEndpoint Custom Resource
+sidebarTitle: AgentEndpoint
+description: Look up every field of the AgentEndpoint Kubernetes custom resource, which manages agent-based endpoints with the ngrok Operator.
+---
+
+## AgentEndpoint custom resource
+
+### **apiVersion:** `ngrok.com/v1`
+
+### **kind:** `AgentEndpoint`
+
+<Warning title="ngrok.k8s.ngrok.com/v1alpha1 AgentEndpoint is deprecated">
+`ngrok.com/v1` `AgentEndpoint` replaces the deprecated `ngrok.k8s.ngrok.com/v1alpha1` `AgentEndpoint`.
+Only `spec.metadata` changed (now a map of strings).
+Keep the same name and namespace when you migrate.
+Migrate before 1.0: a legacy `AgentEndpoint` goes offline once 1.0 is running.
+See the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md).
+</Warning>
+
+Agent Endpoints are endpoints that are only available when an agent is running.
+When used with the ngrok Kubernetes Operator, this means that the Agent Endpoints are tied to the Operator's `operator-agent` pod (which the Operator deploys by default when you install it).
+The Operator manages, creates, and deletes Agent Endpoints for you according to the configuration of the `AgentEndpoint` custom resources you create.
+So long as at least one instance of the `operator-agent` pod is running, your Agent Endpoints are available.
+You may occasionally notice the IDs of Agent Endpoints managed by the Operator change if the Operator pods restart.
+This doesn't halt traffic through your Agent Endpoints unless all of the Operator pods have stopped.
+
+See the [ngrok CLI configuration page](/gateway/agent/config/v3/#endpoint-definitions) for more information about using the CLI to start Agent Endpoints outside of Kubernetes.
+
+Note that while using `AgentEndpoint` resources, the Operator creates an Agent Endpoint in your ngrok account for each replica of the `ngrok-operator-agent` `Deployment`.
+This enables high availability when running the `ngrok-operator-agent` deployment at a high replica count, but results in additional charges for your ngrok account.
+The lifetime of these Agent Endpoints is tied to the lifetime of the `ngrok-operator-agent` pods, so scaling the deployment up or down creates the additional Agent Endpoints in your ngrok account as needed and deletes them when no longer needed.
+
+## AgentEndpoint structure and types
+
+The following outlines the high-level structure and typings of an `AgentEndpoint`:
+
+```yaml
+apiVersion: ngrok.com/v1
+kind: AgentEndpoint
+metadata:
+  name: <string>
+  namespace: <string>
+spec:
+  url: <string>                   # required
+  upstream:                       # required
+    url: <string>                 # required
+    protocol: <string>            # optional, enum: "http1" | "http2"
+    proxyProtocolVersion: <string> # optional, enum: "1" | "2"
+  trafficPolicy:                  # optional
+    targetRef:                    # optional, exactly one of inline or targetRef must be supplied
+      name: <string>              # required
+    inline:                       # optional, exactly one of inline or targetRef must be supplied
+      <Traffic Policy config>
+  description: <string>           # optional, default: "Created by the ngrok-operator"
+  metadata: <map[string]string>   # optional, default: {"owned-by": "ngrok-operator"}
+  bindings: <[]string>            # optional
+  clientCertificateRefs:          # optional
+  - name: <string>                # required
+  tlsTermination:                 # optional, requires a tls:// spec.url
+    serverCertificateRef:         # required
+      name: <string>              # required
+    mutualTLS:                    # optional
+      clientCAsRef:               # required
+        name: <string>            # required
+      mode: <string>              # optional, default: "require"
+```
+
+## AgentEndpoint fields
+
+The following sections outline each field of the `AgentEndpoint` custom resource, whether they're required, what their default values are (if applicable), and a description of their purpose/constraints.
+
+### `spec`
+
+`spec` defines the desired state of the `AgentEndpoint`.
+
+**Type:** `Object`
+
+**Required:** yes
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                                                 | Type              | Required | Default                           | Description                                                                                                              |
+| ---------------------------------------------------------- | ----------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [`spec.url`](#spec-url)                                     | `string`          | yes      | none                              | The unique URL for this Agent Endpoint that defines how the endpoint is accessed                                         |
+| [`spec.upstream`](#spec-upstream)                           | `Object`          | yes      | none                              | The upstream that receives traffic sent to the endpoint (unless a Traffic Policy action sends a response first)          |
+| [`spec.trafficPolicy`](#spec-trafficpolicy)                 | `Object`          | no       | none                              | Allows a Traffic Policy to be supplied for the endpoint                                                                  |
+| [`spec.description`](#spec-description)                     | `string`          | no       | `"Created by the ngrok-operator"` | Human-readable description for this `AgentEndpoint` to help identify/describe it                                         |
+| [`spec.metadata`](#spec-metadata)                           | `map[string]string` | no     | `{"owned-by": "ngrok-operator"}`  | Arbitrary key/value data associated with the object in the ngrok API/dashboard                                           |
+| [`spec.bindings`](#spec-bindings)                           | `[]string` (enum) | no       | none                              | List of Binding IDs to associate with the endpoint                                                                       |
+| [`spec.clientCertificateRefs`](#spec-clientcertificaterefs) | `[]Object`        | no       | none                              | List of client certificates to present to the upstream when performing a TLS handshake                                   |
+| [`spec.tlsTermination`](#spec-tlstermination)               | `Object`          | no       | none                              | Terminates TLS in the agent instead of at the ngrok edge                                                                 |
+
+### `spec.url`
+
+The unique URL for this Agent Endpoint.
+This URL defines how clients access the endpoint.
+
+<Note>
+[Pooling](/gateway/endpoints/endpoint-pooling) is always enabled for `AgentEndpoint` resources.
+This means that if two (or more) endpoints share the same `spec.url`, then ngrok balances requests between them.
+This isn't limited to endpoints within the same cluster, or endpoints of the same type.
+For example, an `AgentEndpoint` can be pooled with a Cloud Endpoint created in the ngrok dashboard if they share the same URL and both enable pooling.
+Include a prefix or suffix in the URL to prevent unintended pooling.
+For example, if you're running a service `foo` in the namespace `bar` in two different Kubernetes clusters, you may want to give each one a slightly different `spec.url` that includes something such as a cluster identifier to prevent requests from being balanced between them.
+Unlike `AgentEndpoint` resources, the `CloudEndpoint` resource gives you the ability to configure whether pooling should be allowed or not.
+</Note>
+
+**Type:** `string`
+
+**Required:** yes
+
+**Default:** none
+
+The following formats are accepted:
+
+- **Domain**
+  - When using the domain format, you're only defining the domain.
+    ngrok infers the scheme and port.
+  - example: `example.org`
+- **Origin**
+  - When using the origin format, you're defining the protocol, domain, and port.
+    HTTP endpoints accept ports 80 or 443 with respective protocol.
+  - examples:
+    - `https://example.ngrok.app`
+    - `https://example.ngrok.app:443`
+    - `tcp://1.tcp.ngrok.io:12345`
+    - `tls://example.ngrok.app`
+- **Scheme (shorthand)**
+  - When using scheme, you're defining the protocol and receive back a randomly assigned ngrok address.
+  - examples:
+    - `https://`
+    - `tcp://`
+    - `tls://`
+    - `http://`
+- **Empty**
+  - When empty, your endpoint defaults to https and receives back a randomly assigned ngrok address.
+- **Internal**
+  - When your URL ends with .internal, ngrok creates an internal endpoint.
+    You can't access internal endpoints directly, only by using the forward-internal Traffic Policy action.
+  - example: `some.domain.internal`
+
+### `spec.upstream`
+
+Configures the upstream for the `AgentEndpoint` that should receive traffic sent to the `AgentEndpoint`.
+
+**Type:** `Object`
+
+**Required:** yes
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                                        | Type            | Required | Default | Description                                                              |
+| ------------------------------------------------- | --------------- | -------- | ------- | ------------------------------------------------------------------------ |
+| [`spec.upstream.url`](#spec-upstream-url)           | `string`        | yes      | none    | The local or remote address that incoming traffic should be forwarded to |
+| [`spec.upstream.protocol`](#spec-upstream-protocol) | `string` (enum) | no       | `http1` | The protocol to use when connecting to the upstream                      |
+| [`spec.upstream.proxyProtocolVersion`](#spec-upstream-proxyprotocolversion) | `string` (enum) | no | none | The PROXY protocol version to use with the upstream |
+
+### `spec.upstream.url`
+
+The local or remote address you'd like incoming traffic to be forwarded to.
+
+**Type:** `string`
+
+**Required:** yes
+
+**Default:** none
+
+Accepted formats are:
+
+- **Origin**
+  - When using the origin format, you're defining the protocol, domain, and port.
+    When no port is present and the scheme is HTTPS or HTTP, the port is inferred.
+    - For HTTPS, the port is `443`
+    - For HTTP, the port is `80`
+  - examples:
+    - `https://example.org`
+    - `http://example.org:80`
+    - `tcp://127.0.0.1:80`
+- **Domain**
+  - This is only allowed for HTTPS and HTTP endpoints.
+    For TCP and TLS endpoints host and port is required.
+  - When using the domain format, you're only defining the host.
+    - Scheme defaults to `http`
+    - Port defaults to `80`
+  - example: `example.org`
+- **Scheme (shorthand)**
+  - This only works for HTTPS and HTTP.
+    For TCP and TLS host and port is required.
+  - When using scheme, you're defining the protocol, and the port is inferred on the local host.
+    - For HTTPS, the port is `443`
+    - For HTTP, the port is `80`
+    - Host is `localhost`
+  - example: `https://`
+- **Port (shorthand)**
+  - When using port you're defining the port on the local host that will receive traffic.
+    - Scheme will default to `http`
+    - Host will default to `localhost`
+  - example: `8080`
+
+### `spec.upstream.protocol`
+
+Specifies the protocol to use when connecting to the upstream.
+Currently only `http1` and `http2` are supported with prior knowledge (defaulting to `http1`).
+
+**Type:** `string` (enum)
+
+**Required:** no
+
+**Default:** `http1`
+
+**Allowed Values:** `http1`,`http2`
+
+### `spec.upstream.proxyProtocolVersion`
+
+Optionally specifies the version of the PROXY protocol to use if the upstream requires it.
+
+**Type:** `string` (enum)
+
+**Required:** no
+
+**Default:** none
+
+**Allowed Values:** `"1"`, `"2"`
+
+### `spec.trafficPolicy`
+
+`spec.trafficPolicy` allows for an ngrok Traffic Policy to be used for this `AgentEndpoint`.
+It may be supplied inline or via a reference to a `TrafficPolicy` custom resource in the same namespace as the `AgentEndpoint`.
+
+- If `spec.trafficPolicy` is configured, then one of `spec.trafficPolicy.inline` or `spec.trafficPolicy.targetRef` must be supplied
+- It's invalid to supply both `spec.trafficPolicy.inline` and `spec.trafficPolicy.targetRef`
+
+For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/).
+
+**Type:** `Object`
+
+**Required:** no
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                                                    | Type              | Required | Default | Description                                                                                       |
+| ------------------------------------------------------------- | ----------------- | -------- | ------- | ------------------------------------------------------------------------------------------------- |
+| [`spec.trafficPolicy.inline`](#spec-trafficpolicy-inline)       | `json.RawMessage` | no       | none    | Inline Traffic Policy configuration for this `AgentEndpoint`                                      |
+| [`spec.trafficPolicy.targetRef`](#spec-trafficpolicy-targetref) | `Object`          | no       | none    | Reference to a `TrafficPolicy` custom resource in the same namespace as the `AgentEndpoint`       |
+
+### `spec.trafficPolicy.inline`
+
+Allows you to supply a Traffic Policy for this `AgentEndpoint` with inline configuration.
+The following is an example.
+For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/).
+
+**Type:** `json.RawMessage`
+
+**Required:** no
+
+**Default:** none
+
+### `spec.trafficPolicy.targetRef`
+
+Allows you to supply a Traffic Policy for this `AgentEndpoint` as a reference to a `TrafficPolicy` custom resource in the same namespace as the `AgentEndpoint`.
+The following is an example.
+For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/).
+
+**Type:** `Object`
+
+**Required:** no
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                          | Type     | Required | Default | Description                                                                                  |
+| ----------------------------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
+| `spec.trafficPolicy.targetRef.name` | `string` | yes      | none    | Name of a `TrafficPolicy` custom resource in the same namespace as the `AgentEndpoint`       |
+
+### `spec.description`
+
+Human-readable description of this Agent Endpoint that can be used to help identify/describe it.
+
+**Type:** `string`
+
+**Required:** no
+
+**Default:** `"Created by the ngrok-operator"`
+
+### `spec.metadata`
+
+Arbitrary key/value data associated with the object in the ngrok API/dashboard.
+Values must be strings.
+
+**Type:** `map[string]string`
+
+**Required:** no
+
+**Default:** `{"owned-by": "ngrok-operator"}`
+
+### `spec.bindings`
+
+List of Binding IDs to associate with the endpoint.
+The ngrok API currently supports a single binding per endpoint, so the list can hold at most one item.
+
+**Type:** `[]string` (enum)
+
+**Required:** no
+
+**Accepted Values:** `"public"`, `"internal"`, or `"kubernetes"`
+
+- A binding of `"internal"` will create an internal `AgentEndpoint` that is only accessible from other endpoints using the `forward-internal` Traffic Policy action.
+  - Aside from setting `bindings: ["internal"]`, the `spec.url` of the `AgentEndpoint` must end in `.internal`
+  - Setting `bindings: ["public"]` won't work for internal endpoints (endpoints that have a `spec.url` ending in `.internal`)
+- A binding of `"public"` will create a standard `AgentEndpoint` with its `spec.url` accessible to the public internet
+  - Setting `bindings: ["internal"]` won't work for public endpoints
+- A binding of `"kubernetes"` will create a Kubernetes bound endpoint.
+  This causes the endpoint to not be publicly accessible to the public internet and will be projected into one or more of your Kubernetes clusters that are running the ngrok Operator (depending on their endpoint selector configuration) as `Services`.
+  - With a `"kubernetes"` binding, the `spec.url` becomes the `name.namespace` of the projected Service.
+  - For example, with a `spec.url` of `http://my-service.my-namespace` then a Service with name `my-service` in the `my-namespace` namespace will be created by the ngrok Operator.
+    Other services within the Kubernetes cluster can make requests to this endpoint.
+    This enables many different use-cases such as being able to project a service in one Kubernetes cluster to another Kubernetes cluster so that services running in the other cluster can make requests to it.
+    This has the benefit of not needing to expose the endpoint to the public internet behind a publicly accessible URL.
+
+### `spec.clientCertificateRefs`
+
+List of references to secrets that contain client certificates to present to the upstream when performing a TLS handshake.
+These will be ignored if the upstream isn't using TLS.
+For example, if the `spec.upstream.url` is `http://service.default:80` then the `clientCertificateRefs` won't be used.
+
+The secrets are expected to contain the data in the keys `tls.crt` and `tls.key`, and must be in the same namespace as the `AgentEndpoint`.
+
+**Type:** `[]Object`
+
+**Required:** no
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                        | Type     | Required | Default | Description                                                                                         |
+| --------------------------------- | -------- | -------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `spec.clientCertificateRefs.name` | `string` | yes      | none    | Name of a `Secret` in the same namespace as the `AgentEndpoint` to pull the client certificate from |
+
+### `spec.tlsTermination`
+
+Configures the agent to terminate TLS in-cluster for incoming traffic ("zero-knowledge TLS").
+When set, ngrok's edge routes the encrypted stream to the agent based on SNI, and the TLS handshake completes between the client and the agent using the referenced server certificate.
+The agent then forwards plaintext, or re-establishes TLS depending on `spec.upstream.url`, to the upstream.
+
+Requires `spec.url` to be a `tls://` URL.
+You can't combine it with the `terminate-tls` Traffic Policy action, which terminates TLS at the edge.
+
+**Type:** `Object`
+
+**Required:** no
+
+**Default:** none
+
+**Fields:**
+
+| Field Name                                             | Type            | Required | Default   | Description                                                                                                                        |
+| ------------------------------------------------------ | --------------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `spec.tlsTermination.serverCertificateRef.name`        | `string`        | yes      | none      | Name of a `kubernetes.io/tls` `Secret` in the same namespace as the `AgentEndpoint` with the server certificate (`tls.crt`) and key (`tls.key`) |
+| `spec.tlsTermination.mutualTLS.clientCAsRef.name`      | `string`        | yes      | none      | Name of a `Secret` in the same namespace as the `AgentEndpoint` whose `ca.crt` key holds the PEM-encoded CAs trusted to sign client certificates. Required when `mutualTLS` is set |
+| `spec.tlsTermination.mutualTLS.mode`                   | `string` (enum) | no       | `require` | `require` rejects the handshake without a valid client certificate; `request` requests one but doesn't require it                  |
+
+## Status fields
+
+The `AgentEndpoint` resource includes status information that reflects the current state of the Agent Endpoint in the ngrok system.
+
+### `status.observedGeneration`
+
+The most recent `metadata.generation` the Operator observed.
+When it matches `metadata.generation`, the status reflects the latest spec.
+
+**Type:** `int64`
+
+### `status.assignedURL`
+
+The actual URL assigned to the endpoint.
+This may differ from `spec.url` when using shorthand formats (like `https://` or empty).
+
+**Type:** `string`
+
+**Example:** `https://example-agent-endpoint.ngrok.app`
+
+### `status.trafficPolicy`
+
+Indicates which Traffic Policy is attached to the endpoint.
+
+**Type:** `string`
+
+**Possible Values:**
+- `inline` - Endpoint uses an inline Traffic Policy
+- `none` - No Traffic Policy is attached
+- `<policy-name>` - Name of the referenced `TrafficPolicy` resource
+
+**Example:** `inline`
+
+### `status.domainRef`
+
+Reference to the Domain resource associated with this Agent Endpoint.
+
+**Type:** `Object`
+
+**Fields:**
+- `name` - Name of the Domain resource
+- `namespace` - Namespace of the Domain resource
+
+**Example:**
+```yaml
+domainRef:
+  name: example-agent-endpoint-ngrok-app
+  namespace: default
+```
+
+### `status.conditions`
+
+Standard Kubernetes conditions that indicate the state of the Agent Endpoint.
+
+**Type:** `[]Condition`
+
+Each condition includes:
+- `type` - The condition type
+- `status` - `True`, `False`, or `Unknown`
+- `reason` - A programmatic identifier for the condition state
+- `message` - A human-readable description
+- `lastTransitionTime` - When the condition last changed
+- `observedGeneration` - The resource generation this condition applies to
+
+#### Condition types
+
+##### `Ready`
+
+Indicates whether the Agent Endpoint is fully operational and ready to receive traffic.
+
+**Status Values:**
+- `True` - Agent endpoint is active and ready
+- `False` - Agent endpoint isn't ready (see reason for details)
+
+**Reasons:**
+
+| Reason | Status | Meaning |
+|--------|--------|---------|
+| `EndpointActive` | `True` | Agent endpoint is successfully created and active |
+| `Pending` | `False` | Endpoint creation is pending |
+| `Unknown` | `False` | Endpoint state is unknown |
+| `DomainNotReady` | `False` | Associated domain isn't ready |
+
+Additionally, the `Ready` condition may reflect reasons from the associated Domain resource when domain issues prevent endpoint creation.
+
+**Example:**
+```yaml
+conditions:
+- type: Ready
+  status: "True"
+  reason: EndpointActive
+  message: "AgentEndpoint is active and ready"
+  lastTransitionTime: "2025-10-29T00:39:26Z"
+  observedGeneration: 1
+```
+
+##### `EndpointCreated`
+
+Indicates whether the endpoint was successfully created in the ngrok API.
+
+**Status Values:**
+- `True` - Endpoint was successfully created
+- `False` - Failed to create endpoint
+
+**Reasons:**
+
+| Reason | Status | Meaning |
+|--------|--------|---------|
+| `EndpointCreated` | `True` | Endpoint successfully created |
+| `NgrokAPIError` | `False` | API call to create endpoint failed |
+| `ConfigurationError` | `False` | Endpoint configuration is invalid |
+| `UpstreamError` | `False` | Upstream configuration is invalid |
+
+**Example:**
+```yaml
+conditions:
+- type: EndpointCreated
+  status: "True"
+  reason: EndpointCreated
+  message: "Endpoint successfully created"
+  lastTransitionTime: "2025-10-29T00:39:26Z"
+  observedGeneration: 1
+```
+
+##### `TrafficPolicyApplied`
+
+Indicates whether the Traffic Policy was successfully applied to the endpoint.
+
+**Status Values:**
+- `True` - Traffic policy is applied
+- `False` - Failed to apply Traffic Policy
+
+**Reasons:**
+
+| Reason | Status | Meaning |
+|--------|--------|---------|
+| `TrafficPolicyApplied` | `True` | Traffic policy successfully applied |
+| `TrafficPolicyError` | `False` | Error applying or validating Traffic Policy |
+
+**Example:**
+```yaml
+conditions:
+- type: TrafficPolicyApplied
+  status: "True"
+  reason: TrafficPolicyApplied
+  message: "Traffic policy successfully applied"
+  lastTransitionTime: "2025-10-29T00:39:26Z"
+  observedGeneration: 1
+```
+
+##### `DomainReady`
+
+Indicates whether the associated domain is ready for use.
+This condition propagates the state from the referenced Domain resource.
+
+**Status Values:**
+- `True` - Domain is ready
+- `False` - Domain isn't ready
+
+**Reasons:**
+
+This condition propagates reasons from the Domain resource's `Ready` condition, including:
+- `DomainActive` - Domain is successfully reserved and ready
+- `ProvisioningError` - Domain has DNS or certificate provisioning errors
+- `DomainCreationFailed` - Domain failed to be created
+- `DomainInvalid` - Domain format or configuration is invalid
+
+**Example:**
+```yaml
+conditions:
+- type: DomainReady
+  status: "True"
+  reason: DomainActive
+  message: "Domain ready for use"
+  lastTransitionTime: "2025-10-29T00:39:25Z"
+  observedGeneration: 1
+```
+
+**Example (Domain DNS Error):**
+```yaml
+conditions:
+- type: DomainReady
+  status: "False"
+  reason: ProvisioningError
+  message: 'DNS_ERROR Reserved domain "*.wildcard-test.example.com" NS DNS records are not pointing at the ngrok infrastructure'
+  lastTransitionTime: "2025-10-29T00:39:24Z"
+  observedGeneration: 1
+```
+
+## Status examples
+
+### Successfully created Agent Endpoint
+
+```yaml
+status:
+  assignedURL: https://example-agent-endpoint.ngrok.app
+  trafficPolicy: inline
+  domainRef:
+    name: example-agent-endpoint-ngrok-app
+    namespace: default
+  conditions:
+  - type: DomainReady
+    status: "True"
+    reason: DomainActive
+    message: "Domain ready for use"
+    lastTransitionTime: "2025-10-29T00:39:25Z"
+    observedGeneration: 1
+  - type: EndpointCreated
+    status: "True"
+    reason: EndpointCreated
+    message: "Endpoint successfully created"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+  - type: TrafficPolicyApplied
+    status: "True"
+    reason: TrafficPolicyApplied
+    message: "Traffic policy successfully applied"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+  - type: Ready
+    status: "True"
+    reason: EndpointActive
+    message: "AgentEndpoint is active and ready"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+```
+
+### Agent Endpoint with domain not ready
+
+```yaml
+status:
+  domainRef:
+    name: wildcard-wildcard-test-example-com
+    namespace: default
+  conditions:
+  - type: DomainReady
+    status: "False"
+    reason: ProvisioningError
+    message: 'DNS_ERROR Reserved domain "*.wildcard-test.example.com" NS DNS records are not pointing at the ngrok infrastructure'
+    lastTransitionTime: "2025-10-29T00:39:24Z"
+    observedGeneration: 1
+  - type: EndpointCreated
+    status: "False"
+    reason: Pending
+    message: "Waiting for domain to be ready"
+    lastTransitionTime: "2025-10-29T00:39:24Z"
+    observedGeneration: 1
+  - type: Ready
+    status: "False"
+    reason: ProvisioningError
+    message: 'DNS_ERROR Reserved domain "*.wildcard-test.example.com" NS DNS records are not pointing at the ngrok infrastructure'
+    lastTransitionTime: "2025-10-29T00:39:24Z"
+    observedGeneration: 1
+```
+
+### Agent Endpoint with Traffic Policy error
+
+```yaml
+status:
+  assignedURL: https://example-agent-endpoint.ngrok.app
+  trafficPolicy: example-tp
+  domainRef:
+    name: example-agent-endpoint-ngrok-app
+    namespace: default
+  conditions:
+  - type: DomainReady
+    status: "True"
+    reason: DomainActive
+    message: "Domain ready for use"
+    lastTransitionTime: "2025-10-29T00:39:25Z"
+    observedGeneration: 1
+  - type: EndpointCreated
+    status: "True"
+    reason: EndpointCreated
+    message: "Endpoint successfully created"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+  - type: TrafficPolicyApplied
+    status: "False"
+    reason: TrafficPolicyError
+    message: "Invalid policy action type 'rate-limit-fake'. ERR_NGROK_2201"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+  - type: Ready
+    status: "False"
+    reason: TrafficPolicyError
+    message: "AgentEndpoint not ready due to Traffic Policy error"
+    lastTransitionTime: "2025-10-29T00:39:26Z"
+    observedGeneration: 1
+```
+
+## Checking Agent Endpoint status
+
+You can check the status of an Agent Endpoint using kubectl:
+
+```bash
+# Check if Agent Endpoint is ready
+kubectl get agentendpoints.ngrok.com example-agent-endpoint -o jsonpath='{.status.conditions[?(@.type=="Ready")]}'
+
+# Watch for Agent Endpoint to become ready
+kubectl wait --for=condition=Ready agentendpoints.ngrok.com/example-agent-endpoint --timeout=60s
+
+# Get all Agent Endpoints with their ready status
+kubectl get agentendpoints.ngrok.com -A -o custom-columns=\
+NAME:.metadata.name,\
+NAMESPACE:.metadata.namespace,\
+URL:.status.assignedURL,\
+TRAFFIC_POLICY:.status.trafficPolicy,\
+READY:.status.conditions[?(@.type==\'Ready\')].status,\
+REASON:.status.conditions[?(@.type==\'Ready\')].reason
+
+# Check domain readiness for an Agent Endpoint
+kubectl get agentendpoints.ngrok.com example-agent-endpoint -o jsonpath='{.status.conditions[?(@.type=="DomainReady")]}'
+
+# Check Traffic Policy status
+kubectl get agentendpoints.ngrok.com example-agent-endpoint -o jsonpath='{.status.conditions[?(@.type=="TrafficPolicyApplied")]}'
+```
+
+## Example AgentEndpoints
+
+### AgentEndpoint with inline Traffic Policy
+
+The following `AgentEndpoint`:
+
+- Accepts traffic on the URL `https://example-agent-endpoint.ngrok.app`
+- Sends traffic to `http://my-service.my-namespace:8080`
+  - If a Traffic Policy "terminates" the request, then the traffic won't be sent to the upstream
+- Adds an inline Traffic Policy
+  - If the request URL contains `?debug=true` query parameter, then the Traffic Policy will "terminate" the request and send back a custom response
+
+```yaml
+apiVersion: ngrok.com/v1
+kind: AgentEndpoint
+metadata:
+  name: example-agent-endpoint
+spec:
+  url: https://example-agent-endpoint.ngrok.app
+  upstream:
+    url: http://my-service.my-namespace:8080
+  trafficPolicy:
+    inline:
+      on_http_request:
+      - name: example-rule
+        expressions:
+        - req.url.query_params['debug'][0]=='true'
+        actions:
+        - type: custom-response
+          config:
+            body: Example response from Traffic Policy
+            headers:
+              content-type: text/plain
+            status_code: 200
+```
+
+### AgentEndpoint with referenced Traffic Policy
+
+The following `AgentEndpoint`:
+
+- Accepts traffic on the URL `https://example-agent-endpoint.ngrok.app`
+- Sends traffic to `http://my-https-service.my-namespace:8443`
+  - Includes a client certificate from the `Secret` `my-client-cert` in the same namespace
+  - If a Traffic Policy "terminates" the request, then the traffic won't be sent to the upstream
+- Adds a reference to a Traffic Policy that
+  - If the request URL contains `?debug=true` query parameter, then the Traffic Policy will "terminate" the request and send back a custom response
+
+```yaml
+apiVersion: ngrok.com/v1
+kind: TrafficPolicy
+metadata:
+  name: example-tp
+  namespace: default
+spec:
+  policy:
+    on_http_request:
+    - name: example-rule
+      expressions:
+      - req.url.query_params['debug'][0]=='true'
+      actions:
+      - type: custom-response
+        config:
+          body: Example response from Traffic Policy
+          headers:
+            content-type: text/plain
+          status_code: 200
+---
+apiVersion: ngrok.com/v1
+kind: AgentEndpoint
+metadata:
+  name: example-agent-endpoint
+spec:
+  url: https://example-agent-endpoint.ngrok.app
+  upstream:
+    url: https://my-https-service.my-namespace:8443
+  trafficPolicy:
+    targetRef:
+      name: example-tp
+  clientCertificateRefs:
+  - name: my-client-cert
+```

@@ -1,7 +1,7 @@
 ---
 title: Xero Webhooks
 sidebarTitle: Xero
-description: Develop and test Xero webhooks from localhost.
+description: Receive Xero webhooks on your local app with ngrok, replay them while you debug, and verify their signatures before they reach it.
 ---
 
 import RequestWebhookProvider from "/snippets/_request-webhook-provider.mdx";
@@ -27,83 +27,82 @@ By integrating ngrok with Xero, you can:
 - [Node.js](https://nodejs.org/) installed (for the sample app, or use your own app).
 - A Xero account.
 
-## 1. Start your app
+<Steps titleSize="h2">
+  <Step title="Start your app">
 
-For this tutorial, you can use the [sample Node.js app on GitHub](https://github.com/ngrok/ngrok-webhook-nodejs-sample).
+    For this tutorial, you can use the [sample Node.js app on GitHub](https://github.com/ngrok/ngrok-webhook-nodejs-sample).
 
-To install the sample, run the following in a terminal:
+    To install the sample, run the following in a terminal:
 
-```bash
-git clone https://github.com/ngrok/ngrok-webhook-nodejs-sample.git
-cd ngrok-webhook-nodejs-sample
-npm install
-```
+    ```bash
+    git clone https://github.com/ngrok/ngrok-webhook-nodejs-sample.git
+    cd ngrok-webhook-nodejs-sample
+    npm install
+    ```
 
-Then start the app:
+    Then start the app:
 
-```bash
-npm start
-```
+    ```bash
+    npm start
+    ```
 
-The app runs on port 3000 by default.
+    The app runs on port 3000 by default.
 
-You can confirm it's running by visiting `http://localhost:3000`.
-The app logs request headers and body in the terminal and shows a message in the browser.
+    You can confirm it's running by visiting `http://localhost:3000`.
+    The app logs request headers and body in the terminal and shows a message in the browser.
+  </Step>
 
-## 2. Expose your app with ngrok
+  <Step title="Expose your app with ngrok">
 
-Once your app is running locally, you're ready to put it online securely using ngrok.
+    Once your app is running locally, you're ready to put it online securely using ngrok.
 
-- Copy [your ngrok authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) from the dashboard.
+    - Copy [your ngrok authtoken](https://dashboard.ngrok.com/get-started/your-authtoken) from the dashboard.
 
-<Tip>
-  The ngrok agent uses your authtoken to authenticate when you start a tunnel.
-</Tip>
+    <Note>
+    The ngrok agent uses your authtoken to authenticate when you start a tunnel.
+    </Note>
 
-- Start ngrok:
+    - Start ngrok:
 
-  ```bash
-  ngrok http 3000
-  ```
+      ```bash
+      ngrok http 3000
+      ```
 
-- Copy the URL ngrok displays.
-  Your app is now exposed at that URL for use with Xero.
+    - Copy the URL ngrok displays.
+      Your app is now exposed at that URL for use with Xero.
+  </Step>
 
-## 3. Configure Xero to send webhooks
+  <Step title="Configure Xero to send webhooks">
 
-Xero can send webhook requests to your app when events occur in your organization.
-To register for those events:
+    Follow [Xero's documentation for creating a webhook](https://developer.xero.com/documentation/guides/webhooks/overview/), and set the following:
 
-- Sign in to [Xero Developer](https://developer.xero.com/app/manage/) and open an app (or create one with **New app**).
-- Click **Webhooks** in the left menu.
-- On **Webhooks**, select the event types you want (e.g. **Billing subscriptions**, **Contacts**, **Invoices**) and enter your ngrok URL in **Delivery URL** (for example, `https://1a2b-3c4d-5e6f-7g8h-9i0j.ngrok.app`).
-- Click **Send 'Intent to Receive'** and confirm your app receives the request and logs headers and body, then click **Save**.
-- In the [Xero dashboard](https://go.xero.com/), select your organization, go to **Settings** > **Connected Apps**, and confirm your app is connected.
-  If not, authorize it using the OAuth URL from your app’s **Configuration** (Client id, Redirect URIs) and complete **User Consent**.
+    - **Delivery URL:** your ngrok URL (for example, `https://1a2b-3c4d-5e6f-7g8h-9i0j.ngrok.app`).
+    - **Event types:** select the events you want (for example, **Contacts** or **Invoices**).
 
-### Run webhooks with Xero and ngrok
+    Xero sends an "Intent to Receive" validation request before it activates the webhook, so confirm your app receives it, then save.
+    Xero also generates a **Webhooks key** that you note for the [verification step](#secure-webhook-requests).
 
-Xero sends different request body contents depending on the event.
-To trigger a notification:
+    ### Run webhooks with Xero and ngrok
 
-- In the [Xero dashboard](https://go.xero.com/), select your organization.
-- Go to **Contacts** > **New Contact**, fill in **Contact name**, **Account number**, **First Name**, **Last Name**, and click **Save & Close**.
+    Xero sends different request body contents depending on the event.
+    To trigger a notification, create a record for one of your subscribed event types, such as a new contact.
+    Confirm your localhost app receives the event and logs both the headers and body in the terminal.
 
-Confirm your localhost app receives the event and logs both headers and body in the terminal.
+    <InspectingRequests />
 
-<InspectingRequests />
-
-<ReplayingRequests />
+    <ReplayingRequests />
+  </Step>
+</Steps>
 
 ## Secure webhook requests
 
 ngrok can verify that incoming requests are from your Xero webhook so only that traffic reaches your app.
 
-<Note>
-  Webhook verification is limited to 500 validations per month on free accounts.
-  If you need more, you can upgrade to Hobbyist or Pay-as-you-go.
-  See [TPU Pricing](/pricing-limits/traffic-policy-unit-pricing/) for details.
-</Note>
+<Info>
+Webhook verification is limited to 500 validations per month on free accounts.
+If you need more, you can upgrade to Hobbyist or Pay-as-you-go.
+See [TPU Pricing](/pricing-limits/traffic-policy-unit-pricing/) for details.
+</Info>
 
 To add verification:
 

@@ -1,0 +1,216 @@
+---
+title: Rate Limit Action
+sidebarTitle: Rate Limit
+description: Use the rate-limit action to cap how many requests reach your endpoint, either overall or per client IP, header, or other key.
+---
+
+import ActionVariablesDescription from "/snippets/traffic-policy/common/action-variables-description.mdx";
+import NonTerminatingExplanation from "/snippets/traffic-policy/common/non-terminating-explanation.mdx";
+import RateLimitByHostHeader from "/snippets/traffic-policy/actions/rate-limit/rate-limit-by-host-header.mdx";
+
+import { ConfigField } from "/snippets/ConfigTable.jsx";
+import { ConfigChildren } from "/snippets/ConfigChildren.jsx";
+
+The **Rate Limit** Traffic Policy action enables you to configure thresholds that restrict the throughput of traffic that successfully reaches your endpoint.
+
+You can limit traffic per service, per route, per client, or overall.
+What a limit covers depends on where the action runs and on its `bucket_key`:
+
+| To limit | Do this |
+| --- | --- |
+| Each service | Attach the policy to that service's own endpoint. On an endpoint that several services share, put the action in a rule whose expression matches the service, such as `req.url.path.startsWith('/orders')`. |
+| Each route | Put the action in a rule whose expression matches the route. |
+| Each client | Use `conn.client_ip` as the `bucket_key`. |
+| Each API consumer | Use a `bucket_key` that identifies the consumer, such as a header value or a JWT claim. |
+| All requests together | Use a `bucket_key` that's the same for every request, such as `req.host`. |
+
+Each ngrok ingress server keeps its own count, as described in [Capacity per ingress server](#capacity-per-ingress-server).
+
+## Configuration reference
+
+The [Traffic Policy](/gateway/traffic-policy/) configuration reference for this action.
+
+### Supported phases
+
+`on_http_request`
+
+### Type
+
+`rate-limit`
+
+### Configuration fields
+
+    <ConfigField title="name" type="string" required={true}>
+        <p>A name for this rate limit configuration.
+        Must be less than <code>1024</code> characters.</p>
+    </ConfigField>
+
+    <ConfigField title="enforce" type="boolean" required={false}>
+        <p>Controls whether the rate limit is actively applied at runtime.
+        When enabled, requests exceeding the limit are blocked or throttled as configured.
+        When disabled, the system evaluates the rate limit but doesn't enforce it, allowing you to test configurations, gather metrics, or return a custom response.</p>
+        <p>The default value is <code>true</code>.</p>
+    </ConfigField>
+
+    <ConfigField title="algorithm" type="enum" required={true}>
+        <p>The rate limit algorithm to be used.</p>
+        <ConfigEnum label="Supported values">
+            <ConfigEnumOption>`sliding_window`</ConfigEnumOption>
+        </ConfigEnum>
+    </ConfigField>
+
+    <ConfigField title="capacity" type="integer" required={true}>
+        <p>The maximum number of requests allowed to reach your upstream server.</p>
+        <p>The minimum capacity is <code>1</code> and the maximum capacity is <code>2,000,000,000</code>.</p>
+    </ConfigField>
+
+    <ConfigField title="rate" type="string" required={true}>
+        <p>The duration in which events may be limited based on the current capacity.
+        Must be specified as a time duration that is a multiple of ten seconds (for example, <code>"90s"</code>, <code>"10m"</code>).</p>
+        <p>The minimum value is <code>"60s"</code> and the maximum value is <code>"24h"</code>.</p>
+    </ConfigField>
+
+    <ConfigField title="bucket_key" type="array of strings" required={true}>
+        <p>The elements of this collection define the unique key of a request to track the rate at which the capacity is being met.</p>
+        <p>Each bucket key is a CEL expression which includes all valid Traffic Policy [variables](/gateway/traffic-policy/variables/) and [macros](/gateway/traffic-policy/macros/).</p>
+        <ConfigEnum label="Sample buckets">
+            <ConfigEnumOption>`req.host` - The Host of the request.</ConfigEnumOption>
+            <ConfigEnumOption>`conn.client_ip` - The client IP address.</ConfigEnumOption>
+            <ConfigEnumOption>`getReqHeader('X-Example-Header-Name')` - The value for the specified header key, if it exists.</ConfigEnumOption>
+        </ConfigEnum>
+        <p>You can specify up to ten bucket keys.
+        For multiple buckets, the action rate limits by each unique combination of buckets.</p>
+    </ConfigField>
+
+## Behavior
+
+### Determining the rate limit bucket
+
+When this action runs, ngrok uses information from the incoming HTTP request to determine which rate limit bucket the request falls into.
+The `bucket_key` configuration field defines each bucket by specific criteria such as client IP, request host, or a header value.
+
+If the bucket hasn't exceeded its capacity, the request proceeds to the next action in your policy configuration.
+
+`conn.client_ip` is the IP address of the connection to ngrok, not a value from the `X-Forwarded-For` header.
+A client can't change its `conn.client_ip` bucket by setting `X-Forwarded-For`.
+ngrok adds the client IP after any `X-Forwarded-For` values the client sends rather than replacing them.
+For details, see [Upstream headers](/gateway/endpoints/http#upstream-headers).
+
+## Multiple buckets
+
+If you specify multiple `bucket_key` values, the action creates a unique rate limit bucket for each combination of the specified keys.
+For example, if you have two `bucket_key` values, such as `req.host` and `conn.client_ip`, all incoming requests that have the exact same combination of `Host` header and client IP are grouped into the same rate limit bucket.
+To rate limit separately with two different buckets, create multiple `rate-limit` actions instead.
+
+### Rate limit exceeded
+
+If the identified bucket has received more events than its capacity over the specified duration:
+
+1. ngrok rejects the request with an `HTTP 429—Too Many Requests` status code.
+2. The response includes the `retry-after` header, indicating the number of seconds after which the request may be retried.
+
+### Capacity per ingress server
+
+Currently, the `capacity` for each rate limit bucket is applied per ingress server.
+This means that each server independently tracks the number of requests and enforces the rate limits accordingly.
+
+### Non-terminating action
+
+<NonTerminatingExplanation />
+
+## Examples
+
+### Rate limit each service behind one endpoint
+
+Each rule limits one service, and requests to other paths aren't limited.
+
+<CodeGroup>
+```yaml policy.yml
+on_http_request:
+  - expressions:
+      - req.url.path.startsWith('/orders')
+    actions:
+      - type: rate-limit
+        config:
+          name: orders service limit
+          algorithm: sliding_window
+          capacity: 100
+          rate: 60s
+          bucket_key:
+            - req.host
+  - expressions:
+      - req.url.path.startsWith('/payments')
+    actions:
+      - type: rate-limit
+        config:
+          name: payments service limit
+          algorithm: sliding_window
+          capacity: 20
+          rate: 60s
+          bucket_key:
+            - req.host
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "expressions": ["req.url.path.startsWith('/orders')"],
+      "actions": [
+        {
+          "type": "rate-limit",
+          "config": {
+            "name": "orders service limit",
+            "algorithm": "sliding_window",
+            "capacity": 100,
+            "rate": "60s",
+            "bucket_key": ["req.host"]
+          }
+        }
+      ]
+    },
+    {
+      "expressions": ["req.url.path.startsWith('/payments')"],
+      "actions": [
+        {
+          "type": "rate-limit",
+          "config": {
+            "name": "payments service limit",
+            "algorithm": "sliding_window",
+            "capacity": 20,
+            "rate": "60s",
+            "bucket_key": ["req.host"]
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+</CodeGroup>
+
+### Rate limit by host header
+
+<RateLimitByHostHeader />
+
+## Action result variables
+
+<ActionVariablesDescription />
+
+<ConfigField title="actions.ngrok.rate_limit.bucket_key" type="string">
+    <p>The key used for bucketing requests.
+    This is the key used to group and track requests in the rate-limiting process, ensuring that the same bucket is subject to the rate limit across multiple requests.</p>
+</ConfigField>
+
+<ConfigField title="actions.ngrok.rate_limit.limited" type="boolean">
+    <p>Indicates whether the request was limited by the rate limit.
+    If `true`, the request was rate-limited based on the configured limits for the specified bucket.</p>
+</ConfigField>
+
+<ConfigField title="actions.ngrok.rate_limit.error.code" type="string">
+    <p>A machine-readable code describing an error that occurred during the action's execution.</p>
+</ConfigField>
+
+<ConfigField title="actions.ngrok.rate_limit.error.message" type="string">
+    <p>A human-readable message providing details about an error that occurred during the action's execution.</p>
+</ConfigField>

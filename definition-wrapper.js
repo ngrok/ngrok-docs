@@ -3,8 +3,15 @@ const terms = [
 	{
 		titles: ["Agent Endpoint"],
 		meaning:
-			"An Agent Endpoint is an ngrok endpoint created by an ngrok agent (or Agent SDK) that connects to an upstream service. The agent establishes a secure tunnel to the ngrok cloud, which forwards traffic to your local or remote service.",
+			"An Agent Endpoint is an ngrok endpoint created by an ngrok agent (or SDK) that connects to an upstream service. The agent establishes a secure tunnel to the ngrok cloud, which forwards traffic to your local or remote service.",
 		link: "/docs/endpoints/agent-endpoints/",
+		pluralEnding: "s",
+	},
+	{
+		titles: ["AI Gateway"],
+		meaning:
+			"An AI Gateway is a proxy layer that sits between applications and one or more AI model providers, giving a single integration point to route, secure, and observe inference traffic across hosted or self-hosted models.",
+		link: "https://ngrok.ai/",
 		pluralEnding: "s",
 	},
 	{
@@ -13,6 +20,20 @@ const terms = [
 		link: "https://en.wikipedia.org/wiki/Application-Layer_Protocol_Negotiation",
 		meaning:
 			"ALPN (Application-Layer Protocol Negotiation) allows a client and server to negotiate which application protocol (like HTTP/2 or HTTP/1.1) to use over a secure connection during the TLS handshake.",
+	},
+	{
+		titles: ["API Gateway"],
+		meaning:
+			"An API Gateway is a single entry point that sits in front of one or more backend services, handling routing, authentication, rate limiting, and traffic transformation before requests reach the upstream application.",
+		link: "/docs/gateway/api-gateway/overview/",
+		pluralEnding: "s",
+	},
+	{
+		titles: ["BYOC", "Bring Your Own Cloud"],
+		caseSensitive: true,
+		meaning:
+			"BYOC (Bring Your Own Cloud) is a deployment model where a vendor's software runs inside the customer's own cloud account or infrastructure instead of the vendor's, so data and compute stay under the customer's control while the vendor still operates the service.",
+		link: "https://ngrok.com/security",
 	},
 	{
 		titles: ["CEL"],
@@ -51,9 +72,15 @@ const terms = [
 		pluralEnding: "s",
 	},
 	{
+		titles: ["Device Gateway"],
+		meaning:
+			"A Device Gateway is a managed connectivity layer for reaching a fleet of remote devices—kiosks, IoT hardware, edge servers—without opening inbound ports or managing a VPN per device. ngrok's Device Gateway gives each device a secure outbound tunnel and a stable way to reach it.",
+		link: "/docs/gateway/device-gateway/overview/",
+	},
+	{
 		titles: ["Endpoint Pooling", "Endpoint pool"],
 		meaning:
-			'When your create two ngrok endpoints with the same URL (and binding), those endpoints automatically form a "pool" and share incoming traffic.',
+			'When you create two ngrok endpoints with the same URL (and binding), those endpoints automatically form a "pool" and share incoming traffic.',
 		link: "/docs/endpoints/endpoint-pooling/",
 		pluralEnding: "s",
 	},
@@ -86,6 +113,12 @@ const terms = [
 		link: "https://en.wikipedia.org/wiki/HMAC",
 	},
 	{
+		titles: ["Hybrid Cloud Connectivity"],
+		meaning:
+			"Hybrid cloud connectivity is networking between infrastructure that spans more than one environment—public cloud, private data center, or on-prem—so services in one location can securely reach services in another.",
+		link: "https://ngrok.com/use-cases/saas-customer-connectivity",
+	},
+	{
 		titles: ["IdP"],
 		caseSensitive: true,
 		meaning:
@@ -116,7 +149,7 @@ const terms = [
 	{
 		titles: ["JIT provisioning"],
 		meaning:
-			"Just-In-Time Single Sign-On Provisioning is a user account provisioning method that automatically creates (or updates) user accounts at the time of login via Single Sign-On, rather than pre-creating all user accounts in advance.",
+			"Just-in-time (JIT) single sign-on provisioning is a user account provisioning method that automatically creates (or updates) user accounts at the time of login through single sign-on, rather than pre-creating all user accounts in advance.",
 		link: "https://en.wikipedia.org/wiki/System_for_Cross-domain_Identity_Management",
 	},
 	{
@@ -135,10 +168,42 @@ const terms = [
 		link: "https://kubernetes.io/docs/concepts/overview/",
 	},
 	{
+		titles: ["Kubernetes Ingress"],
+		meaning:
+			"A Kubernetes Ingress is an API object that manages external HTTP(S) access to services running inside a Kubernetes cluster, typically handling routing, TLS termination, and load balancing at the cluster edge.",
+		link: "/docs/integrations/kubernetes-ingress/",
+		pluralEnding: "es",
+	},
+	{
+		titles: ["Kubernetes Operator"],
+		meaning:
+			"A Kubernetes Operator is a controller that extends the Kubernetes API to automate the deployment and lifecycle of an application through custom resources. The ngrok Kubernetes Operator manages ngrok endpoints, domains, and Traffic Policy as native Kubernetes resources.",
+		link: "/docs/gateway/k8s/",
+		pluralEnding: "s",
+	},
+	{
 		titles: ["Let's Encrypt", "Let's Encrypt", "LetsEncrypt", "Lets encrypt"],
 		meaning:
 			"A free, automated, and open certificate authority (CA) that provides digital certificates to enable HTTPS (SSL/TLS) for websites.",
 		link: "https://letsencrypt.org/about/",
+	},
+	{
+		titles: ["LLM Gateway"],
+		meaning:
+			"An LLM Gateway is another term for an AI Gateway: a single proxy endpoint that routes requests to one or more large language model providers, centralizing authentication, rate limiting, and failover.",
+		link: "https://ngrok.ai/",
+	},
+	{
+		titles: ["LLM Proxy"],
+		meaning:
+			"An LLM Proxy is a lightweight intermediary placed in front of a large language model API that forwards requests while adding logging, rate limiting, or credential management, without changing how the application calls the model.",
+		link: "/docs/ai-gateway/overview/",
+	},
+	{
+		titles: ["LLM Router"],
+		meaning:
+			"An LLM Router is the decision layer inside an AI Gateway that picks which model or provider handles a given request—for example based on cost, latency, capability, or a failover rule when a provider is down.",
+		link: "/docs/ai-gateway/overview/",
 	},
 	{
 		titles: ["MCP server", "MCP"],
@@ -202,6 +267,13 @@ const terms = [
 		meaning:
 			"Reverse proxies are an extra security layer between public traffic and your internal services. They live on servers or cloud services, and they intercept and forward traffic to upstream services.",
 	},
+	{
+		titles: ["Reverse Tunnel", "reverse tunnel"],
+		meaning:
+			"A reverse tunnel is a connection initiated outbound from a private network to a public relay, which then forwards inbound traffic back through that same connection. It lets a service behind a firewall or NAT become reachable without opening inbound ports—the mechanism the ngrok agent uses to expose local services.",
+		link: "https://en.wikipedia.org/wiki/Tunneling_protocol",
+		pluralEnding: "s",
+	},
   {
     titles: ["Service User", "Service Users"],
     caseSensitive: false,
@@ -230,10 +302,16 @@ const terms = [
 		link: "https://en.wikipedia.org/wiki/Shadow_IT",
 	},
 	{
+		titles: ["Site-to-Site VPN"],
+		meaning:
+			"A site-to-site VPN is an encrypted tunnel connecting two private networks—for example, a company's data center and a customer's on-prem network—so devices on either side can reach each other as if on the same LAN. It typically requires matching VPN appliances and firewall changes on both ends; ngrok's site-to-site connectivity reaches the same outcome without inbound firewall rules on either side.",
+		link: "/docs/gateway/site-to-site-connectivity/overview/",
+	},
+	{
 		titles: ["SSO"],
 		caseSensitive: true,
 		meaning:
-			"SSO (Single Sign-On) is an authentication method that allows users to log in once and gain access to multiple related applications or systems without re-entering credentials.",
+			"SSO (single sign-on) is an authentication method that allows users to log in once and gain access to multiple related applications or systems without re-entering credentials.",
 		link: "https://en.wikipedia.org/wiki/Single_sign-on",
 	},
 	{
@@ -259,7 +337,7 @@ const terms = [
 		pluralEnding: "s",
 		link: "https://en.wikipedia.org/wiki/Transport_Layer_Security",
 		meaning:
-			"A TLS certificate (or SSL certificate) is a digital certificate that ensure your connection to a website or server is securly encrypted.",
+			"A TLS certificate (or SSL certificate) is a digital certificate that ensures your connection to a website or server is securely encrypted.",
 	},
 	{
 		titles: ["TLS Termination"],
@@ -298,11 +376,24 @@ const terms = [
 			"A web application firewall (WAF) is an intermediary service in the cloud or on a server that protects web services by filtering and monitoring HTTP traffic.",
 	},
 	{
+		titles: ["Webhook Gateway"],
+		meaning:
+			"A Webhook Gateway is a managed entry point for receiving webhooks from third-party services and routing them to internal or on-prem systems, typically adding verification, retries, and observability in front of the receiving application.",
+		link: "/docs/gateway/webhooks-to-on-prem/overview/",
+	},
+	{
 		titles: ["WebSocket"],
 		meaning:
 			"WebSocket is a communication protocol that provides full-duplex (two-way) communication channels over a single TCP connection, enabling real-time data exchange between a client and server.",
 		link: "https://en.wikipedia.org/wiki/WebSocket",
 		pluralEnding: "s",
+	},
+	{
+		titles: ["ZTNA", "Zero Trust Network Access"],
+		caseSensitive: true,
+		meaning:
+			"ZTNA (Zero Trust Network Access) is a security model that grants access to specific applications or resources based on verified identity and policy for each request, rather than placing a user on a network and trusting everything reachable from it.",
+		link: "https://ngrok.com/use-cases/saas-customer-connectivity",
 	},
 ];
 
@@ -311,12 +402,12 @@ const pricingTerms = [
 	{
 		titles: ["Online endpoints"],
 		meaning: "The number of endpoints you can have online at the same time.",
-		link: "/docs/endpoints/agent-endpoints/",
+		link: "/docs/gateway/endpoints/agent-endpoints/",
 	},
 	{
 		titles: ["Development endpoint hours"],
 		meaning:
-			"Public endpoints started with your development domain do not accrue endpoint hours.",
+			"Public endpoints started with your development domain don't accrue endpoint hours.",
 		link: "/docs/pricing-limits/#limits-and-licensing",
 	},
 	{
@@ -326,57 +417,56 @@ const pricingTerms = [
 	},
 	{
 		titles: ["Endpoint protocols"],
-		meaning:
-			"These are the different protocols available to you as a subscriber of each plan.",
-      link: "/docs/endpoints/agent-endpoints#protocols%2C-binding-and-pooling"
+		meaning: "The protocols available on each plan.",
+		link: "/docs/gateway/endpoints/agent-endpoints#protocols%2C-binding-and-pooling",
 	},
 	{
 		titles: ["Endpoint hours"],
-		meaning:
-			"The amount of time your endpoints are online.",
+		meaning: "The amount of time your endpoints are online.",
 	},
 	{
 		titles: ["Load balancing"],
 		meaning: "Load balancing at ngrok is called endpoint pooling.",
-    link: "/docs/endpoints/endpoint-pooling"
+		link: "/docs/gateway/endpoints/endpoint-pooling",
 	},
 	{
 		titles: ["Domains"],
-		meaning: "Domains you own registered in the ngrok dashboard.",
-		link: "/docs/domains/",
+		meaning: "Domains you own and register with ngrok.",
+		link: "/docs/gateway/domains/",
 	},
 	{
 		titles: ["Development domain"],
 		meaning:
-			"Your development domain is specific to your account, and does not incur usage charges. You can use anything for free on your sandbox domain within your account's limits.",
-		link: "/docs/domains/",
+			"Your development domain is specific to your account, and doesn't incur usage charges. Endpoints on it are free within your account's limits.",
+		link: "/docs/gateway/domains/",
 	},
 	{
 		titles: ["ngrok-branded domains"],
 		meaning: "Use any ngrok-branded domain that you pick from ngrok's pool.",
-		link: "/docs/domains/",
+		link: "/docs/gateway/domains/",
 	},
-  {
-    titles: ["Traffic Policy Units"],
-    meaning: "Traffic Processing Units (TPUs) are ngrok’s usage-based metric for measuring the work your Traffic Policies perform.",
-    link: "/docs/pricing-limits/traffic-policy-unit-pricing"
-  },
+	{
+		titles: ["Traffic Policy Units"],
+		meaning:
+			"Traffic Policy Units (TPUs) are ngrok's usage-based metric for measuring the work your Traffic Policies perform.",
+		link: "/docs/pricing-limits/traffic-policy-unit-pricing",
+	},
 	{
 		titles: ["Bring your own custom domains"],
 		meaning: "Use any custom domain name that you already own with ngrok.",
-		link: "/docs/domains/custom-domains/",
+		link: "/docs/gateway/domains/custom-domains/",
 	},
 	{
 		titles: ["Wildcard Domains"],
 		meaning:
-			"You can create an endpoint which will receive traffic for all of the subdomains matching a given wildcard domain like *.example.com.",
-		link: "/docs/endpoints/http/#wildcard-endpoints",
+			"You can create an endpoint that receives traffic for all of the subdomains matching a wildcard domain like `*.example.com`.",
+		link: "/docs/gateway/endpoints/http/#wildcard-endpoints",
 	},
 	{
 		titles: ["TCP Addresses"],
 		meaning:
 			"TCP Addresses enable you to create public TCP Endpoints on a fixed address.",
-		link: "/docs/domains/tcp-addresses/",
+		link: "/docs/gateway/domains/tcp-addresses/",
 	},
 	{
 		titles: ["Data transfer out"],
@@ -385,16 +475,16 @@ const pricingTerms = [
 		link: "/docs/pricing-limits/#limits-and-licensing",
 	},
 	{
-		titles: ["Requests to HTTP/s endpoints"],
+		titles: ["Requests to HTTP/S endpoints"],
 		meaning:
-			"The maximum number of HTTP/s requests a client can make to an account's endpoints in a month.",
-		link: "/docs/endpoints/http/",
+			"The maximum number of HTTP/S requests a client can make to an account's endpoints in a month.",
+		link: "/docs/gateway/endpoints/http/",
 	},
 	{
-		titles: ["Connections to TCP / TLS endpoints"],
+		titles: ["Connections to TCP/TLS endpoints"],
 		meaning:
 			"The maximum number of TCP/TLS connections a client can make to an account's endpoints in a month.",
-		link: "/docs/endpoints/tcp/",
+		link: "/docs/gateway/endpoints/tcp/",
 	},
 	{
 		titles: ["HTTP Requests"],
@@ -413,44 +503,44 @@ const pricingTerms = [
 		titles: ["Bring your own certificates"],
 		meaning:
 			"Upload your own TLS certificates if you don't want to use the TLS certificates that ngrok automatically provisions for you.",
-		link: "/docs/endpoints/tls/",
+		link: "/docs/gateway/endpoints/tls/",
 	},
 	{
-		titles: ["End to End TLS"],
+		titles: ["End-to-End TLS"],
 		meaning:
 			"Terminate TLS at your upstream service or at the ngrok agent to achieve end-to-end encryption.",
-		link: "/docs/domains/tls-termination/",
+		link: "/docs/gateway/domains/tls-termination/",
 	},
 	{
 		titles: ["Mutual TLS"],
 		meaning:
-			"Mutual TLS Authentication (mTLS) is a network security protocol that ensures both the client and server authenticate each other using digital certificates.",
-		link: "/docs/traffic-policy/",
+			"Mutual TLS (mTLS) is a protocol in which the client and server authenticate each other with certificates.",
+		link: "/docs/gateway/traffic-policy/",
 	},
 	// Traffic Policy
 	{
 		titles: ["Traffic Policy Units (TPUs)"],
 		meaning:
-			"This is a combination of the actions, macros, and variables applied to a request. WAF, mTLS, and more are included in TPUs.",
+			"The actions and variables applied to a request. Features such as WAF and mTLS consume TPUs.",
 		link: "/docs/pricing-limits/traffic-policy-unit-pricing/",
 	},
 	{
 		titles: ["Traffic Identities"],
 		meaning:
-			"OAuth/SAML/OIDC. This is calculated by the number of end users that authenticate into your app or service via the traffic policy action.",
-		link: "/docs/traffic-policy/",
+			"The number of end users who authenticate to your app or service through a Traffic Policy action, such as OAuth, SAML, or OIDC.",
+		link: "/docs/gateway/traffic-policy/",
 	},
 	// Traffic Observability
 	{
 		titles: ["Traffic Inspector Retention"],
 		meaning:
-			"This is the number of hours ngrok retains your traffic data in traffic inspector.",
+			"The number of hours ngrok retains your traffic data in Traffic Inspector.",
 		link: "/docs/obs/traffic-inspection",
 	},
 	{
 		titles: ["Traffic Log Exporting"],
 		meaning:
-			"Export event logs when traffic transits through your endpoints to S3, Datadog, Azure Logs, CloudWatch Logs + more.",
+			"Export event logs for traffic through your endpoints to S3, Datadog, Azure Logs, CloudWatch Logs, and more.",
 		link: "/docs/obs/",
 	},
 	// Secure Tunnels
@@ -458,52 +548,59 @@ const pricingTerms = [
 		titles: ["Concurrent Agents"],
 		meaning:
 			"The maximum number of ngrok agents that can be simultaneously connected to the ngrok cloud service under a single account.",
-		link: "/docs/agent/",
+		link: "/docs/gateway/agent/",
 	},
 	{
 		titles: ["Dedicated Agent Connect IPs"],
 		meaning: "Get a constant, dedicated IP for your account's agents.",
-		link: "/docs/agent/",
+		link: "/docs/gateway/agent/",
 	},
 	{
 		titles: ["Custom Agent Connect URLs"],
 		meaning: "Customize the URL that the agent connects to.",
-		link: "/docs/agent/",
+		link: "/docs/gateway/agent/",
 	},
 	{
 		titles: ["Remote Agent Update Operations"],
-		meaning: "Run ngrok in the background as a service.",
-		link: "/docs/agent/",
+		meaning:
+			"Remotely stop, restart, or update ngrok agents running as a service.",
+		link: "/docs/gateway/agent/",
 	},
 	// Identity & Access
 	{
 		titles: ["Users"],
-		meaning: "Members of your account that can view or create endpoints.",
+		meaning: "Members of your account who can view or create endpoints.",
 		link: "/docs/iam/users/",
 	},
 	{
 		titles: ["Service Users"],
 		meaning:
-			"Service users are accounts for automated systems that programmatically interact with your ngrok accounts either by starting ngrok Agents or making requests to the API.",
+			"Service users are accounts for automated systems that programmatically interact with your ngrok accounts by starting ngrok agents or making requests to the API.",
 		link: "/docs/iam/service-users/",
 	},
 	{
 		titles: ["SSO/RBAC"],
 		meaning:
-			"Federate auth to your Identity Provider (IdP) with SAML or OpenID Connect.",
+			"Federate authentication to your identity provider (IdP) with SAML or OpenID Connect.",
 		link: "/docs/iam/sso/",
 	},
 	{
 		titles: ["Identity and Access Governance Suite"],
 		meaning:
-			"SCIM, Domain Controls, Account-Wide IP Restrictions, Audit Logs.",
+			"Includes SCIM provisioning, account-wide IP restrictions, and audit logs.",
 		link: "/docs/iam/",
+	},
+	{
+		titles: ["Domain Controls"],
+		meaning:
+			"Claim ownership of an email domain and control which accounts users with that domain can create or join. Domain Controls aren't self-serve, so contact ngrok to enable them on your account.",
+		link: "/docs/iam/domain-controls/",
 	},
 	{
 		titles: ["Authtoken ACLs"],
 		meaning:
-			"Authtoken ACLs restrict what endpoints an ngrok agent can create when using that authtoken.",
-		link: "/docs/agent/config/",
+			"Authtoken ACLs restrict which endpoints an ngrok agent can create when using that authtoken.",
+		link: "/docs/gateway/agent/config/",
 	},
 	// Support
 	{
@@ -512,36 +609,37 @@ const pricingTerms = [
 	},
 	{
 		titles: ["Slack and MS Teams"],
-		meaning: "Dedicated channel with 24 hour response SLA.",
+		meaning:
+			"A dedicated Slack or Microsoft Teams channel with a 24-hour response SLA.",
 	},
 	{
 		titles: ["Dedicated On-Call"],
-		meaning: "Committed/Contractual Uptime SLA and Support SLA.",
+		meaning: "Contractual uptime and support SLAs.",
 	},
 	// Compliance
 	{
 		titles: ["Region-specific routing"],
 		meaning:
-			"Configure your domains to only route traffic through specific geographic regions.",
+			"Configure your domains to route traffic only through specific geographic regions.",
 	},
 	{
 		titles: ["HIPAA / BAAs"],
 		meaning:
-			"HIPAA compliance is built in: ngrok handles the BAA so you can focus on building the app.",
+			"Self-serve Pay-as-you-go add-on: enable it from the dashboard billing page and sign the BAA yourself. Usage-based charges cost 50% more.",
 	},
 	{
-		titles: ["SOC2"],
+		titles: ["SOC 2"],
 		meaning: "Independent verification that your data is secure.",
 	},
 	{
 		titles: ["Security questionnaires"],
 		meaning:
-			"If your team requires a security questionnaire, ngrok can prepare it.",
+			"If your team needs a security questionnaire, ngrok can prepare it.",
 	},
 	{
 		titles: ["Invoicing"],
 		meaning:
-			"If your team requires an invoice for billing purposes, ngrok can send it.",
+			"If your team needs an invoice for billing purposes, ngrok can send it.",
 	},
 ];
 
@@ -557,18 +655,35 @@ function wrapTermsOnLoad() {
 
   console.log("Is pricing page", isPricingPage)
 
+  // Match longer titles first so "Traffic Policy Units" isn't claimed by "Traffic Policy"
+  const candidates = activeTerms
+    .flatMap(termObj => termObj.titles.map(termTitle => ({ termObj, termTitle })))
+    .sort((a, b) => b.termTitle.length - a.termTitle.length);
+
   // Get all mdx-content containers
   const mdxContainers = document.querySelectorAll('div[class*="mdx-content"]');
 
-  // Track which terms have been wrapped to only wrap the first instance
+  // Track which terms have been wrapped to only wrap the first instance.
+  // This function reruns whenever the page changes, so start with the terms
+  // that earlier runs already wrapped.
   const wrappedTerms = new Set();
+  const markWrapped = (termObj) => {
+    termObj.titles.forEach(title => wrappedTerms.add(title.toLowerCase()));
+  };
+  document.querySelectorAll('button[data-definition-term]').forEach(button => {
+    const wrappedTitle = button.getAttribute('data-definition-term');
+    activeTerms.filter(termObj => termObj.titles.includes(wrappedTitle)).forEach(markWrapped);
+  });
 
   mdxContainers.forEach((container, containerIndex) => {
     // Find all p spans and li elements within this container
     const pSpans = container.querySelectorAll('span[data-as="p"]');
     const tableCells = container.querySelectorAll('strong');
     const listItems = container.querySelectorAll('li');
-    const elementsToProcess = [...pSpans, ...tableCells, ...listItems];
+    // Sort by position on the page so the first mention is the one that gets wrapped
+    const elementsToProcess = [...pSpans, ...tableCells, ...listItems].sort((a, b) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+    );
 
     elementsToProcess.forEach((element, elementIndex) => {
       const elementText = element.textContent;
@@ -578,31 +693,29 @@ function wrapTermsOnLoad() {
         return;
       }
 
-      activeTerms.forEach(termObj => {
-        termObj.titles.forEach(termTitle => {
-          // Skip if this term is already wrapped or if it appears in the page title
-          if (wrappedTerms.has(termTitle) || pageTitleText.includes(termTitle.toLowerCase())) {
-            return;
+      candidates.forEach(({ termObj, termTitle }) => {
+        // Skip if this term is already wrapped or if it appears in the page title
+        if (wrappedTerms.has(termTitle.toLowerCase()) || pageTitleText.includes(termTitle.toLowerCase())) {
+          return;
+        }
+        
+        // Skip if we're already on the page that this term links to
+        if (termObj.link && window.location.pathname.includes(termObj.link)) {
+          return;
+        }
+        
+        // Create regex for term matching (no global flag to replace only first occurrence)
+        const flags = termObj.caseSensitive ? '' : 'i';
+        const regex = new RegExp(`\\b${escapeRegex(termTitle)}\\b`, flags);
+        
+        // Check if term exists in this element
+        if (regex.test(element.textContent)) {
+          // Use text node replacement instead of innerHTML replacement
+          if (replaceInTextNodes(element, regex, termTitle, termObj)) {
+            markWrapped(termObj);
+            return; // Exit early since we only want first instance
           }
-          
-          // Skip if we're already on the page that this term links to
-          if (termObj.link && window.location.pathname.includes(termObj.link)) {
-            return;
-          }
-          
-          // Create regex for term matching (no global flag to replace only first occurrence)
-          const flags = termObj.caseSensitive ? '' : 'i';
-          const regex = new RegExp(`\\b${escapeRegex(termTitle)}\\b`, flags);
-          
-          // Check if term exists in this element
-          if (regex.test(element.textContent)) {
-            // Use text node replacement instead of innerHTML replacement
-            if (replaceInTextNodes(element, regex, termTitle, termObj)) {
-              wrappedTerms.add(termTitle);
-              return; // Exit early since we only want first instance
-            }
-          }
-        });
+        }
       });
     });
   });
@@ -671,6 +784,7 @@ function replaceInTextNodes(element, regex, termTitle, termObj) {
       const button = document.createElement('button');
       button.setAttribute('data-state', 'closed');
       button.setAttribute('data-tooltip', definition);
+      button.setAttribute('data-definition-term', termTitle);
       if (link) {
         button.setAttribute('data-link', link);
       }

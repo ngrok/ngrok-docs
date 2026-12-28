@@ -1,94 +1,128 @@
 ---
-title: Implement the 'Front Door' Pattern
-sidebarTitle: The Front Door Pattern
-description: By using Cloud Endpoint and internal Agent Endpoints together, you loosely double your gateway and services for extra flexibility.
+title: The Front Door Pattern
+description: Put a public Cloud Endpoint in front of private internal Agent Endpoints to separate your gateway from your services, then set it up step by step.
 ---
 
 import ReserveDomain from "/snippets/gateway/_reserve-domain.mdx";
 import CloudEndpoint from "/snippets/gateway/_cloud-endpoint.mdx";
 import TryOut from "/snippets/gateway/_try-out.mdx";
+import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
 
+The front door pattern is the way most ngrok gateways are built.
+One public [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/) receives all traffic for a hostname, and its Traffic Policy decides which private [internal Agent Endpoint](/gateway/endpoints/internal-endpoints/) gets each request.
+Your services never get a public URL of their own.
 
+<YouTubeEmbed videoId="SNIM9usC_Wo" title="How ngrok's front door pattern protects developer localhost tunnels." />
 
-The Front Door pattern is a common API gateway design where a single public endpoint serves as the centralized entrance to your upstream services.
+## How it works
 
-Why use this pattern? It creates a clear boundary between your public-facing gateway and your internal services and creates a consistent interface for exposing them to the public internet.
-This simplifies how you manage ingress, helps you route traffic to multiple services, and gives you a unified place to apply gateway-wide policies like authentication, rate limiting, and more.
+The pattern has three parts:
 
-With this pattern, you can:
+- **The front door:** a Cloud Endpoint on a public URL, such as `https://api.example.com`.
+  It exists independently of any agent, so it stays online while services restart, move, or scale.
+- **The services:** each service runs an ngrok agent, SDK, or the Kubernetes Operator with an internal endpoint, such as `https://orders.internal`.
+  Internal endpoints have no public address and only receive traffic that another endpoint in your account forwards to them.
+- **The routing:** the Cloud Endpoint's Traffic Policy matches each request on its path, subdomain, header, or any other [Traffic Policy variable](/gateway/traffic-policy/variables), then sends it on with the [`forward-internal`](/gateway/traffic-policy/actions/forward-internal/) action.
 
-- Host any number of services under a single hostname (for example, `your-company.com`) by routing via path, subdomain, headers, or any other [Traffic Policy variable](/traffic-policy/variables).
-- Apply certain policies like authentication at your gateway, then layer in other policies for specific services.
-- Prevent your services or their host systems from being exposed to the public internet.
-- Give infrastructure and platform teams control over creating consistent global policy while also allowing developers to manage how traffic reaches their services.
+Policies like authentication, rate limiting, and IP restrictions go on the Cloud Endpoint, so they apply to every service behind it.
+Individual services can still add their own policies on their internal endpoints.
 
-## 1. Create an endpoint for your service
+## Why use it
 
-Start an internal [Agent Endpoint](/endpoints/agent-endpoints/), replacing `$PORT` based on where your service listens.
-You can also use one of the [SDKs](/agent-sdks) or the [Kubernetes Operator](/k8s).
+- **One place for gateway-wide policy:** security and platform teams manage authentication and traffic rules on the Cloud Endpoint, without touching each service.
+- **No public exposure for services:** services and their hosts aren't reachable from the internet except through the rules you set.
+- **Independent changes:** you can change routing or policy on the front door without restarting services, and developers can redeploy services without changing the gateway.
+- **Many services, one hostname:** host any number of services under a single domain and route between them, which is how [multiplexing](/gateway/examples/multiplex/) works.
 
-```bash
-ngrok http $PORT --url https://service.internal
-```
+## When you don't need it
 
-## 2. Reserve a domain
+If you're sharing a single local service, a public Agent Endpoint, like the one `ngrok http 8080` creates, is simpler.
+You can still attach a Traffic Policy to it.
+Move to the front door pattern when you need a stable URL that outlives the agent, more than one service behind a hostname, or policy that a different team controls.
 
-<ReserveDomain />
+## Set up the front door pattern
 
-## 3. Create a Cloud Endpoint
+<Steps titleSize="h3">
+  <Step title="Create an endpoint for your service">
 
-<CloudEndpoint />
+    Start an internal [Agent Endpoint](/gateway/endpoints/agent-endpoints/), replacing `YOUR_PORT` based on where your service listens.
+    You can also use one of the [SDKs](/agent-sdks) or the [Kubernetes Operator](/k8s).
 
-## 4. Add routing to your service with Traffic Policy
+    ```bash
+    ngrok http YOUR_PORT --url https://service.internal
+    ```
+  </Step>
 
-While viewing your new Cloud Endpoint in the dashboard, copy the policy below and paste it into the Traffic Policy editor.
+  <Step title="Reserve a domain">
 
-```yaml
-on_http_request:
-  - actions:
-      - type: forward-internal
-        config:
-          url: http://service.internal
-```
+    <ReserveDomain />
+  </Step>
 
-**What's happening here?** The Traffic Policy engine forwards all HTTP requests to the internal Agent Endpoint you created at `https://service.internal`.
+  <Step title="Create a Cloud Endpoint">
 
-## 5. Try out your endpoint
+    <CloudEndpoint />
+  </Step>
 
-<TryOut />
+  <Step title="Add routing to your service with Traffic Policy">
+
+    While viewing your new Cloud Endpoint in the dashboard, copy the following policy and paste it into the Traffic Policy editor.
+
+    ```yaml
+    on_http_request:
+      - actions:
+          - type: forward-internal
+            config:
+              url: https://service.internal
+    ```
+
+    <Info title="What's happening here?">
+    The Traffic Policy engine forwards all HTTP requests to the internal Agent Endpoint you created at `https://service.internal`.
+    </Info>
+  </Step>
+
+  <Step title="Try out your endpoint">
+
+    <TryOut />
+  </Step>
+</Steps>
 
 ## Optional: Add a second service and routing
 
 If you have another service to host under the front door pattern, start another agent.
 
 ```bash
-ngrok http $PORT --url https://service-two.internal
+ngrok http YOUR_PORT --url https://service-two.internal
 ```
 
 Next, update your policy to route traffic based on the path.
-Copy and paste the policy below into the ngrok dashboard, replacing `/one` and `/two` with the paths you'd like to use for routing traffic to each service.
+Copy and paste the following policy into the ngrok dashboard, replacing `/one` and `/two` with the paths you'd like to use for routing traffic to each service.
 
 ```yaml
 on_http_request:
   - expressions:
-      - "req.url.includes('/one')"
+      - "req.url.path.contains('/one')"
     actions:
       - type: forward-internal
         config:
-          url: http://service.internal
+          url: https://service.internal
   - expressions:
-      - "req.url.includes('/two')"
+      - "req.url.path.contains('/two')"
     actions:
       - type: forward-internal
         config:
-          url: http://service-two.internal
+          url: https://service-two.internal
 ```
 
-**What's happening here?** The Traffic Policy engine forwards all HTTP requests to the `/one` path to the internal Agent Endpoint at `https://service.internal` and requests to the `/two` path to `https://service-two.internal`.
+<Info title="What's happening here?">
+The Traffic Policy engine forwards all HTTP requests to the `/one` path to the internal Agent Endpoint at `https://service.internal` and requests to the `/two` path to `https://service-two.internal`.
+</Info>
 
 ## What's next?
 
-- Explore [more routing options](/traffic-policy/examples/route-requests/) like routing by path, header, cookie, geographic location, or IP intelligence.
-- [Add authentication](/traffic-policy/examples/add-authentication/) to your endpoints with OAuth, OIDC, JWT validation, or Basic Auth.
-- View your traffic in [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector) to find potential issues or observe patterns of traffic you may want to [block using additional policies](/traffic-policy/examples/block-unwanted-requests/) on your Cloud Endpoint.
+- [Multiplex to internal services](/gateway/examples/multiplex/) to route any number of services from a single domain.
+- [Create secure public developer environments](/gateway/examples/secure-developer-environments/) behind one wildcard Cloud Endpoint.
+- [Build a webhook gateway](/gateway/webhooks-to-on-prem/tutorial) that verifies webhooks and routes them to private services.
+- Explore [more routing options](/gateway/examples/route-requests/) like routing by path, header, cookie, geographic location, or IP intelligence.
+- [Add authentication](/gateway/examples/add-authentication/) to your endpoints with OAuth, OIDC, JWT validation, or Basic Auth.
+- View your traffic in [Traffic Inspector](https://dashboard.ngrok.com/traffic-inspector) to find potential issues or observe patterns of traffic you may want to [block using additional policies](/gateway/examples/block-unwanted-requests/) on your Cloud Endpoint.
 

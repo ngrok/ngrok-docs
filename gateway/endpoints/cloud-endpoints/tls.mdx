@@ -1,0 +1,51 @@
+---
+title: TLS Cloud Endpoints
+sidebarTitle: TLS Endpoints
+description: Learn the URL, Traffic Policy, and TLS termination requirements for TLS Cloud Endpoints that handle encrypted TLS traffic.
+noindex: true
+---
+
+A TLS Cloud Endpoint accepts encrypted TLS traffic and stays online until you delete it.
+It behaves like a [TLS Agent Endpoint](/gateway/endpoints/tls), except that its Traffic Policy decides where traffic goes instead of an agent.
+
+## Create a TLS Cloud Endpoint
+
+Follow the [Cloud Endpoints Quickstart](/getting-started/cloud-endpoints-quickstart) to create an endpoint in the dashboard or with the API.
+Use a `tls://` URL and attach a Traffic Policy:
+
+```bash title="Command line"
+ngrok api endpoints create \
+  --url tls://YOUR_DOMAIN.ngrok.app \
+  --traffic-policy "$(<traffic-policy.yml)"
+```
+
+See [TLS Agent Endpoint URLs](/gateway/endpoints/tls#urls) for the URL format and [Public Endpoint URLs](/gateway/endpoints/public-endpoints/#https-tls) for domain requirements.
+TLS Cloud Endpoints support the `public` and `internal` bindings, but not the `kubernetes` binding.
+
+## Traffic Policy
+
+Every Cloud Endpoint requires a [Traffic Policy](/gateway/traffic-policy/) to handle incoming traffic.
+For public TLS endpoints, the available authentication actions are [IP Restriction](/gateway/traffic-policy/actions/restrict-ips/) and [Mutual TLS](/gateway/traffic-policy/actions/terminate-tls/).
+
+## TLS termination
+
+The ngrok cloud service can terminate TLS before applying the Cloud Endpoint's Traffic Policy.
+To keep traffic encrypted from the ngrok network to your service, forward it to an internal Agent Endpoint that terminates TLS at the agent or upstream.
+Zero-knowledge TLS is available on the Pay-as-you-go plan.
+
+See [TLS termination locations](/gateway/domains/tls-termination/#termination-location) for the available termination points and [end-to-end encryption](/gateway/domains/tls-termination/#end-to-end-encryption) for the setup requirements.
+
+When ngrok terminates TLS, it selects and manages the certificate for the endpoint's domain.
+See [TLS certificates](/gateway/domains/tls-certificates/) for how ngrok selects certificates and how to bring your own.
+
+## Pricing
+
+TLS Cloud Endpoints are billed as [endpoint usage](/pricing-limits/#endpoint-limits), and custom and wildcard domains are billed as [domains](/gateway/domains#domains-pricing).
+
+## Learn more
+
+TLS Cloud Endpoints share the rest of their behavior with TLS Agent Endpoints:
+
+- [SNI and STARTTLS client compatibility](/gateway/endpoints/tls#compatible-clients)
+- [Observability](/gateway/endpoints/tls#observability), [limits and timeouts](/gateway/endpoints/tls#limits-and-timeouts), and [errors](/gateway/endpoints/tls#errors)
+- The [Endpoints API reference](/api-reference/endpoints/list)
