@@ -126,11 +126,12 @@ print(response.content)
 
 Build RAG applications with automatic failover.
 This example creates embeddings with OpenAI directly.
+It uses an in-memory vector store that requires NumPy, which you can install with `pip install numpy`.
 The gateway also serves `/v1/embeddings`, and the [model catalog](/ai-gateway/reference/model-catalog) lists the embedding models it supports.
 
 ```python highlight={5}
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
-from langchain_community.vectorstores import FAISS
+from langchain_core.vectorstores import InMemoryVectorStore
 from langchain_core.prompts import ChatPromptTemplate
 
 llm = ChatOpenAI(
@@ -144,7 +145,7 @@ embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
 
 # Create vector store
 texts = ["Document 1 content", "Document 2 content"]
-vectorstore = FAISS.from_texts(texts, embeddings)
+vectorstore = InMemoryVectorStore.from_texts(texts, embeddings)
 
 # Query with RAG
 retriever = vectorstore.as_retriever()
@@ -164,7 +165,7 @@ Build agents that use the gateway:
 
 ```python highlight={5}
 from langchain_openai import ChatOpenAI
-from langchain.agents import create_react_agent, AgentExecutor
+from langchain.agents import create_agent
 from langchain_core.tools import tool
 
 llm = ChatOpenAI(
@@ -179,7 +180,12 @@ def search(query: str) -> str:
     return f"Results for: {query}"
 
 # Create and run agent
-# ...
+agent = create_agent(llm, tools=[search])
+
+response = agent.invoke(
+    {"messages": [{"role": "user", "content": "Search for ngrok"}]}
+)
+print(response["messages"][-1].content)
 ```
 
 ## Next steps
