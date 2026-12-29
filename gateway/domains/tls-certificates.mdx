@@ -10,7 +10,7 @@ You can manage TLS certificates on your [ngrok dashboard](https://dashboard.ngro
 
 ## Overview
 
-TLS certificates are a tuple of a private key and certificate that are presented by the ngrok cloud service during a TLS handshake to terminate TLS connections to [HTTPS endpoints](/gateway/endpoints/http) and [TLS endpoints](/gateway/endpoints/tls).
+TLS certificates are a tuple of a private key and certificate that the ngrok cloud service presents during a TLS handshake to terminate TLS connections to [HTTPS endpoints](/gateway/endpoints/http) and [TLS endpoints](/gateway/endpoints/tls).
 TLS certificates are attached to [domains](/gateway/domains/) for termination of TLS connections to endpoints whose URLs match that domain.
 ngrok can automatically provision certificates for you or you can upload your own.
 
@@ -23,30 +23,30 @@ When TLS connections to an endpoint are terminated, ngrok uses the TLS Certifica
 Each [domain](/gateway/domains/) has an attached TLS certificate that is referenced by its [`certificate_id` field](/api-reference/reserveddomains/get#response-certificate).
 If the domain object does reference any certificate, or if there's no matching domain object for an endpoint's URL, ngrok selects its own TLS certificate for termination.
 
-You may override the certificate used for TLS termination by explicitly terminating TLS yourself with the [`terminate-tls` Traffic Policy action](/gateway/traffic-policy/actions/terminate-tls/).
+You can override the certificate used for TLS termination by explicitly terminating TLS yourself with the [`terminate-tls` Traffic Policy action](/gateway/traffic-policy/actions/terminate-tls/).
 
 ## Certificate provisioning
 
-Whenever you create a [domain](/gateway/domains/) you choose how a TLS certificate will be provisioned.
+Whenever you create a [domain](/gateway/domains/), you choose how ngrok provisions a TLS certificate for it.
 Either:
 
 - [Automatic TLS certificates](#automatic-provisioning) (default) - ngrok automatically provisions a TLS certificate from an ACME provider like Let's Encrypt.
-- [Bring your own TLS certificates](#bring-your-own-certificates) - Upload your own TLS certificate
+- [Bring your own TLS certificates](#bring-your-own-certificates) - Upload your own TLS certificate.
 
-It's recommended that you choose automatic TLS certificates unless you have special requirements.
+Choose automatic TLS certificates unless you have special requirements.
 
 ## Automatic provisioning 
 
 When you choose automatic TLS certificate management for a domain (this is the default), ngrok automatically provisions **and renews** TLS certificates from an ACME-compliant certificate authority like Let's Encrypt.
 
 ngrok uses an HTTP01 challenge for TLS certificate provisioning of most domains.
-When you create a [wildcard domain](#wildcard-domains) ngrok uses a DNS01 challenge instead.
+When you create a [wildcard domain](#wildcard-domains), ngrok uses a DNS01 challenge instead.
 
 ngrok is a [Let's Encrypt sponsor](https://letsencrypt.org/sponsors/).
 
 ### Status
 
-TLS certificates are provisioned asynchronously.
+ngrok provisions TLS certificates asynchronously.
 Depending on DNS propagation and the speed of the ACME certificate authority, provisioning typically takes from a few seconds up to several minutes, and occasionally longer if a DNS challenge is slow to validate.
 The domain's `certificate_management_status` field on the [Reserved Domain API Resource](/api-reference/reserveddomains/get) contains the status of the provisioning job, including the current job state, the time it started, and when ngrok will next retry if it has hit a recoverable error.
 
@@ -63,11 +63,11 @@ If the warning persists, check `certificate_management_status.provisioning_job` 
 ### Bring your own domain
 
 When you [bring your own domain](/gateway/domains#bring-your-own-domain) (such as `api.your-domain.com`) you must create a CNAME DNS record in your DNS provider.
-Certificate provisioning won't begin until your create this CNAME DNS record.
+Certificate provisioning won't begin until you create this CNAME DNS record.
 
 ### Wildcard domains
 
-When you bring your own wildcard domain (such as `*.app.example.com`), ngrok uses a DNS01 challenge for TLS certificate provisioning which means that you must create two CNAME records when creating branded wildcard domains instead of just one.
+When you bring your own wildcard domain (such as `*.app.example.com`), ngrok uses a DNS01 challenge for TLS certificate provisioning, which means that you must create two CNAME records when creating branded wildcard domains instead of just one.
 
 For example, if your domain is `*.app.example.com`, you'll be required to create the following two CNAME records:
 
@@ -80,39 +80,39 @@ Certificate provisioning won't begin until you have created both DNS records.
 
 When using automatic TLS certificates, ngrok generates a private key for your domain and encrypts it at rest with [NaCL](https://nacl.cr.yp.to/).
 
-When you configure a domain to use automated certificates, you may electively choose whether ngrok will create an ECDSA private key (the default) or RSA private key.
+When you configure a domain to use automated certificates, you can choose whether ngrok creates an ECDSA private key (the default) or an RSA private key.
 If you choose an RSA private key, it's created with a size of 4096 bits.
 
 ## Bring your own certificates 
 
-You may upload your own TLS certificates if you don't want to use the TLS certificates that ngrok automatically provisions for you.
+You can upload your own TLS certificates if you don't want to use the TLS certificates that ngrok automatically provisions for you.
 Uploading your own certificates may be the right choice if you're issuing certificates from your own certificate authority or if you're using an EV certificate.
 
 To bring your own TLS certificate, upload a [certificate bundle](#certificate-bundles) and a [private key](#private-keys).
-Keep in mind that after you create your TLS certificate, you must attach it to one or more domains before it will be used for termination.
-When working with the API, this is done by updating the `certificate_id` property of the [Domain API Resource](/api-reference/reserveddomains/get#response-certificate).
+Keep in mind that after you create your TLS certificate, you must attach it to one or more domains before ngrok uses it for termination.
+When working with the API, you do this by updating the `certificate_id` property of the [Domain API Resource](/api-reference/reserveddomains/get#response-certificate).
 
 Unlike automatic TLS certificates, when you're using custom TLS certificates, you're responsible for managing the renewal and rotation of new certificates.
 
 ### Certificate bundles 
 
 When uploading your own TLS certificates to ngrok, you're expected to provide a certificate bundle of all certificates necessary to establish a chain of trust to a trusted root certificate authority.
-Many TLS certificate vendors will provide you with a constructed certificate bundle, but some will return the leaf certificate and the intermediate certificates separately and you must concatenate them to construct the bundle yourself.
+Many TLS certificate vendors provide you with a constructed certificate bundle, but some return the leaf certificate and the intermediate certificates separately and you must concatenate them to construct the bundle yourself.
 This is the `certificate_pem` field in the [TLS Certificate Create API](/api-reference/tlscertificates/list/).
 
 Certificate bundles are a series of PEM-encoded X.509 certificates that have been concatenated together.
 **The order of this bundle is significant.**
 
 The first certificate in the bundle must be the leaf certificate.
-The leaf certificate is the one which is signed for your domain and [the private key](#private-keys) you'll upload.
+The leaf certificate is the one that's signed for your domain and [the private key](#private-keys) you'll upload.
 
 After the leaf certificate are the intermediate certificates, if any.
 Each intermediate certificate signs the certificate preceding it in the bundle.
-As an example, the first intermediate will sign the leaf, and that signature is part of the leaf certificate itself.
-The final certificate will be signed by the root certificate authority.
-You may also included the root certificate in the bundle as well, but it isn't necessary or common practice to do so.
+As an example, the first intermediate signs the leaf, and that signature is part of the leaf certificate itself.
+The root certificate authority signs the final certificate.
+You can also include the root certificate in the bundle, but it isn't necessary or common practice to do so.
 
-A certificate bundle will look like the following:
+A certificate bundle looks like the following:
 
 ```pem
 -----BEGIN CERTIFICATE-----
@@ -142,7 +142,7 @@ ngrok encrypts your uploaded private keys at rest with [NaCL](https://nacl.cr.yp
 
 ## API
 
-TLS certificates are managed programmatically via:
+You can manage TLS certificates programmatically with:
 
 - [`/tls_certificates` API Resource](/api-reference/tlscertificates/get)
 
