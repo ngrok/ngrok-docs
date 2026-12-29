@@ -105,11 +105,31 @@ An access key configuration has two optional MCP lists:
 - MCP lists are separate from the provider and model lists.
   A key restricted to one model isn't restricted for MCP.
 - A server can also have its own **allowed tools** list.
-  A tool outside it's hidden from every key.
+  The gateway hides tools outside that list from every key.
 
 The gateway removes tools a key can't call from `tools/list`.
 A call to one returns JSON-RPC error `-32003` with the message `tool not allowed for this key`, and the gateway never contacts the upstream.
 A call to a server the key can't reach returns `-32003` with `mcp server not allowed for this key`.
+
+### Check a key without calling a tool
+
+Use `tools/list` to check a key's access before you make a billable call.
+For example, the public [Bitpont MCP server](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/) has separate tools for finding operations and running them.
+You can use it to check that a key can see one tool and can't see the other.
+
+1. [Register the server](#set-up-an-mcp-gateway) with label `markets`, upstream URL `https://www.bitpont.com/api/v1/mcp`, and auth mode `none`.
+   Wait for the status to show `ready`.
+2. Create an access key configuration with **MCP servers** set to `markets` and **MCP tools** set to `markets/bitpont_discoverTools`.
+3. Create a test key with that configuration.
+   Use it in the [`tools/list` request](/ai-gateway/guides/mcp-code-mode#send-stateless-calls) and check `result.tools` at each URL.
+
+| Where you send the request | Name you should see | Name you shouldn't see |
+|---|---|---|
+| Gateway URL (`https://mcp.ngrok.ai`) | `markets__bitpont_discoverTools` | `markets__bitpont_callTool` |
+| Server URL from the dashboard (`https://mcp.ngrok.ai/<route>`) | `bitpont_discoverTools` | `bitpont_callTool` |
+
+If both tools appear, check that the key uses your test configuration and that **MCP tools** doesn't include `markets/*`.
+If neither appears, check the server's own **allowed tools** list and use the slash form (`markets/bitpont_discoverTools`) in the key configuration for both URLs.
 
 ## Built-in tools
 
