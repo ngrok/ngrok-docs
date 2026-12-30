@@ -1,0 +1,72 @@
+---
+title: Upgrading to ngrok Kubernetes Operator 1.0
+sidebarTitle: Upgrade to 1.0
+description: Choose how to move to ngrok Kubernetes Operator 1.0, whether through a fresh install, a blue-green replacement, or an in-place upgrade.
+---
+
+Version 1.0 of the `ngrok-operator` Helm chart has breaking changes for existing installations.
+How much they affect you depends on where you're starting from, so this page helps you choose a path and points you to the guide with the steps for it.
+The step-by-step upgrade guides live in the [ngrok-operator repository](https://github.com/ngrok/ngrok-operator/tree/main/docs).
+
+In short, 1.0 stops managing objects that use the old `v1alpha1` API versions and removes Kubernetes bindings.
+It also drops the annotations and credentials that 0.24 and 0.25 deprecated, and it rejects Helm values it doesn't recognize.
+The [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md) lists each change.
+
+## Choose your path
+
+| Your situation | Path |
+| --- | --- |
+| You don't run the Operator yet. | [Fresh install](#fresh-install) |
+| You can stand up a new cluster, or you're on 0.24 or earlier and want to skip the version-by-version upgrades. | [Blue-green replacement](#blue-green-replacement) |
+| You run chart 0.25 and want to upgrade the existing installation. | [In-place upgrade](#in-place-upgrade) |
+| You run chart 0.24 or earlier and want to keep the existing installation. | [In-place upgrade](#in-place-upgrade), one version at a time |
+
+To check your version, run `helm list -A` and read the `CHART` column.
+The chart, the Operator image, and the CRDs chart have separate version numbers, as [Releasing](/gateway/k8s/releasing) explains.
+
+## Fresh install
+
+If you're installing the Operator for the first time, install the latest release and skip the upgrade guides.
+Nothing from earlier versions applies to you.
+Follow any of the [quickstarts](/getting-started/kubernetes/ingress), and see [Helm configuration](/gateway/k8s/installation/helm) for the available values.
+
+Manifests and Helm values written for older versions don't all work on 1.0.
+If you reuse examples from elsewhere, check them for `v1alpha1` kinds, `NgrokTrafficPolicy`, `k8s.ngrok.com/` annotations, or the `apiKey` and `authtoken` credentials, and convert them as the [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#remove-deprecated-items-dropped-by-10) describes.
+
+## Blue-green replacement
+
+Instead of upgrading an existing installation, you can install 1.0 in a new cluster, move traffic to it, and then retire the old cluster.
+This works from any earlier version, so a cluster on 0.24 or earlier doesn't need to step through each upgrade guide.
+It also leaves the old cluster untouched until you're ready to remove it.
+
+1. Install the latest Operator in the new cluster, as in a [fresh install](#fresh-install).
+1. Convert your manifests and Helm values to the 1.0 format before you apply them.
+   The [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md) covers the move to `ngrok.com/v1` kinds and access tokens, and the [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md) covers the rest.
+   If you use Kubernetes bindings, switch to private endpoints as described in [Replace Kubernetes bindings](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#replace-kubernetes-bindings).
+1. Share traffic between the clusters with [endpoint pooling](/gateway/k8s/guides/pooling).
+   Endpoints share a URL only when every one of them has pooling enabled, so turn it on in both clusters.
+   [Load balancing between clusters](/gateway/k8s/load-balancing/load-balancing-kubernetes-clusters) shows the pattern.
+1. Once the new cluster serves your traffic, remove the endpoints from the old cluster and [uninstall its Operator](/gateway/k8s/installation/uninstall).
+   Keep the default `drainPolicy` of `Retain`, so the uninstall doesn't delete domains or Cloud Endpoints that the new cluster also uses.
+
+## In-place upgrade
+
+Upgrade one chart version at a time, and let each version run healthily before the next.
+Skipping a version can take endpoints offline, because each version migrates data that the next one expects.
+
+- **From 0.25:** Follow the [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md).
+  If you finished the 0.25 guide, most of the guide is a check.
+  It also covers [rolling back to 0.25](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#rolling-back).
+- **From 0.24:** Follow the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md) first, migrate your objects to `ngrok.com/v1` while you're on 0.25, and then follow the 1.0 guide.
+- **From 0.23 or earlier:** Start with the [0.24 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.24.md), then continue through 0.25 and 1.0.
+  If that's too many steps, consider a [blue-green replacement](#blue-green-replacement).
+
+For the general Helm commands, see [Updates and upgrades](/gateway/k8s/installation/update).
+
+## After 1.0
+
+Version 1.1 removes the `v1alpha1` CRDs, and Kubernetes deletes any objects still stored under them.
+Upgrade existing installations to 1.0 before 1.1, finish the [follow-ups in the 1.0 guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#follow-ups), and remove the `v1alpha1` kinds from your manifests and GitOps repositories.
+A fresh install can start on the latest release, including 1.1.
+
+If you run into problems, open an issue in the [ngrok-operator repository](https://github.com/ngrok/ngrok-operator/issues) or contact your ngrok account team.
