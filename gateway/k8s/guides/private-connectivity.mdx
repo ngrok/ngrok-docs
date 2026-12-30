@@ -253,7 +253,8 @@ ngrok http 8080 --url http://my-svc.my-ns --binding kubernetes
 ngrok http 8080 --url https://my-svc.ngrok.direct
 ```
 
-For a `CloudEndpoint` or `AgentEndpoint`, change `spec.url` to the `*.ngrok.direct` URL and remove `kubernetes` from `spec.bindings`.
+For a `CloudEndpoint` or `AgentEndpoint`, create a new resource with the `*.ngrok.direct` URL and without the `kubernetes` binding.
+Don't edit the existing resource's URL, because that removes the old name before callers move.
 
 Private endpoints support `http`, `https`, `tls`, and `tcp`, so you can keep the scheme and port each binding used.
 Hostnames must follow the rules in [Limitations](#limitations).
@@ -271,7 +272,7 @@ Hostnames must follow the rules in [Limitations](#limitations).
     Update each caller to the `*.ngrok.direct` URL, and [test the connection](#test-the-connection) from a pod.
   </Step>
   <Step title="Stop the bound endpoints and upgrade">
-    Once nothing calls the old `<service>.<namespace>` names, stop the Kubernetes-bound endpoints.
+    Once nothing calls the old `<service>.<namespace>` names, stop the Kubernetes-bound endpoints and delete their old `CloudEndpoint` and `AgentEndpoint` resources.
     Then follow the [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#replace-kubernetes-bindings), which covers the Helm values to remove and the leftover bindings resources to delete.
   </Step>
 </Steps>
