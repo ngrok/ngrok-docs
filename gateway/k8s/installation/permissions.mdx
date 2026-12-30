@@ -1,0 +1,305 @@
+---
+title: Kubernetes Operator Permissions (RBAC)
+sidebarTitle: Permissions (RBAC)
+description: Review every Kubernetes RBAC permission the ngrok Kubernetes Operator Helm chart grants, which component uses it, and why, for security and compliance reviews.
+---
+
+The ngrok Kubernetes Operator Helm chart creates a separate ServiceAccount for each component and binds each one only to the Roles and ClusterRoles that component needs.
+This page lists every rule the chart grants, which component holds it, and why.
+It describes Helm chart **1.0** and later, installed with the release name `ngrok-operator` in the `ngrok-operator` namespace.
+Resource names start with the release's full name, so they change if you install under another name.
+
+The Helm templates in the [ngrok-operator repository](https://github.com/ngrok/ngrok-operator/tree/main/helm/ngrok-operator/templates) are the source of truth.
+To see the exact rules for your own values, render the chart and filter for RBAC objects, as shown in [Verify the permissions in your cluster](#verify-the-permissions-in-your-cluster).
+In the tables, resources outside the core API group show their API group in parentheses.
+
+## Summary for reviewers
+
+- **No component can write Secrets.**
+  The API manager and the agent can read Secrets to load TLS certificates that your Ingress, Gateway, and AgentEndpoint resources reference.
+  The components read their ngrok credentials from environment variables, not through the Kubernetes API.
+- **No component can create, exec into, or delete Pods.**
+  Only the private endpoint forwarder can read Pods, and only when you turn on private endpoints.
+- **No component can change RBAC, CustomResourceDefinitions, Nodes, Deployments, or ServiceAccounts.**
+  No rule uses a wildcard, and no rule grants `bind`, `escalate`, or `impersonate`.
+- **The operator never creates or deletes your Ingress, Gateway API, or Service objects.**
+  It can patch and update them, which it uses to add its finalizer and annotations, and it writes their status.
+  It creates and deletes only the ngrok custom resources it manages, and per-hostname Services when private endpoints are on.
+- **You can limit most access to one namespace.**
+  Set `ngrok.features.ingress.watchNamespace` to turn the cluster-wide ClusterRoles for user workloads into Roles in that namespace.
+  See [How watchNamespace changes the scope](#how-watchnamespace-changes-the-scope).
+
+## Components and ServiceAccounts
+
+| Component | ServiceAccount | Deployed when |
+| --- | --- | --- |
+| [API manager](#api-manager) | `ngrok-operator` | Always |
+| [Agent](#agent) | `ngrok-operator-agent` | `ngrok.features.ingress.enabled` is `true` (default) |
+| [Private endpoint forwarder](#private-endpoint-forwarder) | `ngrok-operator-private-endpoint-forwarder` | `ngrok.features.privateEndpoints.enabled` is `true` (default `false`) |
+| [Cleanup hook](#cleanup-hook) | `ngrok-operator-cleanup` | `ngrok.features.cleanup.enabled` is `true` (default), during `helm uninstall` only |
+
+Each section below names the Roles and ClusterRoles bound to that component's ServiceAccount.
+No Role is shared between components.
+The chart also creates [editor and viewer ClusterRoles](#crd-access-roles-for-your-users) for your users, but doesn't bind them to anything.
+
+## How watchNamespace changes the scope
+
+By default, the operator watches every namespace, so the API manager's and the agent's user-workload rules are ClusterRoles with ClusterRoleBindings.
+When you set `ngrok.features.ingress.watchNamespace`, the chart renders those same rules as Roles with RoleBindings in the watched namespace instead.
+
+Some rules don't change with `watchNamespace`:
+
+- **Cluster-scoped resources:** Namespaces, IngressClasses, and GatewayClasses have no namespace, so the API manager always reads them through a ClusterRole.
+  With `watchNamespace` set, the chart moves them into a separate `ngrok-operator-manager-cluster-role`.
+- **Operator state:** The KubernetesOperator resource, leader election, and private endpoints always live in the release namespace, so their Roles are always there.
+- **Pod identity:** The private endpoint forwarder reads Pods in every namespace, because a caller can run in any namespace.
+
+| Rules | Default | With `watchNamespace` |
+| --- | --- | --- |
+| API manager: user workloads | ClusterRole | Role in the watched namespace |
+| API manager: cluster-scoped resources | ClusterRole (inside `ngrok-operator-manager-role`) | ClusterRole `ngrok-operator-manager-cluster-role` |
+| API manager: leader election, operator state, private endpoints | Role in the release namespace | No change |
+| Agent: user workloads | ClusterRole | Role in the watched namespace |
+| Agent: operator state | Role in the release namespace | No change |
+| Private endpoint forwarder | Role in the release namespace, plus a ClusterRole for Pods | No change |
+| Cleanup hook | Role in the release namespace | No change |
+
+## API manager
+
+The API manager runs most of the operator's controllers.
+It turns Ingress, Gateway API, and LoadBalancer Service resources into ngrok custom resources, reconciles those custom resources with the ngrok API, and drains them when you uninstall.
+It holds the broadest set of permissions.
+
+### User workloads
+
+Role or ClusterRole `ngrok-operator-manager-role`, following `watchNamespace`.
+
+#### Core API
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `configmaps` | get, list, watch | Reads CA bundles that a Gateway's `frontendValidation` references. |
+| `events` | create, patch | Records Events on the resources it reconciles. |
+| `secrets` | get, list, watch | Reads TLS certificates that Ingress and Gateway resources reference. It never writes Secrets. |
+| `services` | get, list, patch, update, watch | Resolves Ingress and Gateway backends, and annotates the LoadBalancer Services it manages. |
+| `services/finalizers` | patch, update | Adds and removes its finalizer on the LoadBalancer Services it manages. |
+| `services/status` | get, list, patch, update, watch | Writes the ngrok address to the status of the LoadBalancer Services it manages. |
+
+#### Events (`events.k8s.io`)
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `events` | create, patch, update | Records Events on the resources it reconciles. |
+
+#### Networking (`networking.k8s.io`)
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `ingresses` | get, list, patch, update, watch | Reads Ingress resources and adds or removes its finalizer. |
+| `ingresses/finalizers` | patch, update | Adds and removes its finalizer on Ingress resources. |
+| `ingresses/status` | get, list, update, watch | Writes the ngrok address to Ingress status. |
+
+#### Gateway API (`gateway.networking.k8s.io`)
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `gateways` | get, list, patch, update, watch | Reads Gateway resources and adds or removes its finalizer. |
+| `gateways/finalizers` | patch, update | Adds and removes its finalizer on Gateway resources. |
+| `gateways/status` | get, list, update, watch | Writes conditions and addresses to Gateway status. |
+| `httproutes` | get, list, patch, update, watch | Reads HTTPRoute resources and adds or removes its finalizer. |
+| `httproutes/finalizers` | patch, update | Adds and removes its finalizer on HTTPRoute resources. |
+| `httproutes/status` | get, list, update, watch | Writes conditions and addresses to HTTPRoute status. |
+| `tcproutes` | get, list, patch, update, watch | Reads TCPRoute resources and adds or removes its finalizer. |
+| `tcproutes/finalizers` | patch, update | Adds and removes its finalizer on TCPRoute resources. |
+| `tcproutes/status` | get, list, update, watch | Writes conditions and addresses to TCPRoute status. |
+| `tlsroutes` | get, list, patch, update, watch | Reads TLSRoute resources and adds or removes its finalizer. |
+| `tlsroutes/finalizers` | patch, update | Adds and removes its finalizer on TLSRoute resources. |
+| `tlsroutes/status` | get, list, update, watch | Writes conditions and addresses to TLSRoute status. |
+| `referencegrants` | get, list, watch | Checks whether a route may reference a backend or Secret in another namespace. |
+
+#### ngrok (`ngrok.com`)
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `domains` | create, delete, get, list, patch, update, watch | Creates a Domain for each hostname in an Ingress, Gateway, CloudEndpoint, or AgentEndpoint, reconciles it with ngrok, and deletes stale ones. |
+| `domains/finalizers` | patch, update | Adds and removes its finalizer on Domains. |
+| `domains/status` | get, patch, update | Writes Domain status. |
+| `ippolicies` | delete, get, list, patch, update, watch | Reconciles IPPolicies with ngrok and deletes them during drain. It never creates them. |
+| `ippolicies/finalizers` | patch, update | Adds and removes its finalizer on IPPolicies. |
+| `ippolicies/status` | get, patch, update | Writes IPPolicy status. |
+| `agentendpoints` | create, delete, get, list, patch, update, watch | Creates AgentEndpoints from Ingress, Gateway, and LoadBalancer Service resources, and deletes them when those resources go away or during drain. |
+| `agentendpoints/finalizers` | patch, update | Adds and removes its finalizer on AgentEndpoints. |
+| `agentendpoints/status` | get, patch, update | Writes AgentEndpoint status. |
+| `cloudendpoints` | create, delete, get, list, patch, update, watch | Creates CloudEndpoints from Ingress and Gateway resources, reconciles them with ngrok, and deletes them during drain. |
+| `cloudendpoints/finalizers` | patch, update | Adds and removes its finalizer on CloudEndpoints. |
+| `cloudendpoints/status` | get, patch, update | Writes CloudEndpoint status. |
+| `trafficpolicies` | get, list, watch | Resolves the TrafficPolicies that endpoints reference. It never changes or deletes them. |
+| `trafficpolicies/finalizers` | update | Updates the finalizer list on TrafficPolicies. This doesn't allow changes to the policy itself. |
+| `trafficpolicies/status` | get, patch, update | Writes validation conditions to TrafficPolicy status. |
+
+### Legacy resources from earlier versions
+
+These rules are in `ngrok-operator-manager-role` and `ngrok-operator-operator-state-role` in 1.0 only, and the chart drops them in 1.1.
+Before 1.0, the operator used the `ingress.k8s.ngrok.com`, `ngrok.k8s.ngrok.com`, and `bindings.k8s.ngrok.com` API groups.
+In 1.0, it no longer reconciles those resources.
+It only removes its finalizers from any that are left, so that you can delete them and their CRDs.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `domains`, `ippolicies` (`ingress.k8s.ngrok.com`) | get, list, patch, watch | Removes the operator's finalizer from leftover resources. |
+| `agentendpoints`, `cloudendpoints`, `ngroktrafficpolicies` (`ngrok.k8s.ngrok.com`) | get, list, patch, watch | Removes the operator's finalizer from leftover resources. |
+| `kubernetesoperators` (`ngrok.k8s.ngrok.com`) | get, list, patch, watch | Removes the operator's finalizer from the leftover resource, in the release namespace only. |
+| `boundendpoints` (`bindings.k8s.ngrok.com`) | get, list, patch, watch | Removes the operator's finalizer from leftover resources, in the release namespace only. |
+
+### Cluster-scoped resources
+
+Always a ClusterRole: `ngrok-operator-manager-role` by default, or `ngrok-operator-manager-cluster-role` with `watchNamespace`.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `namespaces` | get, list, watch | Matches the namespace selectors on Gateway listeners that decide which namespaces may attach routes, and reads the release namespace's UID to identify this installation to ngrok. |
+| `ingressclasses` (`networking.k8s.io`) | get, list, watch | Finds which Ingress resources use the ngrok IngressClass. |
+| `gatewayclasses` (`gateway.networking.k8s.io`) | get, list, patch, update, watch | Finds GatewayClasses that name the ngrok controller and adds or removes its finalizer. |
+| `gatewayclasses/status` (`gateway.networking.k8s.io`) | get, list, patch, update, watch | Marks those GatewayClasses as accepted. |
+| `gatewayclasses/finalizers` (`gateway.networking.k8s.io`) | patch, update | Adds and removes its finalizer on GatewayClasses. |
+
+### Leader election
+
+Role `ngrok-operator-leader-election-role` in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `leases` (`coordination.k8s.io`) | create, delete, get, list, patch, update, watch | Elects one active replica when you run more than one. |
+| `configmaps` | create, delete, get, list, patch, update, watch | Leader election lock, in the release namespace only. |
+| `events` | create, patch | Records leader election Events. |
+
+### Operator state
+
+Role `ngrok-operator-operator-state-role` in the release namespace.
+The KubernetesOperator resource registers this installation with your ngrok account and records drain state.
+It's a single resource that always lives in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `kubernetesoperators` (`ngrok.com`) | create, get, list, patch, update, watch | Creates and reconciles the installation's KubernetesOperator resource. It can't delete it; the [cleanup hook](#cleanup-hook) does that. |
+| `kubernetesoperators/finalizers` (`ngrok.com`) | patch, update | Adds and removes the finalizer that runs drain on uninstall. |
+| `kubernetesoperators/status` (`ngrok.com`) | get, patch, update | Writes registration and drain status. |
+
+This Role also holds two of the [legacy rules](#legacy-resources-from-earlier-versions).
+
+### Private endpoints
+
+Role `ngrok-operator-private-endpoints-manager` in the release namespace, created only when `ngrok.features.privateEndpoints.enabled` is `true`.
+The API manager mirrors your account's [private endpoints](/gateway/k8s/guides/private-connectivity) into PrivateEndpoint resources and creates a Service for each hostname, all in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `privateendpoints` (`ngrok.com`) | create, delete, get, list, update, watch | Creates a PrivateEndpoint for each private endpoint in your account, restores ones that drift, and deletes stale ones. |
+| `privateendpoints/status` (`ngrok.com`) | get, patch, update | Writes each PrivateEndpoint's cluster IP, forwarder port, and readiness. |
+| `services` | create, delete, get, list, patch, update, watch | Creates, updates, and deletes the Service for each private endpoint hostname. |
+| `events` (`events.k8s.io`) | create, patch | Records an Event on PrivateEndpoints it doesn't manage. |
+
+## Agent
+
+The agent runs the AgentEndpoint controller and holds the connections to ngrok that carry traffic to your upstream Services.
+It only deploys when `ngrok.features.ingress.enabled` is `true`, which is the default.
+
+### User workloads
+
+Role or ClusterRole `ngrok-operator-agent-role`, following `watchNamespace`.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `events` | create, patch | Records Events on AgentEndpoints. |
+| `events` (`events.k8s.io`) | create, patch, update | Records Events on AgentEndpoints. |
+| `secrets` | get, list, watch | Reads client and upstream TLS certificates that AgentEndpoints reference. It never writes Secrets. |
+| `domains` (`ngrok.com`) | create, delete, get, list, patch, update, watch | Creates a Domain for each AgentEndpoint hostname and deletes it when no longer needed. |
+| `agentendpoints` (`ngrok.com`) | get, list, patch, update, watch | Reconciles AgentEndpoints and adds or removes its finalizer. It can't create or delete them. |
+| `agentendpoints/finalizers` (`ngrok.com`) | patch, update | Adds and removes its finalizer on AgentEndpoints. |
+| `agentendpoints/status` (`ngrok.com`) | get, patch, update | Writes AgentEndpoint status. |
+| `trafficpolicies` (`ngrok.com`) | get, list, watch | Resolves the TrafficPolicies that AgentEndpoints reference. |
+
+### Operator state
+
+Role `ngrok-operator-agent-operator-state-role` in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `kubernetesoperators` (`ngrok.com`) | get, list, watch | Reads drain state, so that during uninstall it stops adding finalizers that would block cleanup. |
+
+## Private endpoint forwarder
+
+The private endpoint forwarder makes ngrok private endpoints reachable from Pods in your cluster.
+It only deploys when `ngrok.features.privateEndpoints.enabled` is `true`, which isn't the default.
+It never writes to the Kubernetes API: it records no Events, writes no status, and uses no leader election.
+
+### Private endpoint routing
+
+Role `ngrok-operator-private-endpoint-forwarder` in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `privateendpoints` (`ngrok.com`) | get, list, watch | Builds its routing table from PrivateEndpoint status. |
+
+### Pod identity
+
+ClusterRole `ngrok-operator-private-endpoint-forwarder`, bound with a ClusterRoleBinding whatever `watchNamespace` is.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `pods` | get, list, watch | Finds the Pod behind each connection by its source IP, and sends that Pod's UID, name, namespace, and `ngrok.com/` annotations to ngrok as its [pod identity](/gateway/k8s/guides/how-to/pod-identity). |
+
+Any Pod in the cluster can call a private endpoint, so the forwarder needs to read Pods in every namespace.
+This access is read-only and can't reach Pod logs, exec, or the Secrets that Pods mount.
+
+<Warning>
+ngrok doesn't verify the pod identity the forwarder sends.
+Any credential that can open a private dial in your ngrok account can send any identity, so don't use it as authentication.
+</Warning>
+
+## Cleanup hook
+
+The cleanup hook is a Helm `pre-delete` Job that runs when you uninstall the chart.
+It deletes the KubernetesOperator resource, whose finalizer makes the API manager drain the ngrok resources it created.
+Helm creates its ServiceAccount, Role, and RoleBinding when the hook runs and deletes them when it succeeds.
+To skip it, set `ngrok.features.cleanup.enabled` to `false`.
+
+Role `ngrok-operator-cleanup` in the release namespace.
+
+| Resource | Verbs | Why |
+| --- | --- | --- |
+| `kubernetesoperators` (`ngrok.com`) | delete, get, list, watch | Deletes the installation's KubernetesOperator resource and waits for drain to finish. |
+
+## CRD access roles for your users
+
+When `crdAccessRoles.create` is `true`, which is the default, the chart creates an editor and a viewer ClusterRole for each ngrok custom resource.
+The operator doesn't use them, and the chart doesn't bind them to any subject.
+They exist so you can grant your own users access, for example with a RoleBinding in a team's namespace.
+
+- **Editor roles** grant create, delete, get, list, patch, update, and watch on the resource, and get on its status.
+- **Viewer roles** grant get, list, and watch on the resource, and get on its status.
+
+The roles are named `ngrok-operator-<resource>-editor-role` and `ngrok-operator-<resource>-viewer-role`, where `<resource>` is one of `agentendpoint`, `cloudendpoint`, `domain`, `ippolicy`, `kubernetesoperator`, `privateendpoint`, `trafficpolicy`, and, until 1.1, the legacy `boundendpoint` and `ngroktrafficpolicy`.
+In 1.0, the editor and viewer roles also cover the matching legacy API group.
+Set `crdAccessRoles.annotations` to add annotations to every one of them.
+
+## Verify the permissions in your cluster
+
+To list the RBAC objects the chart creates for your values without installing it, render it locally:
+
+```bash
+helm template ngrok-operator ngrok/ngrok-operator \
+  --namespace ngrok-operator \
+  --values YOUR_VALUES_FILE \
+  | yq 'select(.kind == "Role" or .kind == "ClusterRole" or .kind == "RoleBinding" or .kind == "ClusterRoleBinding")'
+```
+
+To check what a running component's ServiceAccount can do, ask the API server:
+
+```bash
+kubectl auth can-i --list \
+  --as=system:serviceaccount:ngrok-operator:ngrok-operator \
+  --namespace ngrok-operator
+```
+
+Replace the last part of `--as` with `ngrok-operator-agent` or `ngrok-operator-private-endpoint-forwarder` to check the other components, and change `--namespace` to check a watched namespace.
