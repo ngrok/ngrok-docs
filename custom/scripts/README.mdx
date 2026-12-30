@@ -145,3 +145,23 @@ Run it locally:
 ```sh
 pnpm check-llms-txt
 ```
+
+## Kubernetes Operator permissions
+
+`check-k8s-rbac.js` checks that the [Kubernetes Operator permissions page](https://ngrok.com/docs/gateway/k8s/installation/permissions) matches the RBAC the ngrok-operator Helm chart grants.
+It renders the chart with `helm template` at the latest stable `helm-chart-ngrok-operator-X.Y.Z` tag, with every feature that adds permissions turned on, once in the default mode and once with `watchNamespace` set.
+For each component's ServiceAccount, it compares every rule bound to it with the page's tables.
+It also checks that each row sits under the Role or ClusterRole its section names, and that the role has the scope the section describes.
+It fails when a template that renders a Role reads a Helm value the script doesn't know, since that value may gate permissions the check doesn't render.
+On a mismatch, it lists each difference and exits 1.
+The Why column is written by hand, so fill it in whenever you add a row.
+
+Charts older than 1.0 are skipped, because the page describes 1.0 and later.
+Set `OPERATOR_REF` to a tag or branch to check another ref, such as a release candidate or `main`.
+The script needs `git` and `helm` on your `PATH`.
+No workflow runs it yet.
+
+```sh
+pnpm check-k8s-rbac
+OPERATOR_REF=helm-chart-ngrok-operator-1.0.0-rc.1 pnpm check-k8s-rbac
+```
