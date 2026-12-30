@@ -32,28 +32,15 @@ jobs:
           node-version: '24'
           check-latest: true
 
-      - name: Resolve latest operator release
-        id: release
-        run: |
-          # Latest stable (non-rc) operator image tag, so release candidates
-          # and unreleased changes on main don't show up in the docs.
-          TAG=$(git ls-remote --tags --refs https://github.com/ngrok/ngrok-operator 'refs/tags/ngrok-operator-*' \
-            | awk -F'refs/tags/' '{print $2}' \
-            | grep -E '^ngrok-operator-[0-9]+\.[0-9]+\.[0-9]+$' \
-            | sort -V | tail -n1)
-          if [ -z "$TAG" ]; then echo "No release tag found"; exit 1; fi
-          echo "Using $TAG"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch and Update Changelog
-        env:
-          OPERATOR_REF: ${{ steps.release.outputs.tag }}
+      # Syncs the operator image, ngrok-operator chart, and ngrok-crds chart
+      # changelogs, each at its latest stable (non-rc) release tag.
+      - name: Fetch and Update Changelogs
         run: node custom/scripts/fetch-k8s-changelog.js
 
       - name: Check for changes
         id: check
         run: |
-          if git diff --quiet snippets/k8s/_changelog.mdx; then
+          if [ -z "$(git status --porcelain -- snippets/k8s/_changelog.mdx snippets/k8s/_helm-chart-changelog.mdx snippets/k8s/_crds-chart-changelog.mdx)" ]; then
             echo "has_changes=false" >> $GITHUB_OUTPUT
             echo "No changes detected."
           else
@@ -76,16 +63,16 @@ jobs:
           git checkout -B "$BRANCH_NAME"
           
           # Add and commit changes
-          git add snippets/k8s/_changelog.mdx
-          git commit -m "docs: update k8s changelog"
+          git add snippets/k8s/_changelog.mdx snippets/k8s/_helm-chart-changelog.mdx snippets/k8s/_crds-chart-changelog.mdx
+          git commit -m "docs: update k8s changelogs"
           
           # Push the branch (force to overwrite if exists)
           git push -f origin "$BRANCH_NAME"
           
           # Create PR if it doesn't exist
           pr_url=$(gh pr create \
-            --title "Docs: Automated updated K8s Changelog" \
-            --body "This PR automatically updates the K8s Changelog in snippets/k8s/_changelog.mdx from the ngrok-operator repository." \
+            --title "Docs: Automated updated K8s Changelogs" \
+            --body "This PR automatically updates the K8s Operator image, Helm chart, and CRDs chart changelogs in snippets/k8s/ from the latest ngrok-operator release tags." \
             --base main \
             --head "$BRANCH_NAME" \
             --repo "$GITHUB_REPOSITORY" \
