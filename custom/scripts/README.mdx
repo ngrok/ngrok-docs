@@ -31,6 +31,29 @@ An unchanged PR doesn't refresh merely because it merges or Mintlify rebuilds it
 The workflow doesn't add a schedule, a separate PR, or a direct push to the deployment branch.
 The first successful fetch replaces the committed initial snapshot.
 
+## Kubernetes Operator changelogs
+
+`fetch-k8s-changelog.js` syncs three changelogs from [ngrok/ngrok-operator](https://github.com/ngrok/ngrok-operator), each at its own latest stable release tag (release candidates are skipped):
+
+| Changelog | Tag | Snippet | Page |
+| --- | --- | --- | --- |
+| `helm/ngrok-operator/CHANGELOG.md` | `helm-chart-ngrok-operator-X.Y.Z` | `snippets/k8s/_helm-chart-changelog.mdx` | `/gateway/k8s/changelog/helm-chart` |
+| `CHANGELOG.md` (Operator image) | `ngrok-operator-X.Y.Z` | `snippets/k8s/_changelog.mdx` | `/gateway/k8s/changelog` |
+| `helm/ngrok-crds/CHANGELOG.md` | `helm-chart-ngrok-crds-X.Y.Z` | `snippets/k8s/_crds-chart-changelog.mdx` | `/gateway/k8s/changelog/crds-chart` |
+
+The script drops each file's title and preamble, rewrites links between the three changelogs to their docs pages, and rewrites other relative links to GitHub at the same tag.
+It writes nothing unless all three fetches succeed.
+
+Run locally:
+
+```sh
+pnpm fetch-k8s-changelog
+# Preview unreleased entries, such as release candidates (don't commit the result):
+OPERATOR_REF=main pnpm fetch-k8s-changelog
+```
+
+The **Auto-generate K8s Changelog** GitHub Action runs the script every Monday and on manual dispatch, and opens or updates a PR from `docs/auto-gen-k8s-changelog` when any snippet changes.
+
 ## Image sizes
 
 `check-image-sizes.sh` fails on images over 500 KB and warns on images over 200 KB.
