@@ -53,7 +53,8 @@ The Operator doesn't mirror `*.internal` endpoints, or endpoints with the `kuber
 
 Kubernetes bindings also let pods reach ngrok endpoints without public exposure.
 Private connectivity is intended to replace them, so use it for new setups.
-Both can run in the same install without overlapping.
+Before 1.0, both can run in the same install without overlapping.
+Operator 1.0 removes bindings, so see [Migrate from Kubernetes bindings](#migrate-from-kubernetes-bindings) to move.
 
 | | Kubernetes bindings | Private connectivity |
 |---|---|---|
@@ -236,6 +237,73 @@ Then send a request from a pod:
 kubectl run curl-test --rm -it --restart=Never --image=curlimages/curl -- curl -sS https://demo.ngrok.direct
 ```
 
+## Migrate from Kubernetes bindings
+
+Operator 1.0 removes [Kubernetes bindings](/gateway/k8s/guides/bindings), and private connectivity replaces them.
+The move isn't one-to-one: each endpoint gets a new `*.ngrok.direct` URL, and callers in the cluster use that URL instead of `<service>.<namespace>`.
+Bindings and private connectivity run side by side on chart 0.25, so move your callers before you upgrade to 1.0.
+
+For an endpoint you start with the agent:
+
+```bash
+# Kubernetes binding: callers use http://my-svc.my-ns
+ngrok http 8080 --url http://my-svc.my-ns --binding kubernetes
+
+# Private endpoint: callers use https://my-svc.ngrok.direct
+ngrok http 8080 --url https://my-svc.ngrok.direct
+```
+
+For a `CloudEndpoint` or `AgentEndpoint`, change `spec.url` to the `*.ngrok.direct` URL and remove `kubernetes` from `spec.bindings`.
+
+Private endpoints support `http`, `https`, `tls`, and `tcp`, so you can keep the scheme and port each binding used.
+Hostnames must follow the rules in [Limitations](#limitations).
+
+<Steps>
+  <Step title="Turn on private connectivity on chart 0.25">
+    [Enable private connectivity](#enable-private-connectivity) and [configure cluster DNS](#configure-cluster-dns).
+    Leave bindings on, so existing callers keep working.
+  </Step>
+  <Step title="Start a private endpoint for each Kubernetes-bound endpoint">
+    Point each one at the same upstream as the bound endpoint, and keep the bound endpoint running.
+    Check that the Operator mirrors it with `kubectl -n ngrok-operator get privateendpoints`.
+  </Step>
+  <Step title="Switch callers to the new URLs">
+    Update each caller to the `*.ngrok.direct` URL, and [test the connection](#test-the-connection) from a pod.
+  </Step>
+  <Step title="Stop the bound endpoints and upgrade">
+    Once nothing calls the old `<service>.<namespace>` names, stop the Kubernetes-bound endpoints.
+    Then follow the [1.0 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-1.0.md#replace-kubernetes-bindings), which covers the Helm values to remove and the leftover bindings resources to delete.
+  </Step>
+</Steps>
+
+### Keep old names for TCP and TLS endpoints
+
+`tcp` and `tls` callers can keep their old name with an `ExternalName` Service that points at the private endpoint's Service.
+Create it after you delete the leftover bindings Service of the same name:
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-svc
+  namespace: my-ns
+spec:
+  type: ExternalName
+  externalName: my-svc-ngrok-direct.ngrok-operator.svc.cluster.local
+```
+
+Callers must use the same port as the private endpoint.
+This doesn't work for `http` and `https`, because ngrok rejects requests whose `Host` header isn't the endpoint's hostname.
+
+### Plan for selectors and pod identity
+
+- **No endpoint selectors.** The Operator mirrors every `*.ngrok.direct` endpoint in the account, and every pod can reach each one.
+  To limit which endpoints a cluster gets, use separate ngrok accounts.
+- **Pod identity starts in 1.0.** From 1.0, Traffic Policy on a private endpoint reads the same `conn.k8s.pod.*` variables as on a Kubernetes-bound endpoint.
+  On chart 0.25 the forwarder doesn't send them, so a policy that denies connections without a pod identity blocks callers you move before upgrading.
+  ngrok doesn't verify the identity, and any credential that can connect to private endpoints in your account can send any identity.
+  The forwarder needs read access to Pods in every namespace to look up the calling pod.
+
 ## Configuration
 
 | Value | Default | Description |
@@ -250,7 +318,8 @@ See [Helm values](/gateway/k8s/installation/helm) for the rest.
 ## Limitations
 
 - Every pod in the cluster can reach every mirrored endpoint.
-  Sending the calling pod's identity, so Traffic Policy can restrict access by namespace, is coming soon.
+  From 1.0, the forwarder sends the calling pod's identity, so Traffic Policy can restrict access with `conn.k8s.pod.*`.
+  ngrok doesn't verify that identity yet, so don't use it as authentication.
 - Only single-label hostnames work: `<label>.ngrok.direct`, where the label starts with a letter, uses lowercase letters, digits, and `-`, and is at most 50 characters.
 - A cluster supports up to 1,000 endpoint ports.
 - IPv4 only.
