@@ -33,7 +33,7 @@ The lifetime of these Agent Endpoints is tied to the lifetime of the `ngrok-oper
 
 ## AgentEndpoint structure and types
 
-The following outlines the high-level structure and typings of an `AgentEndpoint`:
+An `AgentEndpoint` has the following structure:
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -68,7 +68,7 @@ spec:
 
 ## AgentEndpoint fields
 
-The following sections outline each field of the `AgentEndpoint` custom resource, whether they're required, what their default values are (if applicable), and a description of their purpose/constraints.
+The following sections describe each field, including its type, whether it's required, and its default value.
 
 ### `spec`
 
@@ -80,7 +80,7 @@ The following sections outline each field of the `AgentEndpoint` custom resource
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                                                 | Type              | Required | Default                           | Description                                                                                                              |
 | ---------------------------------------------------------- | ----------------- | -------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -152,7 +152,7 @@ Configures the upstream for the `AgentEndpoint` that should receive traffic sent
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                                        | Type            | Required | Default | Description                                                              |
 | ------------------------------------------------- | --------------- | -------- | ------- | ------------------------------------------------------------------------ |
@@ -183,14 +183,14 @@ Accepted formats are:
     - `tcp://127.0.0.1:80`
 - **Domain**
   - This is only allowed for HTTPS and HTTP endpoints.
-    For TCP and TLS endpoints host and port is required.
+    For TCP and TLS endpoints, host and port are required.
   - When using the domain format, you're only defining the host.
     - Scheme defaults to `http`
     - Port defaults to `80`
   - example: `example.org`
 - **Scheme (shorthand)**
   - This only works for HTTPS and HTTP.
-    For TCP and TLS host and port is required.
+    For TCP and TLS, host and port are required.
   - When using scheme, you're defining the protocol, and the port is inferred on the local host.
     - For HTTPS, the port is `443`
     - For HTTP, the port is `80`
@@ -243,7 +243,7 @@ For more information about writing ngrok Traffic Policies, refer to the [Traffic
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                                                    | Type              | Required | Default | Description                                                                                       |
 | ------------------------------------------------------------- | ----------------- | -------- | ------- | ------------------------------------------------------------------------------------------------- |
@@ -274,7 +274,7 @@ For more information about writing ngrok Traffic Policies, refer to the [Traffic
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                          | Type     | Required | Default | Description                                                                                  |
 | ----------------------------------- | -------- | -------- | ------- | -------------------------------------------------------------------------------------------- |
@@ -318,9 +318,9 @@ The ngrok API currently supports a single binding per endpoint, so the list can 
 - A binding of `"public"` will create a standard `AgentEndpoint` with its `spec.url` accessible to the public internet
   - Setting `bindings: ["internal"]` won't work for public endpoints
 - A binding of `"kubernetes"` will create a Kubernetes bound endpoint.
-  This causes the endpoint to not be publicly accessible to the public internet and will be projected into one or more of your Kubernetes clusters that are running the ngrok Operator (depending on their endpoint selector configuration) as `Services`.
+  This causes the endpoint to not be accessible to the public internet and to be projected into one or more of your Kubernetes clusters that are running the ngrok Operator (depending on their endpoint selector configuration) as `Services`.
   - With a `"kubernetes"` binding, the `spec.url` becomes the `name.namespace` of the projected Service.
-  - For example, with a `spec.url` of `http://my-service.my-namespace` then a Service with name `my-service` in the `my-namespace` namespace will be created by the ngrok Operator.
+  - For example, with a `spec.url` of `http://my-service.my-namespace`, a Service with name `my-service` in the `my-namespace` namespace will be created by the ngrok Operator.
     Other services within the Kubernetes cluster can make requests to this endpoint.
     This enables many different use-cases such as being able to project a service in one Kubernetes cluster to another Kubernetes cluster so that services running in the other cluster can make requests to it.
     This has the benefit of not needing to expose the endpoint to the public internet behind a publicly accessible URL.
@@ -339,7 +339,7 @@ The secrets are expected to contain the data in the keys `tls.crt` and `tls.key`
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                        | Type     | Required | Default | Description                                                                                         |
 | --------------------------------- | -------- | -------- | ------- | --------------------------------------------------------------------------------------------------- |
@@ -360,7 +360,7 @@ You can't combine it with the `terminate-tls` Traffic Policy action, which termi
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                                             | Type            | Required | Default   | Description                                                                                                                        |
 | ------------------------------------------------------ | --------------- | -------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -394,7 +394,8 @@ Indicates which Traffic Policy is attached to the endpoint.
 
 **Type:** `string`
 
-**Possible Values:**
+#### Possible values
+
 - `inline` - Endpoint uses an inline Traffic Policy
 - `none` - No Traffic Policy is attached
 - `<policy-name>` - Name of the referenced `TrafficPolicy` resource
@@ -407,11 +408,13 @@ Reference to the Domain resource associated with this Agent Endpoint.
 
 **Type:** `Object`
 
-**Fields:**
+#### Fields
+
 - `name` - Name of the Domain resource
 - `namespace` - Namespace of the Domain resource
 
-**Example:**
+#### Example
+
 ```yaml
 domainRef:
   name: example-agent-endpoint-ngrok-app
@@ -438,11 +441,12 @@ Each condition includes:
 
 Indicates whether the Agent Endpoint is fully operational and ready to receive traffic.
 
-**Status Values:**
+###### Status values
+
 - `True` - Agent endpoint is active and ready
 - `False` - Agent endpoint isn't ready (see reason for details)
 
-**Reasons:**
+###### Reasons
 
 | Reason | Status | Meaning |
 |--------|--------|---------|
@@ -453,7 +457,8 @@ Indicates whether the Agent Endpoint is fully operational and ready to receive t
 
 Additionally, the `Ready` condition may reflect reasons from the associated Domain resource when domain issues prevent endpoint creation.
 
-**Example:**
+###### Example
+
 ```yaml
 conditions:
 - type: Ready
@@ -468,11 +473,12 @@ conditions:
 
 Indicates whether the endpoint was successfully created in the ngrok API.
 
-**Status Values:**
+###### Status values
+
 - `True` - Endpoint was successfully created
 - `False` - Failed to create endpoint
 
-**Reasons:**
+###### Reasons
 
 | Reason | Status | Meaning |
 |--------|--------|---------|
@@ -481,7 +487,8 @@ Indicates whether the endpoint was successfully created in the ngrok API.
 | `ConfigurationError` | `False` | Endpoint configuration is invalid |
 | `UpstreamError` | `False` | Upstream configuration is invalid |
 
-**Example:**
+###### Example
+
 ```yaml
 conditions:
 - type: EndpointCreated
@@ -496,18 +503,20 @@ conditions:
 
 Indicates whether the Traffic Policy was successfully applied to the endpoint.
 
-**Status Values:**
+###### Status values
+
 - `True` - Traffic policy is applied
 - `False` - Failed to apply Traffic Policy
 
-**Reasons:**
+###### Reasons
 
 | Reason | Status | Meaning |
 |--------|--------|---------|
 | `TrafficPolicyApplied` | `True` | Traffic policy successfully applied |
 | `TrafficPolicyError` | `False` | Error applying or validating Traffic Policy |
 
-**Example:**
+###### Example
+
 ```yaml
 conditions:
 - type: TrafficPolicyApplied
@@ -523,11 +532,12 @@ conditions:
 Indicates whether the associated domain is ready for use.
 This condition propagates the state from the referenced Domain resource.
 
-**Status Values:**
+###### Status values
+
 - `True` - Domain is ready
 - `False` - Domain isn't ready
 
-**Reasons:**
+###### Reasons
 
 This condition propagates reasons from the Domain resource's `Ready` condition, including:
 - `DomainActive` - Domain is successfully reserved and ready
@@ -535,7 +545,8 @@ This condition propagates reasons from the Domain resource's `Ready` condition, 
 - `DomainCreationFailed` - Domain failed to be created
 - `DomainInvalid` - Domain format or configuration is invalid
 
-**Example:**
+###### Example
+
 ```yaml
 conditions:
 - type: DomainReady
@@ -546,7 +557,8 @@ conditions:
   observedGeneration: 1
 ```
 
-**Example (Domain DNS Error):**
+###### Domain DNS error example
+
 ```yaml
 conditions:
 - type: DomainReady
