@@ -25,7 +25,7 @@ Copy the HTTPS forwarding URL from the agent console and paste it into your webh
 
 ### Start the endpoint from your app
 
-If your webhook handler is a Next.js or FastAPI app, a [framework library](/agent-sdks/frameworks) opens the endpoint when your app starts.
+If your webhook handler is a Next.js, Express, Spring Boot, or FastAPI app, a [framework library](/agent-sdks/frameworks) opens the endpoint when your app starts.
 There's no separate agent to install or keep running in another terminal.
 
 <Tabs>
@@ -54,6 +54,50 @@ There's no separate agent to install or keep running in another terminal.
 
     Run the app with `uvicorn main:app --port 8000`, and the library prints the public URL.
     See the [FastAPI library](/agent-sdks/frameworks/fastapi) for setup.
+  </Tab>
+  <Tab title="Express">
+    ```js title="index.js"
+    import express from "express";
+    import { forward } from "@ngrok/express";
+
+    const app = express();
+    app.post("/webhooks", express.json(), (req, res) => {
+      res.json({ received: true });
+    });
+
+    app.listen(3000, async () => {
+      const tunnel = await forward(3000);
+      console.log(`Available at: ${tunnel.url}`);
+    });
+    ```
+
+    Run the app with `node index.js`, and it prints the public URL.
+    See the [Express library](/agent-sdks/frameworks/express) for setup.
+  </Tab>
+  <Tab title="Spring Boot">
+    Add `ngrok-spring` to your `pom.xml`, with the `os-maven-plugin` build extension from the [Spring Boot library](/agent-sdks/frameworks/spring) setup:
+
+    ```xml title="pom.xml"
+    <dependency>
+        <groupId>com.ngrok</groupId>
+        <artifactId>ngrok-spring</artifactId>
+        <version>0.2.0</version>
+    </dependency>
+    ```
+
+    Your controllers don't change:
+
+    ```java title="WebhookController.java"
+    @RestController
+    public class WebhookController {
+        @PostMapping("/webhooks")
+        public Map<String, Boolean> webhooks(@RequestBody Map<String, Object> event) {
+            return Map.of("received", true);
+        }
+    }
+    ```
+
+    Run the app with `mvn spring-boot:run`, and the library logs the public URL.
   </Tab>
 </Tabs>
 

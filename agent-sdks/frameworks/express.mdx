@@ -1,0 +1,172 @@
+---
+title: Put an Express App Online with ngrok
+sidebarTitle: Express
+description: Put an Express app online with the @ngrok/express npm package, then give it a reserved domain, a Traffic Policy, or more than one endpoint.
+---
+
+[`@ngrok/express`](https://www.npmjs.com/package/@ngrok/express) puts an Express app on a public URL with one call:
+
+```js
+const tunnel = await forward(3000);
+```
+
+The package is built on the [JavaScript SDK](/getting-started/javascript), so there's no separate ngrok binary to install.
+`forward()` opens an endpoint to the port your app already listens on, so the app keeps answering on `localhost` too.
+
+<Info>
+`@ngrok/express` is published on npm at version 0.1.1 and maintained in the [ngrok-samples/ngrok-express](https://github.com/ngrok-samples/ngrok-express) repository.
+</Info>
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup).
+- Your [ngrok auth token](https://dashboard.ngrok.com/get-started/your-authtoken).
+- Node.js 18 or later.
+- An Express 4 or 5 app.
+
+<Steps titleSize="h2">
+  <Step title="Install the package">
+
+    In your project, run:
+
+    ```bash
+    npm install @ngrok/express
+    ```
+
+    Express isn't a dependency of the package, so it uses the version your app already has.
+  </Step>
+
+  <Step title="Set your auth token">
+
+    Export your auth token as an environment variable:
+
+    ```bash
+    export NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
+    ```
+
+    The package reads `NGROK_AUTHTOKEN` when you call `forward()`, so loading it from a `.env` file at startup works too.
+  </Step>
+
+  <Step title="Forward to your app">
+
+    Call `forward()` from your existing `app.listen()` callback, with the same port:
+
+    ```js title="index.js"
+    import express from "express";
+    import { forward } from "@ngrok/express";
+
+    const app = express();
+    app.get("/", (req, res) => res.send("Hello from Express!"));
+
+    app.listen(3000, async () => {
+      const tunnel = await forward(3000);
+      console.log(`Available at: ${tunnel.url}`);
+    });
+    ```
+
+    The package works with both `import` and `require`.
+    If ngrok can't connect, the promise rejects and your app keeps serving on `localhost`.
+  </Step>
+
+  <Step title="Test your endpoint">
+
+    Run your app:
+
+    ```bash
+    node index.js
+    ```
+
+    The app prints the public URL.
+    With no `url` option, that URL is your account's [dev domain](/gateway/domains/#dev-domains).
+    Open it in your browser to see your Express app.
+  </Step>
+</Steps>
+
+## Configuration
+
+Pass an options object to set the URL, add a Traffic Policy, or change the binding:
+
+```js
+await forward(3000, {
+  url: "https://your-reserved-domain.ngrok.app",
+  trafficPolicy: `
+on_http_request:
+  - actions:
+      - type: basic-auth
+        config:
+          credentials:
+            - "user:password123"
+`,
+});
+```
+
+| Option | Type | Description |
+| --- | --- | --- |
+| `url` | `string` | The [reserved domain](/gateway/domains/) for the endpoint, with its scheme, such as `https://myapp.ngrok.app`. Omit it to use your account's dev domain. |
+| `pooling` | `boolean` | Opts in to [endpoint pooling](/gateway/endpoints/endpoint-pooling) so more than one endpoint can share a URL. |
+| `trafficPolicy` | `string` | A raw [Traffic Policy](/gateway/traffic-policy/) document (YAML or JSON) that the package passes through to ngrok unchanged. Use it for [authentication](/gateway/traffic-policy/actions/basic-auth), [IP restrictions](/gateway/traffic-policy/actions/restrict-ips), [webhook verification](/gateway/traffic-policy/actions/verify-webhook), and any other action. |
+| `binding` | `string` | The endpoint's [binding](/gateway/endpoints/bindings): `public`, `internal`, or `kubernetes`. |
+| `forwardedHeaders` | `boolean` | Replaces any `X-Forwarded-*` headers a visitor sent with ngrok's own values, so your app can trust them. See [Trust forwarded headers](#trust-forwarded-headers). |
+
+The package rejects a misspelled option instead of ignoring it.
+The [README](https://github.com/ngrok-samples/ngrok-express#options) covers the rest of the options, including session settings such as `authtoken` and reconnect behavior.
+
+## Trust forwarded headers
+
+Behind ngrok, `req.protocol` reports `http` and `req.ip` reports your own machine until Express's `trust proxy` setting tells it to read the `X-Forwarded-*` headers ngrok sends.
+Turning on `trust proxy` alone isn't safe, because visitors can send those headers too.
+Set `forwardedHeaders: true` as well, so ngrok replaces whatever the visitor sent:
+
+```js
+app.set("trust proxy", "loopback");
+
+app.listen(3000, async () => {
+  await forward(3000, { forwardedHeaders: true });
+});
+```
+
+Use `"loopback"` with `forward()`, so Express only trusts connections from your own machine, where ngrok connects from.
+
+## Serve without a local port
+
+`listen()` starts the server for you and binds it to a socket file instead of a port, so your app is reachable only through ngrok:
+
+```js
+import { listen } from "@ngrok/express";
+
+const tunnel = await listen(app);
+console.log(`Available at: ${tunnel.url}`);
+```
+
+It takes the same options as `forward()`.
+With `listen()`, set `trust proxy` to `true` rather than `"loopback"`.
+
+## Multiple endpoints
+
+`forwardMany()` and `listenMany()` open several endpoints over a single ngrok session:
+
+```js
+const tunnels = await forwardMany([
+  { upstream: 3000, url: "https://app.mycompany.ngrok.app" },
+  { upstream: 3001, url: "https://api.mycompany.ngrok.app" },
+]);
+```
+
+Every endpoint needs its own `url`, or `pooling: true` on each endpoint that shares one.
+If two endpoints would share a URL without pooling, including two endpoints that both omit `url` and land on your dev domain, the call throws before connecting.
+Without that check, ngrok lets the most recently opened listener win and the other goes unreachable with no error.
+
+## Limits and availability
+
+- An `internal` binding requires a `url` that ends in `.internal`.
+ngrok rejects any other URL with [`ERR_NGROK_9029`](/errors/err_ngrok_9029).
+- A URL that another agent or a Cloud Endpoint already claims fails with [`ERR_NGROK_334`](/errors/err_ngrok_334).
+- Endpoint counts and domains follow your plan's limits.
+See [free plan limits](/pricing-limits/free-plan-limits).
+
+## What's next?
+
+- Browse [Gateway examples](/gateway/examples/) to add authentication, restrict access by IP, or rewrite URLs.
+- Read the [JavaScript SDK quickstart](/getting-started/javascript) to see what the package does under the hood.
+- See the [other framework libraries](/agent-sdks/frameworks/) for Next.js, Spring Boot, Gin, FastAPI, and Axum.
+- Report issues or read the source in the [ngrok-samples/ngrok-express](https://github.com/ngrok-samples/ngrok-express) repository.
