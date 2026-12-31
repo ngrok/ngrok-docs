@@ -1,0 +1,185 @@
+---
+title: Reduce Your Data Transfer
+description: Lower the bandwidth your ngrok endpoints use by finding your busiest endpoints, compressing responses, blocking unwanted requests, and caching in the client.
+---
+
+ngrok counts the data it sends out to your visitors toward your plan's [data transfer out](/pricing-limits/pricing-glossary#data-transfer-out) quota.
+The free plan includes 1 GB each month, and paid plans include 5 GB.
+To use less, send smaller responses, and send fewer of them.
+
+<Note>
+If you've already reached your limit, these changes help next month but don't bring your endpoints back online.
+See [what happens when you hit a limit](/pricing-limits/free-plan-limits#what-happens-when-you-hit-a-limit).
+</Note>
+
+## Find what uses the most data
+
+Start with the endpoints and paths that send the most, because a few large files often account for most of the total.
+
+1. Check your total on the [Usage page](https://dashboard.ngrok.com/usage).
+2. Open [Traffic Inspector](/obs/traffic-inspection/) to see which requests your endpoints receive, and look for large responses and repeated requests.
+
+Common causes are images and videos, uncompressed JSON or JavaScript, clients that poll often, and bots that crawl every page.
+
+## Compress responses
+
+Text formats such as JSON, HTML, CSS, and JavaScript usually shrink a lot when compressed.
+Images, video, and archives are already compressed, so compressing them again saves little.
+
+The cheapest place to compress is your own service, because ngrok passes compressed responses through as they are.
+Most web frameworks have a setting or middleware for it.
+
+If you can't change your service, compress at ngrok with the [`compress-response`](/gateway/traffic-policy/actions/compress-response/) action.
+This policy compresses only text formats:
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_response:
+  - name: Compress text responses
+    expressions:
+      - "res.content_type in ['application/json', 'application/javascript', 'text/javascript', 'text/html', 'text/css']"
+    actions:
+      - type: compress-response
+```
+
+```json policy.json
+{
+  "on_http_response": [
+    {
+      "name": "Compress text responses",
+      "expressions": [
+        "res.content_type in ['application/json', 'application/javascript', 'text/javascript', 'text/html', 'text/css']"
+      ],
+      "actions": [
+        {
+          "type": "compress-response"
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+`compress-response` costs [10 Traffic Policy Units](/pricing-limits/traffic-policy-unit-pricing#actions) each time it runs.
+At the starting Pay-as-you-go prices, that's the cost of about 100 KB of data transfer.
+If you pay for usage, limit the policy to paths with large responses, where compression saves more than that.
+
+## Block unwanted requests
+
+Bots and scanners use data every time your service answers them.
+Deny them at ngrok, and they get a short error instead of a full page.
+
+This policy blocks some AI crawlers by user agent:
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_request:
+  - name: Block AI crawlers
+    expressions:
+      - "req.user_agent.name in ['ChatGPT-User', 'GPTBot', 'OAI-SearchBot']"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+```
+
+```json policy.json
+{
+  "on_http_request": [
+    {
+      "name": "Block AI crawlers",
+      "expressions": [
+        "req.user_agent.name in ['ChatGPT-User', 'GPTBot', 'OAI-SearchBot']"
+      ],
+      "actions": [
+        {
+          "type": "deny",
+          "config": {
+            "status_code": 403
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+Other ways to turn traffic away:
+
+- [Block Tor, bots, and specific IP addresses](/gateway/examples/block-unwanted-requests).
+- [Limit how often each client can send requests](/gateway/examples/rate-limit-requests).
+- [Require visitors to log in](/gateway/traffic-policy/actions/oauth/), if your endpoint isn't meant for the public.
+
+## Let clients cache your files
+
+When a response has a `Cache-Control` header, a browser can reuse its own copy instead of downloading the file again.
+ngrok doesn't cache responses for you, so this helps with repeat visitors but not with new ones.
+
+Set the header in your service if you can.
+Otherwise, add it at ngrok.
+This policy tells browsers to keep files under `/static/` for one day, unless your service already sets the header:
+
+<CodeGroup>
+
+```yaml policy.yml
+on_http_response:
+  - name: Cache static files in the browser
+    expressions:
+      - "req.url.path.startsWith('/static/')"
+      - "res.status_code == 200"
+      - "!hasResHeader('Cache-Control')"
+    actions:
+      - type: add-headers
+        config:
+          headers:
+            cache-control: "public, max-age=86400"
+```
+
+```json policy.json
+{
+  "on_http_response": [
+    {
+      "name": "Cache static files in the browser",
+      "expressions": [
+        "req.url.path.startsWith('/static/')",
+        "res.status_code == 200",
+        "!hasResHeader('Cache-Control')"
+      ],
+      "actions": [
+        {
+          "type": "add-headers",
+          "config": {
+            "headers": {
+              "cache-control": "public, max-age=86400"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+</CodeGroup>
+
+Browsers keep using the old copy until the time runs out, so use a short `max-age` for files that change.
+Don't use `public` on responses that contain a visitor's private data.
+
+## Serve large files from somewhere else
+
+If images, videos, or downloads make up most of your traffic, host them in object storage or on a content delivery network (CDN), and link to them from your app.
+Those downloads then never pass through ngrok.
+
+You can also send smaller responses to begin with: resize images, return long lists in pages, and remove fields your clients don't use.
+
+## What's next
+
+- [Apply a Traffic Policy to your endpoint](/gateway/traffic-policy/getting-started/agent-endpoints/).
+- [See how ngrok measures and charges for usage](/pricing-limits/how-ngrok-charges).
+- [Compare plans and included usage](/pricing-limits/).
