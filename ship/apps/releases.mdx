@@ -1,0 +1,135 @@
+---
+title: Releases and Rollouts
+sidebarTitle: Releases
+description: Read the release history of an ngrok Ship app, see what starts a release and why one fails, and redeploy or roll back an environment.
+---
+
+Every change to what an ngrok Ship environment runs is a release.
+A push makes one, and so does changing a variable, a replica count, or a compute pool.
+
+This page covers how to read an environment's releases, what starts one, and how to redeploy or roll back.
+For what happens inside one release, from the build to the switch in traffic, see [How Ship works](/ship/how-it-works#what-happens-when-you-push).
+
+## Read the release history
+
+Ask your AI agent:
+
+```txt wrap
+Show me the release history for the main environment of my Ship app YOUR_APP_NAME.
+```
+
+The AI agent calls `ship_get_release_feed`.
+You get each release, newest first, with its number, its status, what caused it, and its commit.
+
+In the ngrok dashboard, your app's **Deployments** tab lists the same releases for every environment, and an environment's **Deployments** tab lists its own.
+Select a release to open its rollout.
+The rollout's page shows how long it took and, under **What changed**, the difference between the deployment it replaced and the one it started.
+
+## What starts a release
+
+| Cause in the dashboard | Cause your AI agent reports | What starts it |
+| --- | --- | --- |
+| **New commit** | `git_push` | A push to the environment's branch. |
+| **Config change** | `config_change` | A change to the environment's variables, replica count, CPU or memory, compute pools, or endpoints. Turning an environment back on counts too. |
+| **App created** | `app_created` | A new environment's first release. |
+| **Tracked ref changed** | `tracking_ref_change` | Changing the branch the environment deploys, when that branch already has a build. |
+| **Auto-deploy resumed** | `autodeploy_resumed` | Resuming continuous delivery after a push arrived while it was paused. |
+| **Redeploy** | `redeploy` | [Redeploying](#redeploy-an-environment) in the dashboard. |
+| **Rollback** | `rollback` | [Rolling back](#roll-back-to-an-earlier-release) in the dashboard. |
+
+Only a push builds a new image.
+Every other cause reuses an image that's already built, so those releases skip the build and go straight to the rollout.
+In testing, a release that changed one variable was live 14 to 32 seconds after the change.
+
+An endpoint change includes its URL, its access, and its Traffic Policy.
+Ship applies a Traffic Policy change to the URL within seconds and also starts a release for it.
+
+These changes take effect without a release:
+
+- **A secret's value:** Changing the value in its vault doesn't restart anything.
+  A replica reads the secret when it starts, so [redeploy](#redeploy-an-environment) to pick up the new value.
+- **Health checks:** New [health checks](/ship/apps/health-checks) apply to the next release.
+- **Idle sleep and continuous delivery:** Turning either on or off changes only how the environment behaves from then on.
+
+## Release statuses
+
+A release that deploys without trouble moves through **Building…**, **Deploying…**, and **Deployed**.
+[How Ship works](/ship/how-it-works#releases-you-see-in-the-dashboard) describes those, along with **Build failed** and **Deploy failed**.
+
+You can also see these statuses:
+
+| Status in the dashboard | Status your AI agent reports | What it means |
+| --- | --- | --- |
+| **Queued** | `queued` | The release has an image and is waiting, because the environment has another rollout in progress. |
+| **Superseded** | `superseded` | A newer release deployed first, so Ship never deployed this one. |
+| **Skipped** | `skipped` | Ship didn't deploy the release, because the environment was off or its continuous delivery was paused. |
+
+The release that's serving traffic also has a **Live** badge.
+
+An environment has one rollout at a time.
+When several pushes arrive during a rollout, Ship doesn't deploy them one by one.
+After the rollout ends, it deploys the newest release that has an image, and the ones in between end as **Superseded**.
+
+## Find out why a release failed
+
+Ask your AI agent:
+
+```txt wrap
+Why did the latest release of my Ship app YOUR_APP_NAME fail? What do I do about it?
+```
+
+The AI agent calls `ship_diagnose_release`, which returns the failed step of a build, or what stopped each replica of a rollout.
+A failed rollout has one of these reasons:
+
+| Reason | What happened |
+| --- | --- |
+| `promotion deadline exceeded` | No replica became ready within 15 minutes. Common causes are an app that doesn't listen on the port in `PORT`, an app that exits when it starts, and a compute pool with no room or no runner online. |
+| `envvar resolution failed` | A variable's value couldn't be worked out, most often because it names a vault or a secret that doesn't exist. The rollout fails within seconds. See [Variables and secrets](/ship/apps/variables#when-a-secret-is-missing). |
+| `endpoint resolution failed` | An endpoint's URL couldn't be worked out. The rollout fails within seconds. |
+| `policy evaluation error` | The environment's scheduling policy has an error. The rollout fails within seconds. |
+
+When a rollout fails, the release that was live stays live.
+Ship doesn't try the same release with the same settings again, so the next push or settings change starts the next release.
+See [When a rollout fails](/ship/how-it-works#when-a-rollout-fails).
+
+## Redeploy an environment
+
+A redeploy starts new replicas from the image that's already built.
+Use it to pick up a secret's new value, or to restart your app without a push.
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and select the environment.
+1. Select **Actions**, then **Redeploy live deployment…**.
+1. Confirm in the dialog.
+
+Ship starts a release with the cause **Redeploy**.
+It uses the environment's newest release that has an image, with the environment's current settings.
+You can't redeploy while another rollout is in progress.
+
+## Roll back to an earlier release
+
+A rollback puts an earlier release back in service: its image, and the settings it ran with.
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and select the environment.
+1. Select **Actions**, then **Rollback…**.
+1. Under **Release to restore**, choose a release.
+   The list has the releases that deployed successfully, apart from the one that's live.
+1. Select **Rollback to selected release**.
+
+You can also open an earlier deployment's page and select **Rollback to this deployment**.
+
+Ship starts a release with the cause **Rollback**.
+The release uses the earlier one's image, and the variables, replica count, CPU and memory, endpoints, and compute pools that it ran with.
+The environment's saved settings don't change.
+
+A rollback also pauses the environment's continuous delivery, so that the next push doesn't replace the release you restored.
+When you're ready for pushes to deploy again, [resume continuous delivery](/mcp-server/ship#what-you-can-ask).
+Ship then deploys the newest build of the branch with the environment's saved settings.
+
+The ngrok MCP server has no tool that redeploys or rolls back, so you do both in the dashboard.
+
+## Next steps
+
+- [How Ship works](/ship/how-it-works): Follow one push from the build to the switch in traffic.
+- [Environments](/ship/apps/environments): Pause continuous delivery, or turn an environment off.
+- [Variables and secrets](/ship/apps/variables): Change what a release starts your app with.
+- [Ship tools for the ngrok MCP server](/mcp-server/ship): See more prompts for reading releases and logs.

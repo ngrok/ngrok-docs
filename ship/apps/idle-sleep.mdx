@@ -1,0 +1,164 @@
+---
+title: Idle Sleep
+description: Stop an ngrok Ship environment's replicas while it gets no traffic, and see what the next visitor gets while it wakes.
+---
+
+Idle sleep stops an ngrok Ship environment's replicas after a set time without traffic.
+The environment keeps its URL, and the next HTTP request to it starts the replicas again.
+
+Turn it on for an environment that sits unused for most of the day, such as a `staging` environment or a demo.
+Idle sleep is off until you turn it on.
+Pull request previews are the exception: on a new app, a preview sleeps after 24 hours without traffic.
+
+## Turn on idle sleep
+
+Ask your AI agent:
+
+```txt wrap
+Put the main environment of my Ship app YOUR_APP_NAME to sleep after 1 hour without traffic.
+```
+
+Swap in any time from 30 minutes to 3 days.
+The AI agent calls `ship_update_environment`.
+Changing the time doesn't start a release, and the replicas that are running keep running.
+
+To turn it off again, ask:
+
+```txt wrap
+Turn off idle sleep for the main environment of my Ship app YOUR_APP_NAME.
+```
+
+Turning idle sleep off wakes an environment that's asleep.
+
+### Turn on idle sleep in the dashboard
+
+1. Open the environment in the ngrok dashboard and go to its **Settings** tab.
+1. Under **Idle sleep**, set **Sleep when idle** to **After 1 hour**, **After 6 hours**, **After 24 hours**, or **After 3 days**.
+   Choose **Never** to turn it off.
+1. Select **Save changes**.
+
+The dashboard offers those five choices.
+For another time, such as 30 minutes, ask your AI agent.
+
+You set idle sleep on an environment that already exists.
+Neither the dashboard nor the ngrok MCP server sets it when you create one.
+
+### Change when pull request previews sleep
+
+A preview takes its time from your app's preview settings when Ship creates it.
+
+1. Open your app in the ngrok dashboard and go to its **Settings** tab.
+1. Under **Preview Environments**, select **Previews**.
+1. Under **Idle sleep**, change **Sleep when idle** and save.
+
+The change applies to previews that Ship creates afterward.
+Previews that already exist keep the time they started with.
+
+## When an environment sleeps
+
+Ship checks every 10 minutes for environments that can sleep.
+An environment sleeps when all of these are true:
+
+- No HTTP request reached any of its URLs for the whole time you set.
+- Its live release has been live for at least that long.
+  A release restarts the clock, even when no one visits afterward.
+- It last woke at least that long ago.
+- No rollout is in progress.
+- Every one of its endpoints is an HTTP or HTTPS URL without a wildcard.
+  An environment with a TCP, TLS, or wildcard endpoint, or with no endpoint, never sleeps.
+
+Because the check runs every 10 minutes, an environment sleeps up to 10 minutes after its time runs out.
+In testing, an environment set to 30 minutes slept 35 minutes after its last request.
+A second one, which never got a request, slept 34 minutes after its release went live.
+
+Every HTTP request to the environment's hostnames counts as traffic, whoever sends it.
+An uptime monitor or a crawler that requests the URL keeps the environment awake.
+Ship's own [health checks](/ship/apps/health-checks) don't count.
+
+## What stops and what stays
+
+| While an environment sleeps | What happens to it |
+| --- | --- |
+| Replicas | Ship takes them off their runners and stops their containers. Each replica's state is `sleeping`. |
+| Health checks | Ship stops sending them. |
+| URLs and domains | They stay. Each URL answers with a starting page until the replicas are back. |
+| Traffic Policy rules | The rules on each endpoint still run on every request. |
+| Settings, variables, and release history | They stay as they are. |
+| Continuous delivery | It keeps working. A push to the branch still builds and deploys. |
+| The machines in your compute pool | They keep running, and your cloud provider still bills you for them. |
+
+Idle sleep frees room on a compute pool for other environments.
+It doesn't shrink the pool.
+To stop paying for machines, [resize or delete the pool](/ship/compute-pools).
+
+## What a visitor gets while an environment wakes
+
+The first HTTP request to a sleeping environment wakes it.
+That request doesn't reach your app.
+
+- **A browser** gets a page titled **Starting** that says "This app was asleep because it got no traffic. It is starting now."
+  The page reloads every 5 seconds until your app answers.
+- **Any other client** gets a JSON body that says the environment was asleep and is starting.
+- **Every client** gets an HTTP 503 status with a `Retry-After` header of 5 seconds.
+
+Until a replica is ready, each later request also gets a 503 response.
+In testing, the first request got its response in a fifth of a second, and the app answered 22 seconds after that.
+
+Ship doesn't hold the first request or send it to your app later, whatever its method.
+A client that sends a webhook or another `POST` to a sleeping environment has to send it again.
+
+The starting page links to the environment's page in the ngrok dashboard, and a preview's page also links to its pull request.
+Any visitor sees those links, but only someone who can sign in to your ngrok account or your repository can open them.
+
+A request wakes the environment only when it gets past the Traffic Policy rules on the endpoint.
+If the endpoint asks visitors to sign in, a visitor wakes the environment after they sign in.
+
+## Wake an environment yourself
+
+To start the replicas before a visitor arrives, ask your AI agent:
+
+```txt wrap
+Wake up the main environment of my Ship app YOUR_APP_NAME.
+```
+
+The AI agent calls `ship_update_environment` to turn the environment on, which starts its replicas without a release.
+In testing, a sleeping environment's replica was running 5 seconds after that call.
+
+In the dashboard, a sleeping environment's page has an **Environment sleeping** banner with a **Wake environment** button.
+
+A release also wakes an environment.
+A push to its branch wakes it when the build finishes and the rollout starts.
+A redeploy, a rollback, or a change to a setting that needs a new release, such as a variable or the replica count, wakes it right away.
+
+## See which environments are asleep
+
+Ask your AI agent:
+
+```txt wrap
+Which environments of my Ship app YOUR_APP_NAME are asleep?
+```
+
+In the dashboard, a sleeping environment's status is **Sleeping**.
+Its card on the app's **Overview** tab says "Scaled to zero, wakes on the next request", and each of its replicas reads **Sleeping**.
+
+Ship doesn't add a release or send a notification when an environment sleeps or wakes.
+
+## What idle sleep adds to your ngrok account
+
+While any environment in your account sleeps, Ship runs a listener that receives the request that wakes it.
+You'll see three things that Ship manages for that listener:
+
+- An internal endpoint at `https://wake.compute.internal`.
+- An authtoken described as "ngrok Ship idle-sleep wake listener (managed)".
+- A service user named `compute-wake`, on plans that have service users.
+
+Leave them in place.
+Ship removes the endpoint and the authtoken after the last sleeping environment wakes.
+In testing, both were gone within five minutes.
+
+## Next steps
+
+- [Environments](/ship/apps/environments#pause-sleep-or-turn-off): Compare idle sleep with pausing delivery and turning an environment off.
+- [Replicas, CPU, and memory](/ship/apps/replicas): Choose how many replicas an environment runs when it's awake.
+- [Deploy previews](/ship/use-cases/deploy-previews/overview): Get an environment for each pull request.
+- [Compute pools](/ship/compute-pools): Resize or delete the machines your replicas run on.

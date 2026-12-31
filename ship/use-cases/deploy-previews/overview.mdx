@@ -1,0 +1,68 @@
+---
+title: Deploy Previews Overview
+sidebarTitle: Overview
+description: Give every pull request its own running copy of your ngrok Ship app, with its URL in a comment on the pull request and cleanup when the pull request closes.
+---
+
+A diff shows what changed in the code.
+It doesn't show how the change behaves, so a reviewer who wants to try it has to check out the branch and run it, or wait for a turn on a shared staging environment.
+
+A deploy preview is a running copy of your app, built from one pull request.
+With previews on, ngrok Ship gives each pull request its own environment and its own URL, then posts the URL in a comment on the pull request.
+A reviewer opens the URL and tries the change before anyone merges it.
+
+Previews run on the compute pools you already have, from the same workflow that builds your releases.
+
+## How Ship previews a pull request
+
+Every preview follows the same four steps:
+
+1. You open a pull request, and your app's workflow builds an image from it.
+1. Ship creates a preview environment for the pull request, releases the image on it, and comments on the pull request with the preview's URL.
+1. Each push to the pull request builds again, and Ship releases the new image on the same preview at the same URL.
+1. When the pull request merges or closes, Ship stops the preview.
+
+Each new preview copies its settings from your app's preview template, which holds the URL template, compute pools, replica count, and environment variables.
+
+The [quickstart](/ship/use-cases/deploy-previews/quickstart) turns previews on for an app and follows one pull request through those steps, and [how deploy previews work](/ship/use-cases/deploy-previews/how-previews-work) covers each step in detail.
+
+## Pick who can open your previews
+
+A preview's URL decides who can open it.
+New preview templates start private.
+Find the row that matches your reviewers:
+
+| Your reviewers | What Ship gives each preview | Start here |
+| -------------- | ---------------------------- | ---------- |
+| People on your ngrok account who run ngrok v4 | A private URL that ends in `.ngrok.direct`, which is the default | [Deploy previews quickstart](/ship/use-cases/deploy-previews/quickstart) |
+| People outside your ngrok account, such as a designer or a customer | A public URL with a login in front | [Choose who can open a preview](/ship/use-cases/deploy-previews/preview-access) |
+
+## What Ship doesn't preview
+
+Previews need an app that Ship deploys from a GitHub repository.
+In that repository, every pull request gets a preview except these:
+
+- **A pull request from a fork:** The workflow skips it.
+- **A pull request from a branch that one of your app's environments deploys:** That branch already deploys on its own pushes.
+- **A pull request that Ship opens to update its workflow file:** Those change the workflow, not your app.
+
+The ngrok MCP server creates a preview template but doesn't change one.
+After you turn previews on, change the template in the ngrok dashboard.
+See [Change the preview template](/ship/use-cases/deploy-previews/change-preview-template).
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/ship/use-cases/deploy-previews/quickstart">
+    Turn previews on for an app, open a pull request, and find its preview.
+  </Card>
+  <Card title="How deploy previews work" icon="gears" href="/ship/use-cases/deploy-previews/how-previews-work">
+    Follow a pull request from its first build to its cleanup.
+  </Card>
+  <Card title="Choose who can open a preview" icon="lock" href="/ship/use-cases/deploy-previews/preview-access">
+    Keep previews private to your ngrok account, or make them public behind a login.
+  </Card>
+  <Card title="Change the preview template" icon="sliders" href="/ship/use-cases/deploy-previews/change-preview-template">
+    Change which pull requests get a preview and what each new preview starts with.
+  </Card>
+</Columns>

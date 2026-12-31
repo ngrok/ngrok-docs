@@ -1,0 +1,69 @@
+---
+title: Internal Apps Quickstart
+sidebarTitle: Quickstart
+description: Put a Google login in front of an ngrok Ship app with one prompt to your AI agent, so only people at your email domain can open the app.
+---
+
+This quickstart puts a Google login in front of an ngrok Ship app you've already deployed.
+You'll ask your AI agent to add the login, then open your app's URL to check that it asks you to sign in.
+
+## What you'll need
+
+- A Ship app with a public URL.
+  See the [Ship quickstart](/ship/quickstart).
+- An AI agent with the [ngrok MCP server](/mcp-server#quickstart) connected.
+- A Google account at the email domain you want to let in.
+
+<Steps titleSize="h2">
+  <Step title="Add the login">
+    Ask your AI agent, with your own app name and email domain:
+
+    ```txt wrap
+    Put my Ship app YOUR_APP_NAME behind a Google login that only lets in people with an @YOUR_EMAIL_DOMAIN email address. Add it as a custom Traffic Policy on the app's endpoint, and keep the endpoint's URL, port, and other settings as they are.
+    ```
+
+    The AI agent writes a [Traffic Policy](/gateway/traffic-policy/) and saves it on the endpoint with `ship_update_environment`.
+    The tool replaces the environment's whole list of endpoints, which is why the prompt says to keep the rest as it is.
+
+    The policy has two rules, like this one for `example.com`:
+
+    ```yaml
+    on_http_request:
+      - name: RequireLogin
+        actions:
+          - type: oauth
+            config:
+              provider: google
+      - name: DenyOtherDomains
+        expressions:
+          - "!actions.ngrok.oauth.identity.email.endsWith('@example.com')"
+        actions:
+          - type: deny
+            config:
+              status_code: 403
+    ```
+
+    The first rule sends a visitor to Google to sign in.
+    The second turns away anyone whose email address is outside your domain.
+
+    The policy applies to your app's URL within seconds.
+    The change also starts a release, which restarts your replicas on the same image, but the login doesn't wait for it.
+  </Step>
+
+  <Step title="Sign in">
+    Open your app's URL in a private browser window.
+    ngrok sends you to Google, and after you sign in with an account at your email domain, you see your app.
+  </Step>
+
+  <Step title="Check that other accounts are turned away">
+    Go to `/ngrok/logout` on your app's URL to end your session.
+    Open the app again and sign in with a Google account outside your email domain.
+    ngrok answers with a `403`, and the request never reaches your app.
+  </Step>
+</Steps>
+
+## Next steps
+
+- [Choose how people sign in](/ship/use-cases/internal-apps/sign-in) to let in specific people, use another identity provider, or set a login in the dashboard.
+- [Give an app a private URL](/ship/use-cases/internal-apps/private-url) to take an app off the public internet.
+- [Read about the `oauth` action](/gateway/traffic-policy/actions/oauth) to see every setting the login has.

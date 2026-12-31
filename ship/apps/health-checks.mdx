@@ -1,0 +1,189 @@
+---
+title: Health Checks
+description: Add an HTTP health check to an ngrok Ship app so a release goes live only after your app answers, and see what a check does after that.
+---
+
+A health check is an HTTP request that ngrok Ship sends to each replica of your app.
+A rollout waits until every check passes on every new replica, so a release that can't answer never replaces one that can.
+
+Without a health check, Ship counts a replica as ready when its container is running.
+It doesn't ask your app whether it can serve a request.
+
+In testing, a release gave an app less memory than it needs, so its container kept getting stopped.
+On an app with no health check, that release went live in 39 seconds and the app's URL stopped answering.
+On an app with a health check, the release never went live, and the app kept serving every request.
+
+A check decides when a release goes live.
+After that, Ship keeps sending the check and shows you the result, but it doesn't restart a replica or stop its traffic when the check fails.
+See [After a release is live](#after-a-release-is-live).
+
+## Add a health check
+
+Ask your AI agent:
+
+```txt wrap
+Add a health check named ready to my Ship app YOUR_APP_NAME. It requests /healthz on port 8080. Keep any health checks the app already has.
+```
+
+Swap in your own name, path, and port.
+The AI agent calls `ship_update_app`.
+
+Keep the last sentence of the prompt.
+The tool replaces the app's whole list of checks, so the AI agent has to send the checks you already have along with the new one.
+
+A check has three settings:
+
+| Setting | What it is | Rules |
+| --- | --- | --- |
+| Name | What Ship calls the check when it reports a result. | Lowercase letters, digits, hyphens, and underscores, starting with a letter. Up to 63 characters, and unique within the app. |
+| Path | The path Ship requests, such as `/healthz`. | Starts with `/`, with no `?` or `#`. Up to 255 characters. |
+| Port | The container port Ship sends the request to. | A port that one of the environment's endpoints serves, from 1 to 65535. |
+
+An app can have up to 10 health checks.
+
+Ship checks the settings when you save and names the one that's wrong.
+A name with a capital letter, for example, gets "Health check name 'Ready' contains the illegal character 'R'."
+
+### A new check starts with the next release
+
+Saving a check doesn't start a release, and it doesn't restart anything.
+Replicas that are already running keep the checks they started with.
+In testing, an app that got its first check still showed no checks on its running replicas, and a check whose path changed kept requesting the old path.
+
+Each environment picks up the app's current checks with its next release, whatever starts it: a push, a changed setting, or a redeploy.
+To apply a new check right away, [redeploy the environment](/ship/apps/releases#redeploy-an-environment) in the dashboard.
+
+A [rollback](/ship/apps/releases#roll-back-to-an-earlier-release) is the exception.
+It brings back an earlier release with the checks that release had.
+
+### Checks belong to the app
+
+Every environment of the app uses the same checks, and so does every pull request preview.
+An environment can't have a check of its own or skip one.
+
+Choose a path and a port that every environment serves.
+
+### Add a health check in the dashboard
+
+1. Open your app from [Apps](https://dashboard.ngrok.com/ship/apps) and go to its **Settings** tab.
+1. Under **Health checks**, select **Add check**.
+1. Enter a **Name**, a **Path**, and a **Port**.
+   Leave **Port** empty to use the environment's first endpoint.
+1. Select **Save changes**.
+
+To remove a check, select the trash icon on its row, then **Save changes**.
+
+The form for a new app has no health checks.
+Add them after you create the app, or ask your AI agent to create the app with a check.
+
+## How a check works
+
+Ship sends an HTTP `GET` request to the check's path on each replica every 10 seconds.
+
+- **A check passes** when your app answers with a status from 200 to 299.
+- **A check fails** on any other status, including a redirect, because Ship doesn't follow redirects.
+  It also fails when your app takes longer than 1 second to answer or doesn't accept the connection.
+
+One answer decides the result.
+A check that passes once is passing, and a check that fails once is failing, with no count of tries in between.
+You can't change the method, the timing, or which statuses pass.
+
+The request comes from Ship, through ngrok's network, to the replica.
+Kubernetes and your compute pool don't send it, so your app sees it arrive the same way a visitor's request does, on the port of one of its endpoints.
+
+A check goes to the replica without passing through your environment's URL.
+The Traffic Policy rules on that URL, such as a sign-in, don't apply to it.
+A check also doesn't count as traffic for [idle sleep](/ship/apps/idle-sleep), and Traffic Inspector doesn't record it.
+
+## During a rollout
+
+Ship places a release's new replicas, then starts checking them.
+The first request can arrive before your app listens, and that one fails.
+The check passes as soon as your app answers with a 2xx status.
+
+The rollout waits until every check has passed on every new replica.
+Then Ship switches traffic to the new replicas and stops the old ones.
+In testing, a new replica's check passed 43 seconds after Ship created the replica.
+
+While it waits, the previous release keeps serving every request.
+
+If a check never passes, the rollout waits 15 minutes, then fails.
+Ship stops the new replicas, and the previous release stays live.
+A check that fails from the first request still takes the full 15 minutes.
+In testing, the previous release answered all 452 requests sent during a rollout that failed this way.
+
+Ship doesn't try the failed release again.
+After you fix the check or your app, start a new release: push a commit, change a setting, or [redeploy](/ship/apps/releases#redeploy-an-environment).
+Fixing the check alone doesn't start one.
+
+To find out which check is holding a rollout, ask your AI agent:
+
+```txt wrap
+Why isn't the latest release of my Ship app YOUR_APP_NAME live yet?
+```
+
+The AI agent calls `ship_diagnose_release`.
+While the rollout waits, the answer names each replica that isn't ready and the check that's failing on it.
+In testing, with a check named `ready` that got an HTTP 500 response, each new replica read `checks_unhealthy (ready=unhealthy)`, and the check's last result was `http_500`.
+
+In the dashboard, open the new replica from the rollout's page.
+Its status reads **Unhealthy** with the name of the failing check, and the **Checks** section of its **Overview** tab shows each check's last result, such as `http_503` or `timeout`.
+The rollout's own page shows how many replicas are up, but it doesn't name the check.
+
+## After a release is live
+
+Ship keeps sending each check to every running replica.
+When a check fails on a live replica, Ship changes what it shows you:
+
+- The replica's status reads **Unhealthy**, after the check has failed for 30 seconds.
+- The environment's status reads **Degraded**, where it read **Healthy**.
+
+That's all a failing check does to a live release.
+Ship doesn't restart the replica, take it out of traffic, roll the release back, or send a notification.
+The replica keeps getting requests.
+
+If your app can tell that it's stuck, have it exit.
+Your compute pool restarts a container that exits, and Ship shows the restart on the replica.
+
+An app with no health checks never reads **Healthy**.
+Its environment's status is **Running**.
+
+## See check results
+
+Ask your AI agent:
+
+```txt wrap
+Are the health checks passing on every replica of the main environment of my Ship app YOUR_APP_NAME?
+```
+
+While a rollout is waiting, an environment's own count of passing checks covers only the replicas that are live.
+Ask about the latest release, as in [During a rollout](#during-a-rollout), to see the checks on the new replicas.
+
+In the dashboard:
+
+- An environment's card on the app's **Overview** tab shows how many checks are passing, such as **2/2 checks**.
+- A list of replicas shows each replica's status, and a replica with a failing check reads **Unhealthy**.
+- A replica's **Overview** tab lists every check under **Checks**, with its status, how long it's had that status, and its last result.
+
+## Change or remove a check
+
+Ask your AI agent:
+
+```txt wrap
+Change the ready health check of my Ship app YOUR_APP_NAME to request /ready instead of /healthz. Keep its name and port, and keep the other checks as they are.
+```
+
+To remove one:
+
+```txt wrap
+Remove the ready health check from my Ship app YOUR_APP_NAME. Keep the other checks.
+```
+
+Like a new check, a changed or removed check takes effect with each environment's next release.
+Until then, running replicas keep the checks they started with.
+
+## Next steps
+
+- [Releases and rollouts](/ship/apps/releases): Read why a rollout failed, redeploy, or roll back.
+- [Replicas, CPU, and memory](/ship/apps/replicas): Choose how many replicas each environment runs.
+- [How Ship works](/ship/how-it-works#what-happens-when-you-push): See where checks fit into a release.
