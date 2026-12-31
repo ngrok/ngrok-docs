@@ -28,7 +28,7 @@ This guide fits best if Kong routes your apps' model traffic through `ai-proxy` 
 It fits poorly if you need data planes in your own network, because the ngrok AI Gateway runs only as a hosted service.
 It also fits poorly if every gateway change must go through code review in Git, because ngrok.ai has no Terraform provider or declarative config file yet.
 The same goes for teams that push telemetry with OpenTelemetry or Prometheus, because you read usage from the [Usage API](/ai-gateway/observability) instead.
-Vertex AI, semantic caching, PII sanitizing, and per-consumer token and cost limits are missing too.
+Semantic caching, PII sanitizing, and per-consumer token and cost limits are missing too.
 ngrok doesn't have those yet, so read [the list of features without an equivalent yet](#features-without-an-equivalent-yet) before you decide.
 </Note>
 
@@ -131,7 +131,7 @@ Your client code usually changes in three places: the base URL, the API key, and
     |---|---|
     | `openai`, `anthropic`, `mistral`, `deepseek`, `xai` | The built-in provider with the same name; Mistral's ID is `mistral` |
     | `gemini` with a Gemini API key | The built-in [Google provider](/ai-gateway/providers/google) |
-    | `gemini` with a GCP service account (Vertex AI) | None yet; see [Features without an equivalent yet](#features-without-an-equivalent-yet) |
+    | `gemini` with a GCP service account (Vertex AI) | A [custom provider](/ai-gateway/concepts/custom-providers) with your Vertex AI endpoint, and a key that uses [workload identity federation](/ai-gateway/guides/workload-identity-federation/google-vertex-ai), optionally acting as your service account. |
     | `bedrock` | The built-in [Amazon Bedrock provider](/ai-gateway/providers/bedrock), one key per region |
     | `azure` | A [custom provider for Azure OpenAI](/ai-gateway/custom-providers/azure-openai), one per deployment or region |
     | `ollama`, `vllm`, or an `openai` target with `upstream_url` | A [custom provider](/ai-gateway/concepts/custom-providers) |
@@ -507,7 +507,6 @@ These Kong features don't have an equivalent yet:
 
 | Kong feature | What to do meanwhile |
 |---|---|
-| Vertex AI provider | Call Gemini models through the built-in [Google provider](/ai-gateway/providers/google), and keep Vertex routes on Kong for now. |
 | Weighted, latency-based, usage-based, and semantic load balancing | Use an ordered virtual model, or give each route its own virtual model. |
 | Configurable failover criteria, retries, and circuit breakers | The gateway's [failover rules](/ai-gateway/guides/error-handling) are fixed. |
 | `ai-semantic-cache` and `proxy-cache` | Cache in your app. |
