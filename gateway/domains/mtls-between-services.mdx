@@ -1,0 +1,288 @@
+---
+title: Secure Traffic Between Services with Mutual TLS
+sidebarTitle: Secure Traffic with mTLS
+description: Set up two services that talk through ngrok with mutual TLS on both sides, and watch each side reject a caller that has no certificate.
+---
+
+In this tutorial, a `billing` service calls an `orders` service through ngrok, and every connection you configure uses mutual TLS (mTLS).
+You'll see two checks happen:
+
+1. ngrok verifies the `billing` service's certificate before it accepts a request.
+2. The `orders` service verifies the ngrok agent's certificate before it answers.
+
+You'll also remove a certificate from each side and see the connection fail.
+To learn what mTLS is and when to use it, read [Mutual TLS](/gateway/domains/mutual-tls).
+
+```mermaid
+flowchart LR
+  billing[billing] -->|"billing.crt"| cloud[ngrok cloud]
+  cloud --> agent[ngrok agent]
+  agent -->|"agent.crt"| orders[orders]
+```
+
+## What you'll need
+
+- An [ngrok account](https://dashboard.ngrok.com/signup) on the Pay-as-you-go plan, which includes mutual TLS.
+- Your [ngrok authtoken](https://dashboard.ngrok.com/get-started/your-authtoken).
+- A [domain](https://dashboard.ngrok.com/domains) to use for the `orders` service.
+- [Go](https://go.dev/doc/install), `openssl`, and `curl`.
+
+This tutorial uses the [ngrok Go SDK](/getting-started/go) as the agent, because it can present a client certificate to your service.
+On Kubernetes, the [ngrok Operator can do the same](/gateway/k8s/guides/how-to/upstream-tls).
+
+<Steps titleSize="h2">
+  <Step title="Create the certificates">
+
+    Create a project directory.
+
+    ```bash
+    mkdir ngrok-mtls && cd ngrok-mtls
+    go mod init ngrok-mtls
+    mkdir orders connect
+    ```
+
+    In that directory, create a certificate authority (CA) and use it to sign one certificate for each participant.
+
+    ```bash
+    # The certificate authority that signs every other certificate
+    openssl genpkey -algorithm RSA -out ca.key -pkeyopt rsa_keygen_bits:2048
+    openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=ExampleCA"
+
+    # The orders service, which is a server on localhost
+    openssl genpkey -algorithm RSA -out orders.key -pkeyopt rsa_keygen_bits:2048
+    openssl req -new -key orders.key -out orders.csr -subj "/CN=orders"
+    printf 'subjectAltName = DNS:localhost\nextendedKeyUsage = serverAuth\n' > orders.ext
+    openssl x509 -req -in orders.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out orders.crt -days 30 -sha256 -extfile orders.ext
+
+    # The two clients: the ngrok agent and the billing service
+    printf 'extendedKeyUsage = clientAuth\n' > client.ext
+    for name in agent billing; do
+      openssl genpkey -algorithm RSA -out $name.key -pkeyopt rsa_keygen_bits:2048
+      openssl req -new -key $name.key -out $name.csr -subj "/CN=$name"
+      openssl x509 -req -in $name.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out $name.crt -days 30 -sha256 -extfile client.ext
+    done
+    ```
+
+    You now have a certificate and a private key for `orders`, `agent`, and `billing`, all signed by `ca.crt`.
+  </Step>
+
+  <Step title="Start a service that requires a certificate">
+
+    Create the `orders` service.
+    It accepts only clients whose certificate your CA signed, and it replies with the names of the clients it sees.
+
+    ```go title="orders/main.go"
+    package main
+
+    import (
+    	"crypto/tls"
+    	"crypto/x509"
+    	"fmt"
+    	"log"
+    	"net/http"
+    	"os"
+    )
+
+    func main() {
+    	caCert, err := os.ReadFile("ca.crt")
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+    	clientCAs := x509.NewCertPool()
+    	clientCAs.AppendCertsFromPEM(caCert)
+
+    	server := &http.Server{
+    		Addr: "localhost:8443",
+    		TLSConfig: &tls.Config{
+    			ClientAuth: tls.RequireAndVerifyClientCert,
+    			ClientCAs:  clientCAs,
+    		},
+    		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+    			fmt.Fprintf(w, "Hello from orders!\nConnected client: %s\nOriginal caller: %s\n",
+    				r.TLS.PeerCertificates[0].Subject.CommonName, r.Header.Get("X-Client-CN"))
+    		}),
+    	}
+
+    	log.Println("orders is listening on https://localhost:8443")
+    	log.Fatal(server.ListenAndServeTLS("orders.crt", "orders.key"))
+    }
+    ```
+
+    Start the service and leave it running.
+
+    ```bash
+    go run ./orders
+    ```
+  </Step>
+
+  <Step title="Check that the service rejects unknown clients">
+
+    In a second terminal, go to the `ngrok-mtls` directory and call the service without a certificate.
+
+    ```bash
+    curl --cacert ca.crt https://localhost:8443
+    ```
+
+    `curl` reports a TLS error, and the service logs `tls: client didn't provide a certificate`.
+
+    Now call it with the agent's certificate.
+
+    ```bash
+    curl --cacert ca.crt --cert agent.crt --key agent.key https://localhost:8443
+    ```
+
+    This time you should see a reply:
+
+    ```text
+    Hello from orders!
+    Connected client: agent
+    Original caller:
+    ```
+
+    The original caller is empty because this request didn't go through ngrok.
+  </Step>
+
+  <Step title="Require a certificate at ngrok">
+
+    Create a Traffic Policy that verifies clients against the same CA.
+    Replace the example certificate with the contents of `ca.crt`, and keep the indentation.
+
+    ```yaml title="policy.yml"
+    on_tcp_connect:
+      - actions:
+          - type: terminate-tls
+            config:
+              min_version: "1.2"
+              mutual_tls_certificate_authorities:
+                - |-
+                  -----BEGIN CERTIFICATE-----
+                  ... certificate ...
+                  -----END CERTIFICATE-----
+
+    on_http_request:
+      - actions:
+          - type: remove-headers
+            config:
+              headers:
+                - x-client-cn
+          - type: add-headers
+            config:
+              headers:
+                x-client-cn: "${conn.tls.client.subject.common_name}"
+    ```
+
+    The second rule tells your service which client ngrok verified.
+    It removes the header first so that a caller can't set the name itself.
+  </Step>
+
+  <Step title="Connect the service to ngrok">
+
+    Create the program that connects `orders` to ngrok.
+    It presents `agent.crt` to the service, and it checks the service's certificate against your CA.
+
+    ```go title="connect/main.go"
+    package main
+
+    import (
+    	"context"
+    	"crypto/tls"
+    	"crypto/x509"
+    	"log"
+    	"os"
+
+    	"golang.ngrok.com/ngrok/v2"
+    )
+
+    func main() {
+    	caCert, err := os.ReadFile("ca.crt")
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+    	serverCAs := x509.NewCertPool()
+    	serverCAs.AppendCertsFromPEM(caCert)
+
+    	agentCert, err := tls.LoadX509KeyPair("agent.crt", "agent.key")
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+
+    	policy, err := os.ReadFile("policy.yml")
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+
+    	endpoint, err := ngrok.Forward(context.Background(),
+    		ngrok.WithUpstream("https://localhost:8443",
+    			ngrok.WithUpstreamTLSClientConfig(&tls.Config{
+    				Certificates: []tls.Certificate{agentCert},
+    				RootCAs:      serverCAs,
+    			}),
+    		),
+    		ngrok.WithURL(os.Getenv("NGROK_URL")),
+    		ngrok.WithTrafficPolicy(string(policy)),
+    	)
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+
+    	log.Println("Endpoint online:", endpoint.URL())
+    	<-endpoint.Done()
+    }
+    ```
+
+    Install the SDK, set your authtoken and domain, and start the program.
+
+    ```bash
+    go get golang.ngrok.com/ngrok/v2
+    export NGROK_AUTHTOKEN=YOUR_AUTHTOKEN
+    export NGROK_URL=https://YOUR_DOMAIN
+    go run ./connect
+    ```
+
+    When the endpoint is ready, the program prints its URL.
+  </Step>
+
+  <Step title="Call the service through ngrok">
+
+    In a third terminal, go to the `ngrok-mtls` directory and call `orders` as the `billing` service.
+
+    ```bash
+    curl --cert billing.crt --key billing.key https://YOUR_DOMAIN
+    ```
+
+    You should see both verified names:
+
+    ```text
+    Hello from orders!
+    Connected client: agent
+    Original caller: billing
+    ```
+
+    You don't need `--cacert` here, because ngrok serves a publicly trusted certificate for your domain.
+  </Step>
+
+  <Step title="See ngrok reject an unknown client">
+
+    Send the same request without a certificate.
+
+    ```bash
+    curl https://YOUR_DOMAIN
+    ```
+
+    `curl` reports a TLS error, and `orders` logs nothing, because ngrok closed the connection before the request reached it.
+  </Step>
+</Steps>
+
+## What you built
+
+ngrok accepts only clients that hold a certificate from your CA, and `orders` accepts only the ngrok agent.
+Someone who finds your domain can't send a request, and someone who reaches port `8443` on your network can't either.
+
+ngrok decrypts the traffic between the two checks so that it can run your Traffic Policy.
+If ngrok must not read your traffic, [verify clients at the agent](/gateway/agent/agent-tls-termination#optional-require-client-certificates-mtls-at-the-agent) instead.
+
+## What's next
+
+- [Allow only specific clients](/gateway/domains/mtls-termination#allow-only-specific-clients) by name instead of every client your CA signed.
+- [Plan for revoked certificates](/gateway/use-cases/zero-trust-access/mutual-tls#revoke-a-certificate) before you use mTLS in production.
+- [Read the `terminate-tls` reference](/gateway/traffic-policy/actions/terminate-tls/) for every mTLS option.
