@@ -17,16 +17,20 @@ Migrate before the legacy CRD is removed: its objects are deleted with it.
 See the [0.25 upgrade guide](https://github.com/ngrok/ngrok-operator/blob/main/docs/upgrading-to-0.25.md).
 </Warning>
 
-The `TrafficPolicy` resource allows you to define your Traffic Policy configuration in a resource that can by used by reference on other resources such as `Ingress`, `Gateway`, `CloudEndpoint`, and `AgentEndpoint`.
-`Ingress` and `Gateway` have no direct method for configuring an ngrok Traffic Policy, so to use a Traffic Policy with those resources, you'd create a `TrafficPolicy` resource and add the `ngrok.com/traffic-policy` annotation on your `Ingress`/`Gateway` to add the Traffic Policy configuration to it.
+A `TrafficPolicy` resource holds a Traffic Policy configuration that other resources can reference.
+Define a policy once, such as one that enforces rate limiting or authentication, and reuse it across your endpoints.
 
-`CloudEndpoint` and `AgentEndpoint` both give you the option to either define the Traffic Policy configuration inline, or as a reference to a `TrafficPolicy` resource, enabling the efficient reuse of common Traffic Policies such as enforcing ratelimiting/authentication across all of your endpoints without needing to redefine the Traffic Policy on each individual resource that needs to use it.
+How you attach a policy depends on the resource:
 
-For more information about writing ngrok Traffic Policies, refer to the [Traffic Policy section](/gateway/traffic-policy/)
+- **`Ingress` and `Gateway`:** Create a `TrafficPolicy` resource, then reference it with the `ngrok.com/traffic-policy` annotation.
+  These resources can't define a policy inline.
+- **`CloudEndpoint` and `AgentEndpoint`:** Define the policy inline or reference a `TrafficPolicy` resource.
+
+For help writing policies, see the [Traffic Policy docs](/gateway/traffic-policy/).
 
 ## TrafficPolicy structure and types
 
-The following outlines the high level structure and typings of a `TrafficPolicy`
+A `TrafficPolicy` has the following structure:
 
 ```yaml
 apiVersion: ngrok.com/v1
@@ -40,11 +44,11 @@ spec:
 
 ## TrafficPolicy fields
 
-The following sections outline each field of the `TrafficPolicy` custom resource, whether they're required, what their default values are (if applicable), and a description of their purpose/constraints.
+The following sections describe each field, including its type, whether it's required, and its default value.
 
 ### `spec`
 
-`spec` defines the desired state of the `TrafficPolicy`
+`spec` defines the desired state of the `TrafficPolicy`.
 
 **Type:** `Object`
 
@@ -52,7 +56,7 @@ The following sections outline each field of the `TrafficPolicy` custom resource
 
 **Default:** none
 
-**Fields:**
+#### Fields
 
 | Field Name                   | Type              | Required | Default | Description                                            |
 | ---------------------------- | ----------------- | -------- | ------- | ------------------------------------------------------ |
@@ -95,7 +99,7 @@ Standard Kubernetes conditions that indicate the state of the `TrafficPolicy`.
 ## Example TrafficPolicy
 
 The following `TrafficPolicy` returns a static response when the request query parameter `?debug=true` is present.
-On its own, this `TrafficPolicy` won't do anything, and must be attached to an `Ingress`/`Gateway`/`CloudEndpoint`/`AgentEndpoint`
+It has no effect until you attach it to an `Ingress`, `Gateway`, `CloudEndpoint`, or `AgentEndpoint`.
 
 ```yaml
 apiVersion: ngrok.com/v1

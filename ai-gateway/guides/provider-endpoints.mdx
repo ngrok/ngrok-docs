@@ -1,0 +1,163 @@
+---
+title: Add Several Endpoints to an AI Gateway Provider
+sidebarTitle: Provider Endpoints
+description: Give one AI Gateway provider several base URLs, each with its own models, for per-deployment URLs and servers that share one set of keys.
+---
+
+A provider can have several **endpoints**.
+Each endpoint has its own base URL, its own API surfaces, and its own models.
+Use endpoints when one vendor gives each deployment its own URL, such as Modal and Vast.ai, or when you run the same kind of server in several places and want them under one provider ID.
+
+All endpoints of a provider share the provider's keys.
+Servers that need different keys go in separate providers.
+
+## How endpoints work
+
+- Each endpoint has a base URL.
+  The gateway sends a request for a model to its endpoint's URL, and adds the operation path, such as `/chat/completions`, as it does for a provider's `baseUrl`.
+- A model ID is unique within a provider, so two endpoints of one provider can't list the same model ID.
+- A provider can have at most 100 endpoints.
+- An endpoint's `source` is `manual` when you added it, or `discovered` when ngrok found it through a [provider connection](/ai-gateway/guides/connect-a-provider).
+- An endpoint's `status` is for display.
+  `ready` means it can take requests.
+
+Existing providers keep working.
+A provider's `baseUrl`, `supportedApiSurfaces`, and `models` describe its first endpoint.
+
+## Create a custom provider with several endpoints
+
+Send `endpoints` instead of `baseUrl` to the [providers API](/ai-gateway/api-reference/providers/create):
+
+```bash
+curl -X POST https://api.ngrok.ai/providers \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "providerId": "my-vllm",
+    "name": "vLLM servers",
+    "endpoints": [
+      {
+        "url": "https://vllm-east.example.com/v1",
+        "supportedApiSurfaces": [{ "format": "openai", "surface": "chat-completions" }],
+        "models": [{ "modelId": "llama-8b", "providerModelId": "meta-llama/Llama-3.1-8B-Instruct" }]
+      },
+      {
+        "url": "https://vllm-west.example.com/v1",
+        "supportedApiSurfaces": [{ "format": "openai", "surface": "chat-completions" }],
+        "models": [{ "modelId": "qwen-32b", "providerModelId": "Qwen/Qwen3-32B" }]
+      }
+    ]
+  }'
+```
+
+The first endpoint becomes the one that `baseUrl` names.
+Call each model with the provider ID, as with any custom provider:
+
+```json
+{ "model": "my-vllm:qwen-32b", "messages": [{ "role": "user", "content": "Hello" }] }
+```
+
+A request sets `endpoints` or the single-endpoint fields (`baseUrl`, `supportedApiSurfaces`, and `models`), not both.
+
+## Add an endpoint
+
+`endpoints` on an [update](/ai-gateway/api-reference/providers/update) is the full list.
+To add an endpoint, send the endpoints you have, by `id`, and the new one without an `id`:
+
+```bash
+curl -X PATCH https://api.ngrok.ai/providers/aigp_2xyzABC123 \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "endpoints": [
+      { "id": "aige_2xyzABC123", "url": "https://vllm-east.example.com/v1" },
+      {
+        "url": "https://vllm-central.example.com/v1",
+        "models": [{ "modelId": "mistral-small" }]
+      }
+    ]
+  }'
+```
+
+On an update:
+
+- An entry with an `id` changes that endpoint.
+  Leave out its `supportedApiSurfaces` or `models` to keep them, or send an empty list to clear them.
+- An entry without an `id` adds an endpoint.
+- An endpoint you leave out is deleted, with its models.
+- The list must keep the provider's first endpoint, the one `baseUrl` names.
+- Leave out `endpoints` to keep every endpoint as it is.
+
+The response lists every endpoint with its `id`, `url`, `source`, `status`, and `models`.
+
+### Add an endpoint to a connected vendor
+
+ngrok lists the endpoints a [connected vendor](/ai-gateway/guides/connect-a-provider) account can call, but some it can't detect, such as a web server you deploy on Modal yourself, or a Modal Dedicated Endpoint.
+Add those yourself.
+The vendor must be connected first.
+
+In [app.ngrok.ai](https://app.ngrok.ai), open the vendor's page from **Providers**.
+Under **Your endpoints**, select **Add endpoint** and enter the **Base URL**, then select **Add models** on the new endpoint and enter its **Model IDs**.
+Select **Test** on a model to send it one request.
+Discovered endpoints show a **Discovered** badge, and you can't change them.
+
+With the API, send the endpoint to [`POST /providers/{id}/endpoints`](/ai-gateway/api-reference/providers/add-endpoint), where `id` is the built-in provider's ID, such as `modal`:
+
+```bash
+curl -X POST https://api.ngrok.ai/providers/modal/endpoints \
+  -H "Authorization: Bearer $AI_GATEWAY_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://my-workspace--my-server.modal.run/v1",
+    "models": [{ "modelId": "my-llama" }]
+  }'
+```
+
+Leave out `supportedApiSurfaces` to use the provider's.
+[Update](/ai-gateway/api-reference/providers/update-endpoint) the endpoint with `PATCH /providers/{id}/endpoints/{endpointId}`: a field you leave out keeps its value, and `models` replaces the whole list.
+[Delete](/ai-gateway/api-reference/providers/delete-endpoint) it with `DELETE` on the same path.
+
+An endpoint you add this way:
+
+- Has `source: manual` and sends requests with the connection's credential.
+- Stays as you set it.
+  ngrok's refresh doesn't change it.
+- Can't use a model ID that the built-in provider already has in the ngrok catalog.
+- Can't be deleted while a [virtual model](/ai-gateway/guides/virtual-models) targets one of its models.
+- Is deleted when you disconnect the vendor.
+
+Adding an endpoint, or changing its URL, clears the zero data retention confirmation on the connection's provider key, because ngrok can't tell whether the new URL keeps request data.
+Confirm it again if your account uses zero data retention.
+
+Built-in providers that don't need a connection, such as OpenAI, don't take endpoints you add.
+Use a custom provider for those URLs.
+
+## Errors
+
+| Error | When | Fix |
+|-------|------|-----|
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINTS_SHORTHAND_CONFLICT` | A request sets `endpoints` and `baseUrl`, `supportedApiSurfaces`, or `models`. | Set the URL, surfaces, and models on each endpoint. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_ID_NOT_FOUND` | An endpoint `id` isn't on this provider. | Use an ID from the provider's response, or omit it to add an endpoint. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_ID_DUPLICATED` | The list names one endpoint twice. | List each endpoint once. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_DEFAULT_ENDPOINT_REQUIRED` | An update leaves out the provider's first endpoint. | Keep that endpoint in the list. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINTS_LIMIT_EXCEEDED` | The list has more than 100 endpoints. | Split the endpoints across providers. |
+
+All five return 400.
+
+Adding an endpoint to a built-in provider can also return these:
+
+| Error | When | Fix |
+|-------|------|-----|
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_CONNECTION_REQUIRED` (400) | The vendor isn't connected. | Connect the vendor first. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINTS_UNSUPPORTED` (400) | The provider doesn't take endpoints you add. | Create a custom provider for the URL. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_MODEL_ID_ALREADY_EXISTS` (400) | The model ID is already on the provider, such as a built-in catalog model. | Pick another model ID. |
+| `ERR_NGROK_AI_GATEWAY_PROVIDER_ENDPOINT_NOT_FOUND` (404) | No endpoint you added has that ID. Discovered endpoints count as not found here. | Use the ID of an endpoint you added. |
+
+Two endpoints that list the same model ID fail the same way as a duplicate model ID on one provider.
+Each endpoint URL follows the [URL rules for custom providers](/ai-gateway/concepts/custom-providers#url-requirements).
+
+## Next steps
+
+- [Connect a provider](/ai-gateway/guides/connect-a-provider): Let ngrok find a vendor account's endpoints
+- [Custom providers](/ai-gateway/concepts/custom-providers): URL rules and when to use one
+- [Providers API](/ai-gateway/api-reference/providers/update): Every endpoint field
