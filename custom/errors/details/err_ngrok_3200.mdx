@@ -1,19 +1,59 @@
 import { YouTubeEmbed } from "/snippets/YouTubeEmbed.jsx";
 
-## Why does ngrok return ERR_NGROK_3200?
-
-This error means that your endpoint wasn't found.
-This usually happens when the ngrok agent serving your endpoint isn't running or has crashed.
-It can also happen if you accidentally enter the wrong endpoint URL into the browser and ngrok tries to route you to an endpoint that doesn't exist.
-
 ## How do I fix ERR_NGROK_3200?
+
+Nothing is online at the URL you opened.
+If it's your URL, start the ngrok agent again.
+If it's someone else's, ask them to bring it back online.
+
+### Ask your AI agent
+
+Paste this prompt into the coding agent on the machine that runs your app:
+
+<Prompt description="Fix ERR_NGROK_3200 and bring my ngrok endpoint back online." actions={["copy", "cursor"]}>
+My ngrok URL returns ERR_NGROK_3200, which means the endpoint is offline. Bring it back online.
+
+1. Ask me for the URL that fails and the port my app listens on, if you can't find them in this project.
+2. Check that my app answers on that port, for example with `curl -I http://localhost:PORT`. If it doesn't, start it.
+3. Check whether an ngrok agent is already running, and which URL it serves. The local API at http://127.0.0.1:4040/api/endpoints lists its endpoints.
+4. If no agent serves the failing URL, run `ngrok http PORT --url URL` and leave it running. Don't stop an agent that serves other endpoints without asking me.
+5. Request the URL and confirm that it no longer returns ERR_NGROK_3200.
+
+Tell me what was wrong and what you changed. If ngrok reports a different error, look it up at https://ngrok.com/docs/errors/reference.
+</Prompt>
+
+### Run one command
+
+Start an endpoint at the same URL, with your app's port in place of `8080`:
+
+```bash
+ngrok http 8080 --url YOUR_URL
+```
+
+Leave the command running.
+The endpoint goes offline again when the agent stops.
+
+### Check it yourself
+
+1. Look for your URL on the [Endpoints page](https://dashboard.ngrok.com/endpoints) of the dashboard, which lists everything online in your account.
+2. If it isn't there, start the agent.
+   If the agent exits right away, fix the error it prints first.
+3. If a different URL is there, use that one, or restart the agent with `--url` and the URL you want.
+4. If your URL is there but you still see the error, check the address in your browser for typos.
 
 <YouTubeEmbed videoId="WMWl8mfa30g" title="Troubleshoot ERR_NGROK_3200" />
 
-1. Make sure the ngrok agent is running on your local device.
-   You can start the ngrok agent with the CLI command `ngrok http [port]`.
-2. If you're using a custom domain, make sure you add the domain to the agent start command: `ngrok http [port] --url [your-url]`.
-3. If you want to avoid this experience in the future, ngrok allows endpoint pooling which keeps your endpoint URL consistent even when the agent restarts.
-   You can enable this with the command `ngrok http [port] --pooling-enabled=true`.
-4. Once you've confirmed that the ngrok agent is running, check for your endpoint in your ngrok dashboard at https://dashboard.ngrok.com/endpoints.
-   Your ngrok dashboard will show all of the active endpoints under your account.
+## Why does ngrok return ERR_NGROK_3200?
+
+ngrok received a request for a URL that has no endpoint online.
+The usual causes are:
+
+- The ngrok agent stopped, crashed, or lost its network connection.
+- The computer that runs the agent went to sleep or restarted.
+- The agent restarted with a different URL.
+- The URL has a typo.
+
+## How do I prevent ERR_NGROK_3200?
+
+- [Run ngrok as a background service](/gateway/agent/service#running-ngrok-in-the-background), so it starts again after a restart.
+- Use a [Cloud Endpoint](/gateway/endpoints/cloud-endpoints/), which stays online when your agent doesn't and can show visitors a page of your own.
