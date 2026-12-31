@@ -1,0 +1,103 @@
+---
+title: Mutual TLS (mTLS)
+description: Learn what mutual TLS proves, when to use it instead of a sign-in or an API key, and which ngrok option secures each connection.
+---
+
+Mutual TLS (mTLS) is TLS where the client and the server each prove who they are with a certificate.
+In standard TLS, only the server proves its identity.
+In mTLS, the client also presents a certificate and proves that it holds the matching private key, and the server rejects any client that can't.
+
+With ngrok, you can require client certificates before traffic reaches your service, without changing your application.
+
+## Why use mTLS
+
+Standard TLS tells a client that it reached the right server, but it tells the server nothing about the client.
+API keys and shared secrets fill that gap, but the caller sends them with every request, so a log or a proxy can leak them.
+
+With mTLS, the client's private key never leaves the client.
+An attacker who copies the certificate still can't connect, because they can't produce the signature that the private key makes.
+The server also checks the client during the handshake, so requests from unknown clients never reach your application.
+
+## When to use mTLS
+
+Use mTLS when the clients are machines and you control which certificates they get:
+
+- Services that call each other or a private API
+- Partners and customers that call your API from their own systems
+- Devices that you can install a certificate on
+
+Don't use mTLS for people who sign in from a browser.
+Installing and renewing a certificate on every person's device is hard to manage, and a certificate identifies a device or a service rather than the person using it.
+Use [OAuth](/gateway/traffic-policy/actions/oauth), [OpenID Connect](/gateway/traffic-policy/actions/openid-connect), or [SAML](/gateway/traffic-policy/actions/saml) instead.
+
+mTLS also adds work, because you run your own certificate authority (CA) and issue, renew, and replace client certificates.
+If you can't automate that, a [JWT](/gateway/traffic-policy/actions/jwt-validation) may suit you better.
+
+## How the handshake works
+
+In TLS 1.3, the mTLS handshake has five steps:
+
+1. The client and server trade hellos and agree on keys.
+   Everything after that is encrypted, including both certificates.
+2. The server requests a client certificate, then sends its own certificate and a signature made with its private key.
+3. The client checks that a CA it trusts signed the server's certificate and that the signature matches.
+4. The client sends its own certificate and signature.
+5. The server runs the same checks on the client, and closes the connection if either one fails.
+
+<img className="block dark:hidden" src="./img/mtls-handshake-diagram-light.svg" alt="The mTLS handshake in TLS 1.3 between a client and a server, with the certificate request, client certificate, and client signature that mTLS adds shown in bold blue" width="450" height="673" />
+<img className="hidden dark:block" src="./img/mtls-handshake-diagram-dark.svg" alt="The mTLS handshake in TLS 1.3 between a client and a server, with the certificate request, client certificate, and client signature that mTLS adds shown in bold blue" width="450" height="673" />
+
+For more detail on each step, read [how mTLS works](https://ngrok.com/blog/what-is-mtls) on the ngrok blog.
+
+## Choose which connection to secure
+
+A request to your service travels over more than one connection, and mTLS protects one connection at a time.
+
+```mermaid
+flowchart LR
+  client[Client] -->|1| cloud[ngrok cloud]
+  cloud -->|2| agent[ngrok agent]
+  agent -->|3| service[Your service]
+```
+
+| Connection | How it's secured |
+| --- | --- |
+| 1. Client to ngrok cloud | TLS by default on HTTPS endpoints. You can require a client certificate. |
+| 2. ngrok cloud to agent | The agent's own TLS connection to ngrok. You don't configure mTLS here. |
+| 3. Agent to your service | Depends on your upstream URL. You can present a client certificate to your service. |
+
+### Verify clients in the ngrok cloud
+
+Use this option to reject unknown clients before their traffic reaches your network.
+The `terminate-tls` Traffic Policy action checks each client certificate against your CA, and your policy can then act on the certificate's fields and on the HTTP request.
+ngrok decrypts the traffic to do this.
+
+To set it up, follow [mTLS termination at the ngrok edge](/gateway/domains/mtls-termination).
+For every option, see the [`terminate-tls` reference](/gateway/traffic-policy/actions/terminate-tls/).
+
+### Verify clients at the agent or your service
+
+Use this option when ngrok must not be able to read your traffic.
+With a TLS endpoint and no `terminate-tls` action, encrypted traffic passes through the ngrok cloud, and either the agent or your service checks the client certificate.
+Because ngrok can't read the traffic, Traffic Policy can't act on the HTTP request.
+
+To verify clients at the agent, [require client certificates with agent TLS termination](/gateway/agent/agent-tls-termination#optional-require-client-certificates-mtls-at-the-agent).
+To verify them in your service, [terminate TLS at your upstream](/gateway/domains/tls-termination#terminate-at-upstream) and configure mTLS there.
+
+### Prove to your service that traffic came through ngrok
+
+Use this option when your service itself requires a client certificate.
+The agent is the client on this connection, so it presents the certificate:
+
+- **Kubernetes Operator:** [Configure upstream TLS and mTLS](/gateway/k8s/guides/how-to/upstream-tls) with a client certificate stored in a Secret.
+- **Go SDK:** Pass a `tls.Config` that contains your client certificate to [`WithUpstreamTLSClientConfig`](https://pkg.go.dev/golang.ngrok.com/ngrok/v2#WithUpstreamTLSClientConfig).
+
+You can combine this option with client verification in the ngrok cloud to use mTLS on both sides.
+
+## What ngrok checks
+
+When ngrok verifies a client in the cloud, it checks that your CA signed the certificate and that the certificate hasn't expired.
+It doesn't check certificate revocation lists (CRLs) or OCSP, so use short-lived certificates and [deny a leaked certificate by its serial number](/gateway/use-cases/zero-trust-access/mutual-tls#revoke-a-certificate).
+
+A valid certificate proves only that the client holds the private key.
+To limit which clients can connect or what they can do, [match on the certificate's fields](/gateway/domains/mtls-termination#allow-only-specific-clients) in your Traffic Policy.
