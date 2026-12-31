@@ -22,7 +22,7 @@ Every other realtime model, and Gemini Live, needs your own provider key.
 
 - An [access key](/ai-gateway/concepts/access-keys).
 - An [OpenAI provider key](/ai-gateway/guides/attaching-provider-keys) attached to that access key, unless you use `gpt-realtime-2.1` or `gpt-realtime-2.1-mini` on credits.
-- [Credits](/ai-gateway/concepts/credits) for the gateway processing fee.
+- [Credits](/ai-gateway/concepts/credits) for the gateway processing fee, and for model usage if you use an ngrok-managed key.
 - A server app.
   The gateway refuses WebSocket upgrades from another origin, so a browser page can't open a session.
 - Zero data retention off.
@@ -112,6 +112,7 @@ The `101` response carries `Ngrok-AIG-Session-Id`, the ID of the session.
 
 OpenAI accepts the upgrade of a key it refuses, and then sends an error.
 The gateway reads that first message before it answers your app, so a refused key [fails over](/ai-gateway/guides/key-selection-failover) to the next provider key as a request does.
+On `gpt-realtime-2.1` and `gpt-realtime-2.1-mini`, the next key can be an ngrok-managed key, which bills the session's model usage to your credits.
 After the handshake, a session never fails over, because OpenAI holds its state.
 
 ## Find the session in activity
@@ -128,15 +129,16 @@ A capture holds no audio: each audio item shows as a placeholder with its size a
 
 ## Supported models
 
-| Provider | Models |
-| -------- | ------ |
-| OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini`, `gpt-realtime-2`, `gpt-realtime-1.5` |
-| Google | `gemini-3.8-live`, `gemini-3.8-live-extended-thinking` |
+| Provider | Models | Pay with |
+| -------- | ------ | -------- |
+| OpenAI | `gpt-realtime-2.1`, `gpt-realtime-2.1-mini` | Credits or your own key |
+| OpenAI | `gpt-realtime-2`, `gpt-realtime-1.5` | Your own key only |
+| Google | `gemini-3.8-live`, `gemini-3.8-live-extended-thinking` | Your own key only |
 
 On OpenAI, you must name a model in the `model` query parameter.
 On Gemini Live, you name it in the first message.
 Sessions can't use `ngrok/auto` or a model on a [custom provider](/ai-gateway/concepts/custom-providers).
-If the access key has no OpenAI provider key and the model isn't `gpt-realtime-2.1` or `gpt-realtime-2.1-mini`, an OpenAI handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
+If an OpenAI model works only with your own key and the access key has no OpenAI provider key, the handshake fails with `400` and [`ERR_NGROK_27249`](/errors/err_ngrok_27249).
 
 ## Limits
 
@@ -164,13 +166,14 @@ Your app should reconnect after any `1001` close.
 
 ## Billing
 
-OpenAI bills your key for the model's usage.
-Your credits pay the gateway [processing fee](/ai-gateway/faq#how-much-is-the-processing-fee) on the tokens of each response.
+With your own key, OpenAI bills you for the model's usage, and your credits pay only the gateway [processing fee](/ai-gateway/faq#how-much-is-the-processing-fee) on the tokens of each response.
+With an ngrok-managed key, your credits pay for both.
 The gateway writes usage at each `response.done`, so the cost of a session shows while it's open.
 If the session closes while a response is still running, the gateway asks OpenAI to cancel it and bills the tokens OpenAI reports.
 
-Input audio transcription (`session.audio.input.transcription`) passes through to OpenAI.
+Input audio transcription (`session.audio.input.transcription`) needs your own OpenAI key.
 OpenAI bills it to your key, and the gateway charges no processing fee for it.
+On an ngrok-managed key, the gateway refuses transcription, MCP tools, and prompt templates with an `error` event that carries [`ERR_NGROK_27238`](/errors/err_ngrok_27238), and the session stays open.
 
 ## Gemini Live
 
