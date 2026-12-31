@@ -1,0 +1,123 @@
+---
+title: Use a Custom Domain with Cloudflare DNS
+sidebarTitle: Cloudflare DNS
+description: Point a domain hosted on Cloudflare at ngrok, choose between DNS-only and proxied records, and fix the errors that stop verification.
+---
+
+If Cloudflare hosts your domain's DNS, use this guide to create the records ngrok needs.
+The short version: set every ngrok record to **DNS only**, and don't turn on CNAME flattening for records other than the apex.
+With those settings, ngrok can check your records, and your TLS certificate can be issued without Cloudflare in the way.
+
+## What you'll need
+
+- A domain that uses Cloudflare for DNS.
+- An ngrok account on the [Pay-as-you-go](https://ngrok.com/pricing) plan, which custom domains require.
+- The CNAME target for your domain.
+  To get it, [add the domain in ngrok](/gateway/domains/custom-domains#add-your-domain-in-ngrok).
+
+## Create the CNAME record
+
+1. In the Cloudflare dashboard, open the **DNS Records** page for your domain.
+2. If a record with the same name already exists, delete it.
+   Cloudflare doesn't allow a CNAME record to share a name with an A, AAAA, or other CNAME record.
+3. Select **Add record**, and enter these values:
+   - **Type:** `CNAME`
+   - **Name:** the subdomain, such as `app` for `app.example.com`
+   - **Target:** the CNAME target from ngrok
+   - **Proxy status:** **DNS only**, shown with a gray cloud
+4. Select **Save**.
+
+Check the record from your terminal:
+
+```bash
+dig +short CNAME app.example.com
+```
+
+You should see your ngrok CNAME target.
+If you see nothing, the record is proxied, flattened, or not published yet.
+
+ngrok then [provisions your TLS certificate](/gateway/domains/tls-certificates#automatic-provisioning), usually within a few minutes.
+
+## Add a wildcard domain
+
+A wildcard domain such as `*.example.com` needs two CNAME records, because ngrok proves you own the domain through DNS.
+ngrok gives you a different target for each one.
+
+| Domain in ngrok | First record name | Second record name |
+| --- | --- | --- |
+| `*.example.com` | `*` | `_acme-challenge` |
+| `*.app.example.com` | `*.app` | `_acme-challenge.app` |
+
+Set both records to **DNS only**.
+The certificate authority follows the `_acme-challenge` CNAME to a record that ngrok manages, so it must be able to see the CNAME itself.
+Keep that record after the certificate is issued, because ngrok uses it again for each renewal.
+
+In Cloudflare, a specific record takes priority over a wildcard.
+If `shop.example.com` has its own record, `*.example.com` doesn't apply to it.
+
+## Use an apex domain
+
+DNS doesn't allow a standard CNAME record at the root of a domain, such as `example.com`.
+Cloudflare handles this with CNAME flattening, which it applies to the apex automatically on every plan.
+Create the CNAME record as described earlier, with `@` as the **Name**.
+
+Cloudflare answers with IP addresses instead of the CNAME, so ngrok's DNS check can report [`ERR_NGROK_426`](/errors/err_ngrok_426) even when the record is right.
+To confirm that it works, check that the addresses match the ones your CNAME target returns, then check that your certificate was issued:
+
+```bash
+dig +short example.com
+dig +short YOUR_CNAME_TARGET
+```
+
+## Choose between DNS only and proxied
+
+The **Proxy status** of a record decides whether visitors connect to ngrok directly or go through Cloudflare first.
+
+| | DNS only | Proxied |
+| --- | --- | --- |
+| **DNS answer** | Your ngrok CNAME target | Cloudflare IP addresses |
+| **ngrok can verify the record** | Yes | No |
+| **Visitor's TLS connection ends at** | ngrok | Cloudflare, which opens a second connection to ngrok |
+| **`conn.client_ip` in Traffic Policy** | The visitor's IP address | A Cloudflare IP address |
+
+Use **DNS only** unless you need a Cloudflare feature such as its cache in front of your endpoint.
+
+If you do need the proxy:
+
+1. Start with **DNS only**, and wait until ngrok issues your certificate.
+2. In Cloudflare, set the SSL/TLS encryption mode to **Full (strict)**, so that Cloudflare connects to ngrok over HTTPS and checks the certificate.
+3. Change the record's **Proxy status** to **Proxied**.
+4. Leave any `_acme-challenge` record set to **DNS only**.
+
+ngrok renews certificates for single hostnames over HTTP, and those requests also pass through the proxy.
+Make sure your Cloudflare rules don't block or redirect paths under `/.well-known/acme-challenge/`.
+
+Review your Traffic Policy too.
+Rules that restrict, rate limit, or block by `conn.client_ip` act on Cloudflare's addresses instead of your visitors'.
+
+## Fix verification errors
+
+| Error | What it means | What to do |
+| --- | --- | --- |
+| [`ERR_NGROK_425`](/errors/err_ngrok_425) | ngrok found no CNAME record. | Check the record's name and that you saved it in the right Cloudflare zone. Allow time for DNS changes to spread. |
+| [`ERR_NGROK_426`](/errors/err_ngrok_426) | ngrok found IP addresses instead of a CNAME record. | Delete any leftover A or AAAA record, and turn off [CNAME flattening](#turn-off-cname-flattening). This is expected for an [apex domain](#use-an-apex-domain). |
+| [`ERR_NGROK_427`](/errors/err_ngrok_427) | The CNAME record points somewhere else. | Copy the target from ngrok again. |
+| [`ERR_NGROK_442`](/errors/err_ngrok_442) | ngrok found no `_acme-challenge` CNAME record. | Create the second record for your [wildcard domain](#add-a-wildcard-domain), and turn off [CNAME flattening](#turn-off-cname-flattening). |
+| [`ERR_NGROK_444`](/errors/err_ngrok_444) | The `_acme-challenge` record points somewhere else. | Use the second target ngrok gave you, not the first. |
+| [`ERR_NGROK_515`](/errors/err_ngrok_515) | The domain's record is proxied. | Set it to **DNS only**. If you proxy it on purpose and the domain works, you can ignore this. |
+| [`ERR_NGROK_516`](/errors/err_ngrok_516) | The wildcard record is proxied. | Set it to **DNS only**, or ignore this if you proxy it on purpose. |
+| [`ERR_NGROK_517`](/errors/err_ngrok_517) | The `_acme-challenge` record is proxied. | Set it to **DNS only**. |
+
+### Turn off CNAME flattening
+
+On paid Cloudflare plans, you can flatten every CNAME record in a zone or a single record.
+A flattened record returns IP addresses even when it's set to **DNS only**, so ngrok can't see the CNAME.
+
+- On Cloudflare's **DNS Settings** page, turn off **CNAME flattening for all CNAME records**.
+- On the ngrok record itself, turn off **Flatten**.
+
+## What's next
+
+- [Start an endpoint on your domain](/gateway/domains/custom-domains#start-an-endpoint-using-your-domain).
+- [Check your certificate's status](/gateway/domains/tls-certificates#status).
+- [Read Cloudflare's guide to proxy status](https://developers.cloudflare.com/dns/proxy-status/).
