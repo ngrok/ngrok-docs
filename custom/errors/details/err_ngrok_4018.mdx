@@ -1,0 +1,47 @@
+## How do I fix ERR_NGROK_4018?
+
+The ngrok agent has no authtoken, so it can't tell which account it belongs to.
+Add your authtoken once, and the agent uses it from then on.
+
+### Ask your AI agent
+
+Paste this prompt into the coding agent on the machine that runs ngrok:
+
+<Prompt description="Fix ERR_NGROK_4018 by connecting the ngrok agent to my account." actions={["copy", "cursor"]}>
+The ngrok agent fails with ERR_NGROK_4018, which means it has no authtoken. Help me fix it.
+
+1. Run `ngrok config check` to find the configuration file the agent uses. Don't print the file's contents, because it can hold secrets.
+2. Work out how ngrok starts here: from a terminal, a script, a container, a service, or an SDK.
+3. If it starts from a terminal, tell me to copy my authtoken from https://dashboard.ngrok.com/get-started/your-authtoken and run `ngrok config add-authtoken` with it in my own terminal. If it starts any other way, show me where to set the NGROK_AUTHTOKEN environment variable instead.
+4. Don't ask me to paste the authtoken into this chat, and don't write it to a file that's committed to git.
+5. After I confirm, start ngrok again and check that ERR_NGROK_4018 is gone.
+</Prompt>
+
+### Run one command
+
+Copy your authtoken from the [dashboard](https://dashboard.ngrok.com/get-started/your-authtoken), then run:
+
+```bash
+ngrok config add-authtoken YOUR_AUTHTOKEN
+```
+
+Then start ngrok again.
+If you don't have an account, [sign up for free](https://dashboard.ngrok.com/signup) first.
+
+### Check it yourself
+
+If you already added an authtoken, the agent probably can't see it:
+
+1. Run `ngrok config check` as the same user that starts ngrok.
+   It prints the path of the configuration file and reports whether it's valid.
+2. If ngrok runs with `sudo`, as a service, or as another user, it reads that user's configuration file.
+   Pass the right file with `--config`, or add the authtoken as that user.
+3. If ngrok runs in a container or a CI job, set the `NGROK_AUTHTOKEN` environment variable there.
+4. If you use an ngrok SDK, pass the authtoken in your code or set `NGROK_AUTHTOKEN`, depending on the SDK.
+   See the [quickstart for your language](/getting-started/).
+
+## Why does ngrok return ERR_NGROK_4018?
+
+Every ngrok agent has to connect with a credential from an ngrok account, including on the free plan.
+You see this error when the agent connects without one, most often right after you install ngrok or move to a new machine.
+If the agent sends an authtoken that ngrok rejects, you see a different error, such as [`ERR_NGROK_107`](/errors/err_ngrok_107).
