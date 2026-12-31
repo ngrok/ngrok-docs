@@ -1,0 +1,115 @@
+---
+title: Convert Text to Speech with the AI Gateway
+sidebarTitle: Text-to-Speech
+description: Turn text into spoken audio with Gemini, xAI, and other speech models through the AI Gateway, and save the audio from your code.
+---
+
+The AI Gateway serves text-to-speech models from six providers with the same access key as your chat requests.
+Each provider keeps its own request and response format, so the endpoint depends on the model:
+
+| Provider | Models | Endpoint |
+| --- | --- | --- |
+| Google | `gemini-3.8-flash-tts`, `gemini-3.8-flash-lite-tts` | `/v1beta/interactions` or `/v1beta/models/{model}:generateContent` |
+| xAI | `grok-tts` | `/v1/tts` |
+| MiniMax | `speech-2.8-turbo`, `speech-2.8-hd` | `/v1/t2a_v2` |
+| Qwen | `qwen3-tts-flash` | `/api/v1/services/aigc/multimodal-generation/generation` |
+| Qwen | `qwen-audio-3.1-tts-plus`, `qwen-audio-3.1-tts-flash` | `/api/v1/services/audio/tts/SpeechSynthesizer` |
+| Groq | `canopylabs/orpheus-v1-english`, `canopylabs/orpheus-arabic-saudi` | `/v1/audio/speech` |
+| Mistral | `voxtral-mini-tts-3-0`, `voxtral-mini-tts-2603` | `/v1/audio/speech` |
+
+The Groq and Mistral models and `qwen-audio-3.1-tts-flash` need your own provider key.
+You can use the others with credits.
+
+If your code already calls one of these providers for speech, change the base URL to `https://gateway.ngrok.ai` and use your ngrok access key.
+
+## What you'll need
+
+- An [access key](/ai-gateway/concepts/access-keys) that allows the provider you want to use.
+- [Credits](/ai-gateway/concepts/credits).
+  If you use your own [provider key](/ai-gateway/guides/attaching-provider-keys), credits cover only the gateway fee.
+- Node.js 20.6 or later, in a project with `"type": "module"` in `package.json`.
+
+## Create speech with Gemini
+
+Install the Google Gen AI SDK and a TypeScript runner:
+
+```bash
+npm install @google/genai
+npm install --save-dev tsx
+```
+
+Set your access key:
+
+```bash
+export NGROK_AI_GATEWAY_KEY=YOUR_AI_GATEWAY_KEY
+```
+
+This example reads a voicemail greeting and saves it to disk.
+`response_format` asks for audio, and `speech_config` picks the voice.
+
+```typescript title="speech.ts"
+import { writeFile } from "node:fs/promises";
+import { GoogleGenAI } from "@google/genai";
+
+const client = new GoogleGenAI({
+  apiKey: process.env.NGROK_AI_GATEWAY_KEY,
+  httpOptions: {
+    baseUrl: "https://gateway.ngrok.ai",
+    apiVersion: "v1beta",
+  },
+});
+
+const interaction = await client.interactions.create({
+  model: "gemini-3.8-flash-tts",
+  input: "Hi, you've reached the on-call robot. Leave a message after the beep.",
+  response_format: { type: "audio" },
+  generation_config: { speech_config: [{ voice: "Kore" }] },
+});
+
+const greeting = interaction.output_audio;
+if (greeting?.data) {
+  await writeFile("voicemail.wav", Buffer.from(greeting.data, "base64"));
+  console.log("Saved voicemail.wav");
+}
+```
+
+Run it:
+
+```bash
+npx tsx speech.ts
+```
+
+## Create speech with xAI
+
+xAI's endpoint takes plain HTTP and returns an MP3 file as the response body:
+
+```bash
+curl https://gateway.ngrok.ai/v1/tts \
+  -H "Authorization: Bearer $NGROK_AI_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "text": "Hi, you have reached the on-call robot. Leave a message after the beep.",
+    "language": "en"
+  }' \
+  --fail-with-body \
+  --output voicemail.mp3
+```
+
+The request doesn't name a model, so the gateway sends it to `grok-tts`.
+xAI requires `language`, and the request fails without it.
+
+## Try it without code
+
+In the [playground](https://app.ngrok.ai/playground), pick **Gemini 3.8 Flash TTS** or **Gemini 3.8 Flash-Lite TTS** and type your text.
+The playground can't call the other providers' speech endpoints, so use those from your code.
+
+## Pricing
+
+Gemini models bill by token, and the other models you can use with credits bill by character of the text you send.
+See [Models](https://app.ngrok.ai/models) for current prices.
+
+## What's next
+
+- [Open a realtime voice session](/ai-gateway/guides/realtime) for a model that listens and talks back.
+- [Browse speech models](/ai-gateway/reference/model-catalog) in the model catalog.
+- [Read the changelog entry](https://ngrok.com/changelog/ai-gateway-text-to-speech) to hear sample voices.

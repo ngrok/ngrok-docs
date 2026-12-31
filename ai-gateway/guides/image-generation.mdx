@@ -1,0 +1,115 @@
+---
+title: Generate Images with the AI Gateway
+sidebarTitle: Image Generation
+description: Create and edit images with Gemini, OpenAI, and xAI models through the AI Gateway, and save the results from your code.
+---
+
+The AI Gateway serves image models from Google, OpenAI, and xAI with the same access key as your chat requests.
+The endpoint depends on the provider:
+
+| Provider | Models | Endpoint |
+| --- | --- | --- |
+| Google | `gemini-3-pro-image`, `gemini-3.1-flash-image`, `gemini-3.1-flash-lite-image`, `gemini-nano-banana-2.1` | `/v1beta/models/{model}:generateContent` or `/v1beta/interactions` |
+| OpenAI | `gpt-image-2`, `gpt-image-2.5-sunburst`, `gpt-image-2.5-flare` | `/v1/images/generations` or `/v1/images/edits` |
+| xAI | `grok-imagine-image`, `grok-imagine-image-2.0` | `/v1/images/generations` or `/v1/images/edits` |
+
+Google calls its image models Nano Banana.
+None of these models work with Chat Completions.
+
+## What you'll need
+
+- An [access key](/ai-gateway/concepts/access-keys) that allows Google.
+- [Credits](/ai-gateway/concepts/credits).
+  If you use your own [provider key](/ai-gateway/guides/attaching-provider-keys), credits cover only the gateway fee.
+- Node.js 20.6 or later, in a project with `"type": "module"` in `package.json`.
+
+## Generate an image with Gemini
+
+Install the Google Gen AI SDK and a TypeScript runner:
+
+```bash
+npm install @google/genai
+npm install --save-dev tsx
+```
+
+Set your access key:
+
+```bash
+export NGROK_AI_GATEWAY_KEY=YOUR_AI_GATEWAY_KEY
+```
+
+This example asks for an illustration and saves it to disk.
+`responseModalities` asks Gemini for text and an image in the same reply.
+
+```typescript title="image.ts"
+import { writeFile } from "node:fs/promises";
+import { GoogleGenAI, Modality } from "@google/genai";
+
+const client = new GoogleGenAI({
+  apiKey: process.env.NGROK_AI_GATEWAY_KEY,
+  httpOptions: {
+    baseUrl: "https://gateway.ngrok.ai",
+    apiVersion: "v1beta",
+  },
+});
+
+const response = await client.models.generateContent({
+  model: "gemini-3.1-flash-image",
+  contents: "Draw a flat illustration for a 404 page: a small robot holding a paper map, lost in a server room.",
+  config: { responseModalities: [Modality.TEXT, Modality.IMAGE] },
+});
+
+for (const part of response.candidates?.[0]?.content?.parts ?? []) {
+  if (part.text) {
+    console.log(part.text);
+  }
+  if (part.inlineData?.data) {
+    const file = part.inlineData.mimeType === "image/jpeg" ? "robot.jpg" : "robot.png";
+    await writeFile(file, Buffer.from(part.inlineData.data, "base64"));
+    console.log(`Saved ${file}`);
+  }
+}
+```
+
+Run it:
+
+```bash
+npx tsx image.ts
+```
+
+Each part of the reply holds either text or an image.
+The image arrives as base64 data, which the example decodes into a file.
+
+## Generate an image with OpenAI or xAI
+
+Send a prompt to the Images API at `/v1/images/generations`:
+
+```bash
+curl https://gateway.ngrok.ai/v1/images/generations \
+  -H "Authorization: Bearer $NGROK_AI_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "gpt-image-2",
+    "prompt": "A small robot holding a paper map, lost in a server room"
+  }'
+```
+
+Your access key must allow the provider you call.
+To change an existing image, use `/v1/images/edits`.
+
+## Try it without code
+
+In the [playground](https://app.ngrok.ai/playground), pick an image model and send a prompt.
+Select **Download** to save an image, or **Edit image** to send it back to the model with your next prompt.
+
+## Pricing
+
+Google counts a generated image as image output tokens, which cost more than text tokens.
+Images you send to Gemini are billed at the text input rate.
+See [Models](https://app.ngrok.ai/models) for current prices.
+
+## What's next
+
+- [Browse image models](/ai-gateway/reference/model-catalog) in the model catalog.
+- [Set up the Google Gen AI SDK](/ai-gateway/sdks/google) for Python and streaming.
+- [Read the changelog entry](https://ngrok.com/changelog/ai-gateway-gemini-image-output) for the Gemini launch announcement.

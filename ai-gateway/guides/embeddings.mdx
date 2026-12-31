@@ -1,0 +1,129 @@
+---
+title: Create Embeddings with the AI Gateway
+sidebarTitle: Embeddings
+description: Turn text into vectors for search, retrieval, and classification with OpenAI, Google, and other embedding models through the AI Gateway.
+---
+
+An embedding turns text into a list of numbers called a vector.
+Texts with similar meanings get similar vectors, so your app can compare them for semantic search, retrieval-augmented generation (RAG), deduplication, and classification.
+
+The AI Gateway serves embedding models on the OpenAI-format `/v1/embeddings` endpoint, with the same access key as your chat requests.
+Gemini embedding models use [Google's own format](#use-gemini-embedding-models) instead.
+
+## What you'll need
+
+- An [access key](/ai-gateway/concepts/access-keys) that allows OpenAI.
+- [Credits](/ai-gateway/concepts/credits).
+  If you use your own [provider key](/ai-gateway/guides/attaching-provider-keys), credits cover only the gateway fee.
+- Node.js 20.6 or later, in a project with `"type": "module"` in `package.json`.
+
+## Create your first embeddings
+
+Install the OpenAI SDK and a TypeScript runner:
+
+```bash
+npm install openai
+npm install --save-dev tsx
+```
+
+Set your access key:
+
+```bash
+export NGROK_AI_GATEWAY_KEY=YOUR_AI_GATEWAY_KEY
+```
+
+This example finds the runbook that best matches an alert.
+It embeds the alert and three runbook titles in one request, then compares the vectors with cosine similarity.
+
+```typescript title="embeddings.ts"
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://gateway.ngrok.ai/v1",
+  apiKey: process.env.NGROK_AI_GATEWAY_KEY,
+});
+
+const alert = "checkout-api: 5xx rate at 38% since the latest deploy";
+const runbooks = [
+  "Roll back a bad deploy of the checkout service",
+  "Renew an expired TLS certificate",
+  "Add database capacity when connections run out",
+];
+
+const response = await client.embeddings.create({
+  model: "openai/text-embedding-3-small",
+  input: [alert, ...runbooks],
+  encoding_format: "float",
+});
+
+const [alertVector, ...runbookVectors] = response.data.map((item) => item.embedding);
+
+function cosineSimilarity(a: number[], b: number[]) {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  a.forEach((value, i) => {
+    dot += value * b[i];
+    normA += value * value;
+    normB += b[i] * b[i];
+  });
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+const ranked = runbooks
+  .map((title, i) => ({ title, score: cosineSimilarity(alertVector, runbookVectors[i]) }))
+  .sort((a, b) => b.score - a.score);
+
+console.log(`Best match: ${ranked[0].title} (${ranked[0].score.toFixed(2)})`);
+```
+
+Run it:
+
+```bash
+npx tsx embeddings.ts
+```
+
+You should see the runbook about rolling back a deploy.
+The score varies by model:
+
+```text
+Best match: Roll back a bad deploy of the checkout service (0.58)
+```
+
+In a real app, embed your documents once, store the vectors, and embed only the new query with each request.
+
+## Choose a model
+
+The [model catalog](/ai-gateway/reference/model-catalog) lists every embedding model and whether it needs your own provider key.
+To switch models, change `model` and embed your documents again, because vectors from different models can't be compared.
+
+Keep `encoding_format: "float"`.
+The OpenAI SDK asks for base64 by default, and the QwenCloud and Tencent TokenHub models return only float vectors.
+
+`text-embedding-3-small`, `text-embedding-3-large`, and the QwenCloud models also accept `dimensions`, which returns shorter vectors.
+
+## Use Gemini embedding models
+
+Gemini embedding models use Google's native format at `/v1beta/models/{model}:embedContent`, or `:batchEmbedContents` for several inputs.
+
+```bash
+curl "https://gateway.ngrok.ai/v1beta/models/gemini-embedding-2:embedContent" \
+  -H "X-Goog-Api-Key: $NGROK_AI_GATEWAY_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"content":{"parts":[{"text":"Roll back a bad deploy"}]}}'
+```
+
+For SDK setup, see [Google Gen AI SDK](/ai-gateway/sdks/google).
+
+## Limits
+
+- **Fallbacks:** A fallback list can name only one model.
+  The gateway returns a `400` for a list that mixes models, because their vectors don't match.
+- **Automatic model selection:** `ngrok/auto` isn't available, because it chooses among chat models.
+- **Input and streaming:** Requests accept text only, and streaming isn't supported.
+
+## What's next
+
+- [Browse embedding models](/ai-gateway/reference/model-catalog) in the model catalog.
+- [Read the changelog entry](https://ngrok.com/changelog/ai-gateway-embeddings) for the launch announcement.
+- [See each request's usage and cost](/ai-gateway/observability/index) in Activity.
