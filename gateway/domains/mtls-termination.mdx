@@ -1,6 +1,6 @@
 ---
 title: mTLS Termination at the ngrok Edge
-description: Learn how to enable Mutual TLS (mTLS) termination at the ngrok edge using the terminate-tls Traffic Policy action.
+description: Enable mutual TLS (mTLS) termination at the ngrok edge with the terminate-tls Traffic Policy action so only clients with trusted certificates connect.
 ---
 
 Mutual TLS Authentication (mTLS) is a network security protocol that ensures both the client _and_ server authenticate each other using digital certificates, providing encrypted and trusted communication between both parties.
@@ -8,20 +8,31 @@ This is in contrast to standard TLS, where only the server is authenticated by t
 
 By verifying the clients, the server owner is able to restrict access only to verified clients, strengthening security.
 
+This guide walks you through enabling mTLS on your ngrok hosted endpoints using [the `terminate-tls` Traffic Policy action](/gateway/traffic-policy/actions/terminate-tls/).
+For a full explanation of the protocol, read [how mTLS works](https://ngrok.com/blog/what-is-mtls) on the ngrok blog.
+
 <Note>
-This guide configures mTLS termination at the ngrok edge using a Traffic Policy. 
+This guide configures mTLS termination at the ngrok edge using a Traffic Policy.
 The ngrok cloud verifies the client certificate and terminates TLS before forwarding traffic on to your agent.
 If you want the ngrok **agent** to terminate TLS and verify client certificates itself, see [Agent TLS Termination](/gateway/agent/agent-tls-termination#optional-require-client-certificates-mtls-at-the-agent) instead.
 The Traffic Policy in the following example has the same effect whether attached to a local Agent Endpoint or to a Cloud Endpoint—either way, termination happens at the edge.
 </Note>
 
-<img src="./img/mtls-handshake-diagram.png" alt="Diagram showing the 7-step mutual TLS handshake between a client and the ngrok edge, including certificate exchange and verification" width="1749" height="341" />
+## How the handshake works
 
-This guide walks you through enabling mTLS on your ngrok hosted endpoints using [the `terminate-tls` Traffic Policy action](/gateway/traffic-policy/actions/terminate-tls/).
+In this guide, the ngrok edge is the server, and it runs the checks in step 5.
+The messages in bold blue are the ones mTLS adds to a standard TLS 1.3 handshake.
+
+<img className="block dark:hidden" src="./img/mtls-handshake-diagram-light.svg" alt="The five steps of the mTLS handshake in TLS 1.3: the client and server trade hellos, the server requests a certificate and sends its own, the client checks the server, the client sends its certificate and signature, and the server checks the client" width="450" height="673" />
+<img className="hidden dark:block" src="./img/mtls-handshake-diagram-dark.svg" alt="The five steps of the mTLS handshake in TLS 1.3: the client and server trade hellos, the server requests a certificate and sends its own, the client checks the server, the client sends its certificate and signature, and the server checks the client" width="450" height="673" />
 
 ## What you'll need
 
-- Ensure you have [openssl](https://docs.openiam.com/docs-4.2.1.3/appendix/2-openssl) installed.
+- An [ngrok account](https://dashboard.ngrok.com/signup) on the Pay-as-you-go plan, which includes mutual TLS.
+- The [ngrok agent](/gateway/endpoints/agent-cli-quickstart/) installed.
+- A service to protect.
+  This guide uses one on port `8080`.
+- `openssl` and `curl`.
 
 <Steps titleSize="h2">
   <Step title="Provision your certificates and credentials">
@@ -46,24 +57,27 @@ This guide walks you through enabling mTLS on your ngrok hosted endpoints using 
     With this approach you can generate multiple client certificates that are trusted by the CA if needed.
 
     ```bash
-# 1. Generate CA private key (ca.key)
-openssl genpkey -algorithm RSA -out ca.key -pkeyopt rsa_keygen_bits:2048
+    # 1. Generate CA private key (ca.key)
+    openssl genpkey -algorithm RSA -out ca.key -pkeyopt rsa_keygen_bits:2048
 
-# 2. Generate CA certificate (ca.crt)
-openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=ExampleCA"
+    # 2. Generate CA certificate (ca.crt)
+    openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 -out ca.crt -subj "/CN=ExampleCA"
 
-# 3. Generate client private key (client.key)
-openssl genpkey -algorithm RSA -out client.key -pkeyopt rsa_keygen_bits:2048
+    # 3. Generate client private key (client.key)
+    openssl genpkey -algorithm RSA -out client.key -pkeyopt rsa_keygen_bits:2048
 
-# 4. Generate client certificate signing request (CSR) (client.csr)
-openssl req -new -key client.key -out client.csr -subj "/CN=ExampleClient"
+    # 4. Generate client certificate signing request (CSR) (client.csr)
+    openssl req -new -key client.key -out client.csr -subj "/CN=ExampleClient"
 
-# 5. Generate client certificate (client.crt)
-openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 365 -sha256
-```
+    # 5. Mark the certificate for client authentication (client.ext)
+    printf 'extendedKeyUsage = clientAuth\n' > client.ext
 
-These commands result in five new files: `ca.key`, `ca.crt`, `client.key`, `client.csr`, and `client.crt`.
-You'll use the contents of `ca.crt` in your Traffic Policy to validate requests via `curl`, which, in turn, uses `client.key` and `client.crt`.
+    # 6. Generate client certificate (client.crt)
+    openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out client.crt -days 365 -sha256 -extfile client.ext
+    ```
+
+    You'll use the contents of `ca.crt` in your Traffic Policy to validate requests from `curl`, which, in turn, uses `client.key` and `client.crt`.
+    Keep `ca.key` private, because anyone who has it can issue certificates that your endpoint accepts.
 
   </Step>
 
@@ -127,5 +141,45 @@ You'll use the contents of `ca.crt` in your Traffic Policy to validate requests 
     ```bash
     curl --cert client.crt --key client.key https://YOUR_DOMAIN
     ```
+
+    You should see the response from your service.
+
+    Send the same request without the certificate.
+
+    ```bash
+    curl https://YOUR_DOMAIN
+    ```
+
+    ngrok rejects the TLS connection before the request reaches your service, and `curl` reports a TLS error instead of an HTTP status.
   </Step>
 </Steps>
+
+## Allow only specific clients
+
+With the policy in this guide, ngrok accepts every client whose certificate your CA signed.
+To narrow that down, add a rule that checks a field in the certificate.
+This rule returns a `403` to every client except `ExampleClient`:
+
+```yaml
+on_http_request:
+  - expressions:
+      - "conn.tls.client.subject.common_name != 'ExampleClient'"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+```
+
+You can match on the subject, issuer, serial number, and other certificate fields.
+See the [`conn.tls.client` variables](/gateway/traffic-policy/variables/connection#connection-tls-client-variables) for the full list.
+
+## Revoke a client certificate
+
+ngrok doesn't check certificate revocation lists (CRLs) or OCSP, so revoking a certificate at your CA doesn't block it at ngrok.
+Issue short-lived client certificates to limit how long a leaked one stays useful, and [deny a leaked certificate by its serial number](/gateway/use-cases/zero-trust-access/mutual-tls#revoke-a-certificate) to cut it off sooner.
+
+## What's next
+
+- [Authenticate services with mutual TLS](/gateway/use-cases/zero-trust-access/mutual-tls) to put a private API behind a Cloud Endpoint and allow callers by name.
+- [Read the `terminate-tls` reference](/gateway/traffic-policy/actions/terminate-tls/) for every mTLS option.
+- [Terminate TLS at the agent](/gateway/agent/agent-tls-termination/) to verify client certificates in your own network.
