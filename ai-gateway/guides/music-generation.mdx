@@ -1,0 +1,94 @@
+---
+title: Generate Music with the AI Gateway
+sidebarTitle: Music Generation
+description: Create full songs or 30-second clips with Google's Lyria models through the AI Gateway, and save the audio and lyrics from your code.
+---
+
+The AI Gateway serves Google's Lyria music models on the Gemini Interactions API at `/v1beta/interactions`, with the same access key as your chat requests.
+
+| Model | What it makes |
+| --- | --- |
+| `lyria-3.5` | Full-length songs with verses, choruses, and bridges |
+| `lyria-3-clip-preview` | 30-second clips, loops, and previews |
+
+## What you'll need
+
+- An [access key](/ai-gateway/concepts/access-keys) that allows Google.
+- [Credits](/ai-gateway/concepts/credits).
+  If you use your own [provider key](/ai-gateway/guides/attaching-provider-keys), credits cover only the gateway fee.
+- Node.js 20.6 or later, in a project with `"type": "module"` in `package.json`.
+
+## Generate a song
+
+Install the Google Gen AI SDK and a TypeScript runner:
+
+```bash
+npm install @google/genai
+npm install --save-dev tsx
+```
+
+Set your access key:
+
+```bash
+export NGROK_AI_GATEWAY_KEY=YOUR_AI_GATEWAY_KEY
+```
+
+This example asks for a sea shanty, prints its lyrics, and saves the song:
+
+```typescript title="music.ts"
+import { writeFile } from "node:fs/promises";
+import { GoogleGenAI } from "@google/genai";
+
+const client = new GoogleGenAI({
+  apiKey: process.env.NGROK_AI_GATEWAY_KEY,
+  httpOptions: {
+    baseUrl: "https://gateway.ngrok.ai",
+    apiVersion: "v1beta",
+  },
+});
+
+const interaction = await client.interactions.create({
+  model: "lyria-3.5",
+  input:
+    "A rowdy sea shanty about a webhook that keeps retrying because nobody ever sends back a 200 OK. Accordion, stomping boots, and a crew shouting the chorus.",
+});
+
+console.log(interaction.output_text);
+
+const song = interaction.output_audio;
+if (song?.data) {
+  await writeFile("shanty.mp3", Buffer.from(song.data, "base64"));
+  console.log("Saved shanty.mp3");
+}
+```
+
+Run it, and allow about half a minute for a full song:
+
+```bash
+npx tsx music.ts
+```
+
+The lyrics include Lyria's song markup, such as `[[A0]]` and `[:]`.
+Remove it before you show the lyrics to people.
+
+## Change the output
+
+- **WAV instead of MP3:** Add `response_format: { type: "audio", mime_type: "audio/wav" }` to the request.
+- **A short clip:** Set `model` to `lyria-3-clip-preview`.
+
+## Try it without code
+
+In the [playground](https://app.ngrok.ai/playground), pick **Lyria 3.5** or **Lyria 3 Clip Preview** and describe a song.
+You can play and download the result, and read the lyrics under **Transcript**.
+
+## Pricing
+
+Google charges a fixed price for each song, whatever its length, and AI Gateway adds its [processing fee](/ai-gateway/concepts/credits#processing-fee).
+Google bills the song even if you cancel the request before it finishes.
+See [Models](https://app.ngrok.ai/models) for current prices.
+
+## What's next
+
+- [Convert text to speech](/ai-gateway/guides/text-to-speech) for spoken audio.
+- [Set up the Google Gen AI SDK](/ai-gateway/sdks/google) for Python and other request types.
+- [Read the changelog entry](https://ngrok.com/changelog/ai-gateway-lyria-music) to hear a sample song.
